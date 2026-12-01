@@ -21,7 +21,7 @@ export interface ServerConfig {
 /**
  * 从环境变量读取服务配置。
  * 必填：TB_APP_ID、TB_APP_SECRET；可选：TB_API_BASE（默认 open.teambition.com）、PORT（默认 3001）。
- * 可选：GITLAB_APP_ID、GITLAB_APP_SECRET、GITLAB_API_BASE（GitLab 实例地址，值见内部文档《easywork 鉴权配置》）。
+ * 可选：GITLAB_APP_ID、GITLAB_APP_SECRET、GITLAB_API_BASE（GitLab 实例地址，值见内部文档《四个平台 oauth 鉴权文档》）。
  */
 export function loadConfig(): ServerConfig {
   const appId = process.env.TB_APP_ID
