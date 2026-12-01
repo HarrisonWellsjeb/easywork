@@ -1,0 +1,31 @@
+{
+  "port": 3000,
+  "requireToken": true,
+  "gitlab": {
+    "TOKEN": "<GitLab admin token>",
+    "API_BASE": "http://10.0.0.110/api/v4",
+    "webhookSecret": "<填 GitLab webhook 配置页的 Secret Token>"
+  },
+  "teambition": {
+    "APP_ID": "",
+    "APP_SECRET": "",
+    "ORG_ID": "",
+    "OPERATOR_ID": ""
+  },
+  "statusNames": {
+    "defect": "已修复未打包",
+    "task": "开发完成"
+  },
+  "statusNamesByProject": {
+    "<projectId>": { "task": "已完成", "defect": "已修复未打包" }
+  },
+  "tfsUpdateNote": "MR 已合并，自动流转",
+  "email": {
+    "host": "smtp.qiye.aliyun.com",
+    "port": 465,
+    "secure": true,
+    "user": "gitlab@yunqutech.com",
+    "pass": "<客户端专用密码>",
+    "from": "GitLab 通知 <gitlab@yunqutech.com>"
+  }
+}

@@ -1,0 +1,12 @@
+services:
+  gitlab-webhook:
+    image: gitlab-webhook:0.2.0
+    container_name: gitlab-webhook
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./config.local.json:/app/config.local.json
+      - ./data:/app/data
+    environment:
+      - GW_CONFIG=config.local.json

@@ -1,0 +1,19 @@
+services:
+  teambition-oauth-server:
+    image: teambition-oauth-server:${VERSION}
+    container_name: teambition-oauth-server
+    restart: unless-stopped
+    ports:
+      - '3001:3001'
+    environment:
+      - TB_APP_ID=${TB_APP_ID}
+      - TB_APP_SECRET=${TB_APP_SECRET}
+      - TB_API_BASE=https://open.teambition.com/api
+      - GITLAB_APP_ID=${GITLAB_APP_ID}
+      - GITLAB_APP_SECRET=${GITLAB_APP_SECRET}
+      - GITLAB_API_BASE=${GITLAB_API_BASE}
+      - FIGMA_APP_ID=${FIGMA_APP_ID}
+      - FIGMA_APP_SECRET=${FIGMA_APP_SECRET}
+      - DINGTALK_APP_KEY=${DINGTALK_APP_KEY}
+      - DINGTALK_APP_SECRET=${DINGTALK_APP_SECRET}
+      - PORT=3001

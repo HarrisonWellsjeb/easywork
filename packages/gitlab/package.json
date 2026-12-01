@@ -1,0 +1,14 @@
+{
+  "name": "@easywork/gitlab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitLab Open API 客户端(独立包;esbuild 直接编译 src 源)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,40 @@
+# deps
+node_modules
+
+# ts build info
+*.tsbuildinfo
+
+# mcp bundle 产物(发布时构建,不入库)
+apps/mcp/dist
+
+# webhook 运行时态(不入库)
+apps/webhook/data
+
+# webhook bundle 产物(部署时打包,不入库)
+apps/webhook/dist
+
+# webhook Docker 镜像产物(部署时导出,不入库)
+apps/webhook/*.tar.gz
+
+# oauth-server bundle 产物(部署时打包,不入库)
+apps/teambition-oauth-server/dist
+
+# 本地凭证(每人自填;开发机全局放在 ~/.yq-workflow/secrets.json)
+**/secrets.local.json
+**/config.local.json
+
+# 项目级工具运行态(各项目自生,不入库)
+.yunqudev/
+
+# figma 脚本运行产物(本地测试拉取的设计稿 JSON/PNG/MD,不入库)
+packages/figma/data
+
+# figma codegen 分析产物(本地 dump 的设计稿节点树,不入库)
+tmp/
+
+# 本地散落的设计稿 dump(不入库)
+figma-*.json
+
+# misc
+*.log
+.DS_Store

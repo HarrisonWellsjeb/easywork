@@ -1,0 +1,30 @@
+{
+  "name": "@easywork/webhook",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "GitLab MR 合并 → Teambition 任务状态联动服务",
+  "main": "src/server.ts",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsx scripts/build.ts",
+    "docker": "tsx scripts/build.ts && docker build -t gitlab-webhook:$(node -p \"require('./package.json').version\") . && docker save gitlab-webhook:$(node -p \"require('./package.json').version\") | gzip > dist/gitlab-webhook-image-$(node -p \"require('./package.json').version\").tar.gz",
+    "deploy": "bash deploy/deploy.sh",
+    "cli": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@easywork/gitlab": "workspace:*",
+    "@easywork/teambition": "workspace:*",
+    "fastify": "^5.2.1",
+    "nodemailer": "^9.0.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^8.0.1"
+  }
+}

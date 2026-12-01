@@ -1,0 +1,10 @@
+{
+  "name": "@easywork/teambition",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Teambition Open API 客户端(独立包;esbuild 直接编译 src 源)",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

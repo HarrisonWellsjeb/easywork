@@ -1,0 +1,94 @@
+# easywork-mcp
+
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **20 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+
+工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
+
+## 工具总览
+
+| 域         | 工具                                                                                                                     | 说明                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| teambition | `tb_login` / `tb_get_task` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason`                 | 登录、任务查询、评论、状态流转、缺陷原因回写                       |
+| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread` | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复    |
+| review     | `review_save_report` / `review_check_gate`                                                                               | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检 |
+| commit     | `commit_create`                                                                                                          | 按公司规范组装 commit message 并提交已暂存改动                     |
+| figma      | `figma_login` / `figma_to_code`                                                                                          | 登录、设计稿确定性转 React 代码                                    |
+| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                        | 登录、钉钉文档导出 Markdown                                        |
+| ops        | `deploy_queryx`                                                                                                          | SSH 到指定服务器重建 queryx 服务                                   |
+
+## 安装与接入
+
+npm 包：`easywork-mcp`（Node ≥18），`npx easywork-mcp` 即可启动。各宿主配置示例：
+
+**Claude Code**
+
+```bash
+claude mcp add easywork-mcp -- npx easywork-mcp
+```
+
+**Cursor**（`~/.cursor/mcp.json`）
+
+```json
+{
+  "mcpServers": {
+    "easywork-mcp": { "command": "npx", "args": ["easywork-mcp"] }
+  }
+}
+```
+
+**Codex**（`~/.codex/config.toml`）
+
+```toml
+[mcp_servers.easywork-mcp]
+command = "npx"
+args = ["easywork-mcp"]
+```
+
+**opencode**（`opencode.json`）
+
+```json
+{
+  "mcp": { "easywork-mcp": { "type": "local", "command": ["npx", "easywork-mcp"] } }
+}
+```
+
+**通用**：任何支持 stdio MCP server 的客户端，command = `npx easywork-mcp`。
+
+> 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
+
+## 首次使用
+
+各平台登录态全局共享于 `~/.yq-workflow/user-token.json`（自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
+
+- Teambition：`tb_login`
+- GitLab：`gl_login`
+- Figma：`figma_login`
+- 钉钉：`dingtalk_login`
+
+## commit 门禁机制
+
+`commit_create` 提交前强制校验最新 review 报告（`review_save_report` 落盘于项目 `.yunqudev/reviews/`）：
+
+1. 报告存在（对 `git diff --cached` 做过 review）
+2. `reviewedFiles` 覆盖全部 staged 文件
+3. 无未解决的 P0/P1 问题
+4. 前端项目需含 TDD 证据（`tdd.applied=true` + evidence）或豁免（`applied=false` + exemptReason）
+
+`review_check_gate` 可在提交前预检同一套门禁（只查询不拦截）。
+
+典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → `review_save_report` → `commit_create` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
+
+## 开发
+
+本包属于 [easywork](../../README.md) monorepo（pnpm workspace）。
+
+```bash
+pnpm install            # 仓库根安装
+pnpm build              # esbuild 双产物：dist/index.js（壳）+ dist/cli/scripts/*.js（CLI 层）
+pnpm test               # 单测（cli 层 + MCP 层 InMemoryTransport 测试）
+pnpm verify             # build + typecheck + test
+```
+
+- 工具定义：`src/domains/*.ts`（zod schema + description）
+- 工具执行体：`src/cli/scripts/*.ts`（与壳同包分发，spawn 调用）
+- 域逻辑库：`packages/{teambition,gitlab,figma,dingtalk}`（workspace 依赖，构建时内联）

@@ -1,0 +1,16 @@
+{
+  "name": "@easywork/figma",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Figma REST API 客户端(独立包;esbuild 直接编译 src 源)",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@figma/rest-api-spec": "^0.41.0"
+  }
+}

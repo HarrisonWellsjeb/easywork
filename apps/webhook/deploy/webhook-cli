@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# webhook-cli — yq-webhook 配置管理 CLI
+# 用法: webhook-cli show / webhook-cli set teambition.APP_ID xxx / webhook-cli usermap add 10 tb-id
+set -euo pipefail
+DIR="${WEBHOOK_DIR:-$HOME/gitlab-webhook}"
+cd "$DIR"
+exec docker compose exec gitlab-webhook node dist/cli.bundle.js "$@"

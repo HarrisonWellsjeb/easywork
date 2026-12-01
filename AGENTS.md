@@ -1,0 +1,50 @@
+# easywork — AGENTS.md
+
+请始终用中文回答。
+
+## Monorepo 结构
+
+- **pnpm workspace**（`pnpm@9.7.0`），Node ≥20，全包 ESM（`"type": "module"`）
+- `packages/{teambition,gitlab,figma,dingtalk}` — API 客户端库：**零运行时依赖、无构建步骤**（发布时被 apps 的 esbuild 内联，不发 npm）
+- `apps/mcp` — `easywork-mcp`：研发 MCP server（stdio，20 个原子工具），发布公共 npm
+- `apps/webhook` — Fastify 服务：GitLab MR 合并 → Teambition 状态联动
+- `apps/teambition-oauth-server` — OAuth broker：token 兑换/刷新（MCP login 前置，独立部署）
+
+## 关键命令
+
+| 命令             | 含义                                                    |
+| ---------------- | ------------------------------------------------------- |
+| `pnpm build`     | 构建 mcp + webhook + oauth-server                       |
+| `pnpm typecheck` | `pnpm -r exec tsc --noEmit`（全包）                     |
+| `pnpm test`      | `pnpm -r test`（全包）                                  |
+| `pnpm lint`      | ESLint 扁平配置，忽略 `dist/`                           |
+| `pnpm format`    | Prettier（singleQuote, noSemi, printWidth 100）         |
+| `pnpm verify`    | 构建 + 类型检查 + 测试 + lint + 格式化 — 发版前必须执行 |
+
+## 架构约定（重要）
+
+- **apps/mcp 的工具是原子工具**：每个工具独立可用、显式传参、不依赖任务目录元数据（旧 yq-workflow 的 `.yunqudev/workflow/<tbId>/` 状态机机制已废弃）。唯一的本地工件是项目级 `.yunqudev/reviews/`（review 报告，`review_save_report` 写、`commit_create` 门禁读）。
+- **工具 description 必须自洽**：纯能力描述 + 相邻工具组合提示；严禁出现「步骤 / auto / 标记 done / progress」等流程状态机术语——流程由宿主 agent 自行编排。
+- **git 命令必须固定在用户项目根执行**（`resolveProjectRoot()`，受 `YQ_PROJECT_ROOT` 注入 + `.git` 向上查找兜底），不得依赖进程 cwd。
+- **CLI 层 stdout 只输出结果**、过程信息走 stderr（MCP 协议占用 stdout；spawn 捕获两流分别序列化）。
+- packages 无构建产物：改 `packages/*/src` 后无需单独构建，apps 的 esbuild 直接吃源码。
+
+## 构建与发布注意事项
+
+- 所有 `dist/` 均不入库（gitignore）。**禁止手改 `dist/`** — 始终 `pnpm build` 重新生成。
+- `apps/mcp` 构建：esbuild 双产物——`dist/index.js`（MCP 壳，external `@modelcontextprotocol/sdk` + `zod`）+ `dist/cli/scripts/*.js`（工具执行体，内联 workspace 包）；构建同时生成发布用 `dist/package.json`（bin: `easywork-mcp`）。
+- npm 发布：`cd apps/mcp/dist && npm publish`（发布的是 dist 目录）。
+- webhook 构建：esbuild 单文件 `dist/server.bundle.js`（createRequire banner）。oauth-server 同型。
+- 完整健康检查：`pnpm --filter @easywork/mcp verify`。
+
+## 凭证配置
+
+- **用户侧（MCP）**：OAuth 免登。登录态 `~/.yq-workflow/user-token.json`（与旧 opencode 插件共用，token 自动刷新）。broker 地址与应用 ID 硬编码在 login 脚本（发布 npm 后公网可见，SSO 认证兜底）。
+- **服务侧（webhook / oauth-server）**：`~/.yq-workflow/secrets.json` 或 `YQ_WORKFLOW_CONFIG` 环境变量（兼容旧 `GW_CONFIG`）。webhook 需要 `teambition.{APP_ID,APP_SECRET,ORG_ID,OPERATOR_ID}` + `gitlab.{TOKEN,API_BASE,webhookSecret}`；oauth-server 需要 `TB_APP_ID/TB_APP_SECRET` 等环境变量（详见各 app README）。
+- 本地覆盖（已 gitignore）：`**/secrets.local.json`、`**/config.local.json`。
+
+## 代码规范
+
+- 所有源码为 `.ts`（无 `.js`/`.mjs` 源码文件）。函数签名需写 JSDoc。
+- ESLint + Prettier 必须在提交前通过 — 执行 `pnpm verify` 统一检查。
+- 无 CI、无 GitHub Actions、无 pre-commit hooks。

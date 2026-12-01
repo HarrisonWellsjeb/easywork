@@ -1,0 +1,25 @@
+{
+  "name": "@easywork/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "easywork 研发 MCP server：Teambition / GitLab / Figma / 钉钉 / review 原子工具集，stdio 传输",
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test src/cli/utils/*.test.ts src/cli/scripts/*.test.ts test/*.test.ts",
+    "start": "node dist/index.js",
+    "verify": "tsx scripts/build.ts && pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@easywork/dingtalk": "workspace:*",
+    "@easywork/figma": "workspace:*",
+    "@easywork/gitlab": "workspace:*",
+    "@easywork/teambition": "workspace:*",
+    "zod": "^3.25.76"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

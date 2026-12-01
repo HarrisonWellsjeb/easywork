@@ -1,0 +1,387 @@
+import Fastify, { type FastifyInstance } from 'fastify'
+import { realpathSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { type ServerConfig, loadConfig } from './config'
+import {
+  getAppToken,
+  exchangeUserId,
+  exchangeDingtalkToken,
+  refreshDingtalkToken,
+  getCorpAccessToken,
+} from './oauth'
+
+/** OAuth 依赖接口（便于测试注入 mock）。 */
+export interface OauthDeps {
+  getAppToken: typeof getAppToken
+  exchangeUserId: typeof exchangeUserId
+  exchangeGitlabToken: typeof exchangeGitlabToken
+  refreshGitlabToken: typeof refreshGitlabToken
+  exchangeFigmaToken: typeof exchangeFigmaToken
+  refreshFigmaToken: typeof refreshFigmaToken
+  exchangeDingtalkToken: typeof exchangeDingtalkToken
+  refreshDingtalkToken: typeof refreshDingtalkToken
+  getCorpAccessToken: typeof getCorpAccessToken
+}
+
+/** 用 code 换 GitLab access_token + refresh_token（POST /oauth/token, standard OAuth2）。 */
+export async function exchangeGitlabToken(
+  appId: string,
+  appSecret: string,
+  code: string,
+  redirectUri: string,
+  apiBase: string,
+): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
+  const params = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    code,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri,
+  })
+  const res = await fetch(`${apiBase}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`换取 GitLab access_token 失败：${res.status} ${res.statusText} - ${text}`)
+  }
+  const data = (await res.json()) as {
+    access_token?: string
+    refresh_token?: string
+    expires_in?: number
+  }
+  if (!data.access_token) throw new Error('换取 GitLab access_token 失败：响应缺少 access_token')
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? '',
+    expiresIn: data.expires_in ?? 7200,
+  }
+}
+
+/** 用 refresh_token 刷新 GitLab access_token（POST /oauth/token, grant_type=refresh_token）。 */
+export async function refreshGitlabToken(
+  appId: string,
+  appSecret: string,
+  refreshToken: string,
+  redirectUri: string,
+  apiBase: string,
+): Promise<{ accessToken: string; expiresIn: number }> {
+  const params = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+    redirect_uri: redirectUri,
+  })
+  const res = await fetch(`${apiBase}/oauth/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`刷新 GitLab access_token 失败：${res.status} ${res.statusText} - ${text}`)
+  }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number }
+  if (!data.access_token) throw new Error('刷新 GitLab access_token 失败：响应缺少 access_token')
+  return { accessToken: data.access_token, expiresIn: data.expires_in ?? 7200 }
+}
+
+/** 用 code 换 Figma access_token + refresh_token（POST /api/oauth/token, standard OAuth2）。 */
+export async function exchangeFigmaToken(
+  appId: string,
+  appSecret: string,
+  code: string,
+  redirectUri: string,
+): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
+  const params = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    code,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri,
+  })
+  const res = await fetch('https://api.figma.com/v1/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`换取 Figma access_token 失败：${res.status} ${res.statusText} - ${text}`)
+  }
+  const data = (await res.json()) as {
+    access_token?: string
+    refresh_token?: string
+    expires_in?: number
+  }
+  if (!data.access_token) throw new Error('换取 Figma access_token 失败：响应缺少 access_token')
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? '',
+    expiresIn: data.expires_in ?? 86400,
+  }
+}
+
+/** 用 refresh_token 刷新 Figma access_token（POST /api/oauth/token, grant_type=refresh_token）。 */
+export async function refreshFigmaToken(
+  appId: string,
+  appSecret: string,
+  refreshToken: string,
+  redirectUri: string,
+): Promise<{ accessToken: string; expiresIn: number }> {
+  const params = new URLSearchParams({
+    client_id: appId,
+    client_secret: appSecret,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+    redirect_uri: redirectUri,
+  })
+  const res = await fetch('https://api.figma.com/v1/oauth/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString(),
+  })
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`刷新 Figma access_token 失败：${res.status} ${res.statusText} - ${text}`)
+  }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number }
+  if (!data.access_token) throw new Error('刷新 Figma access_token 失败：响应缺少 access_token')
+  return { accessToken: data.access_token, expiresIn: data.expires_in ?? 86400 }
+}
+
+const defaultDeps: OauthDeps = {
+  getAppToken,
+  exchangeUserId,
+  exchangeGitlabToken,
+  refreshGitlabToken,
+  exchangeFigmaToken,
+  refreshFigmaToken,
+  exchangeDingtalkToken,
+  refreshDingtalkToken,
+  getCorpAccessToken,
+}
+
+/**
+ * 构建 Fastify 实例（便于测试注入依赖）。
+ * @param config 服务配置（appId/appSecret/apiBase/port）
+ * @param deps oauth 依赖注入（测试用 mock）
+ */
+export const buildServer = (
+  config: ServerConfig,
+  deps: OauthDeps = defaultDeps,
+): FastifyInstance => {
+  const app = Fastify({ logger: false })
+
+  app.get('/healthz', async () => ({ status: 'ok' }))
+
+  /** POST /auth/exchange — SSO code 换 userId（登录时用一次）。 */
+  app.post('/auth/exchange', async (req, reply) => {
+    const { code } = req.body as { code?: string }
+    if (!code) return reply.code(400).send({ error: '缺少 code' })
+    try {
+      const appToken = await deps.getAppToken(config.appId, config.appSecret, config.apiBase)
+      const result = await deps.exchangeUserId(appToken.appToken, code, config.apiBase)
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** GET /auth/appToken — 换 appToken 返回给 CLI（每次独立，不复用）。 */
+  app.get('/auth/appToken', async (_req, reply) => {
+    try {
+      const result = await deps.getAppToken(config.appId, config.appSecret, config.apiBase)
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/gitlab/exchange — code 换 GitLab access_token + refresh_token。 */
+  app.post('/auth/gitlab/exchange', async (req, reply) => {
+    const { code, redirectUri } = req.body as { code?: string; redirectUri?: string }
+    if (!code) return reply.code(400).send({ error: '缺少 code' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.gitlab.appId || !config.gitlab.appSecret) {
+      return reply
+        .code(500)
+        .send({ error: 'GitLab OAuth 未配置（GITLAB_APP_ID/GITLAB_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.exchangeGitlabToken(
+        config.gitlab.appId,
+        config.gitlab.appSecret,
+        code,
+        redirectUri,
+        config.gitlab.apiBase,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/gitlab/refresh — refresh_token 刷新 GitLab access_token。 */
+  app.post('/auth/gitlab/refresh', async (req, reply) => {
+    const { refreshToken, redirectUri } = req.body as {
+      refreshToken?: string
+      redirectUri?: string
+    }
+    if (!refreshToken) return reply.code(400).send({ error: '缺少 refreshToken' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.gitlab.appId || !config.gitlab.appSecret) {
+      return reply
+        .code(500)
+        .send({ error: 'GitLab OAuth 未配置（GITLAB_APP_ID/GITLAB_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.refreshGitlabToken(
+        config.gitlab.appId,
+        config.gitlab.appSecret,
+        refreshToken,
+        redirectUri,
+        config.gitlab.apiBase,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/figma/exchange — code 换 Figma access_token + refresh_token。 */
+  app.post('/auth/figma/exchange', async (req, reply) => {
+    const { code, redirectUri } = req.body as { code?: string; redirectUri?: string }
+    if (!code) return reply.code(400).send({ error: '缺少 code' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.figma.appId || !config.figma.appSecret) {
+      return reply.code(500).send({ error: 'Figma OAuth 未配置（FIGMA_APP_ID/FIGMA_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.exchangeFigmaToken(
+        config.figma.appId,
+        config.figma.appSecret,
+        code,
+        redirectUri,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/figma/refresh — refresh_token 刷新 Figma access_token。 */
+  app.post('/auth/figma/refresh', async (req, reply) => {
+    const { refreshToken, redirectUri } = req.body as {
+      refreshToken?: string
+      redirectUri?: string
+    }
+    if (!refreshToken) return reply.code(400).send({ error: '缺少 refreshToken' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.figma.appId || !config.figma.appSecret) {
+      return reply.code(500).send({ error: 'Figma OAuth 未配置（FIGMA_APP_ID/FIGMA_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.refreshFigmaToken(
+        config.figma.appId,
+        config.figma.appSecret,
+        refreshToken,
+        redirectUri,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/dingtalk/exchange — authCode 换钉钉 accessToken + refreshToken。 */
+  app.post('/auth/dingtalk/exchange', async (req, reply) => {
+    const { authCode, redirectUri } = req.body as { authCode?: string; redirectUri?: string }
+    if (!authCode) return reply.code(400).send({ error: '缺少 authCode' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.dingtalk.appKey || !config.dingtalk.appSecret) {
+      return reply
+        .code(500)
+        .send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY/DINGTALK_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.exchangeDingtalkToken(
+        config.dingtalk.appKey,
+        config.dingtalk.appSecret,
+        authCode,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** POST /auth/dingtalk/refresh — refreshToken 刷新钉钉 accessToken。 */
+  app.post('/auth/dingtalk/refresh', async (req, reply) => {
+    const { refreshToken, redirectUri } = req.body as {
+      refreshToken?: string
+      redirectUri?: string
+    }
+    if (!refreshToken) return reply.code(400).send({ error: '缺少 refreshToken' })
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirectUri' })
+    if (!config.dingtalk.appKey || !config.dingtalk.appSecret) {
+      return reply
+        .code(500)
+        .send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY/DINGTALK_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.refreshDingtalkToken(
+        config.dingtalk.appKey,
+        config.dingtalk.appSecret,
+        refreshToken,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  /** GET /auth/dingtalk/corpToken — 获取钉钉企业级 access_token。 */
+  app.get('/auth/dingtalk/corpToken', async (_req, reply) => {
+    if (!config.dingtalk.appKey || !config.dingtalk.appSecret) {
+      return reply
+        .code(500)
+        .send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY/DINGTALK_APP_SECRET）' })
+    }
+    try {
+      const result = await deps.getCorpAccessToken(
+        config.dingtalk.appKey,
+        config.dingtalk.appSecret,
+      )
+      return result
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message })
+    }
+  })
+
+  return app
+}
+
+const start = async (): Promise<void> => {
+  const config = loadConfig()
+  const app = buildServer(config)
+  try {
+    await app.listen({ port: config.port, host: '0.0.0.0' })
+    console.log(`teambition-oauth-server listening on :${config.port}`)
+  } catch (e) {
+    console.error(e)
+    process.exit(1)
+  }
+}
+
+const isMain = (): boolean => {
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
+  } catch {
+    return false
+  }
+}
+if (isMain()) start()

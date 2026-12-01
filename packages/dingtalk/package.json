@@ -1,0 +1,13 @@
+{
+  "name": "@easywork/dingtalk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "钉钉 OpenAPI 客户端（独立包；esbuild 直接编译 src 源）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test src/*.test.ts"
+  }
+}

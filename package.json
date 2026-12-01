@@ -1,0 +1,32 @@
+{
+  "name": "easywork",
+  "version": "0.1.0",
+  "private": true,
+  "description": "easywork 研发工具集 monorepo：API 客户端 packages + MCP server（ynq-dev 工具）+ GitLab webhook + OAuth broker",
+  "type": "module",
+  "packageManager": "pnpm@9.7.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm --filter '@easywork/mcp' build && pnpm --filter '@easywork/webhook' build && pnpm --filter '@easywork/teambition-oauth-server' build",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "pnpm -r run --if-present verify && pnpm lint && pnpm format:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.28.1",
+    "eslint": "^10.6.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.62.0"
+  }
+}
