@@ -6,7 +6,7 @@
  *   1. EASYWORK_CONFIG 环境变量指定的 JSON 文件路径（CI/特殊环境）
  *   2. ~/.easywork/config.json（用户按内部文档一次性配置）
  *
- * 值清单与配置指引见内部文档《四个平台 oauth 鉴权文档》。
+ * 值清单与配置指引见内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》。
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,7 +45,7 @@ export interface EasyworkAppConfig {
 /** 配置缺失时的统一指引文案（附完整 JSON 骨架）。 */
 export const APP_CONFIG_GUIDE = [
   '缺少鉴权配置（broker 地址与各平台 OAuth 应用 ID）。',
-  '请按公司内部文档《四个平台 oauth 鉴权文档》创建 ~/.easywork/config.json：',
+  '请按公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》创建 ~/.easywork/config.json：',
   '',
   '{',
   '  "brokerUrl": "<见内部文档>",',

@@ -85,7 +85,7 @@ export async function getGitlabConfig(): Promise<GitlabConfig> {
   const fallbackApiBase = sectionString('gitlab', 'apiBase')
   if (!rawApiBase && !fallbackApiBase) {
     throw new Error(
-      '未配置 GitLab API 地址：请让凭证文件 gitlab 段带 API_BASE，或按内部文档《四个平台 oauth 鉴权文档》在 ~/.easywork/config.json 填写 gitlab.apiBase',
+      '未配置 GitLab API 地址：请让凭证文件 gitlab 段带 API_BASE，或按内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》在 ~/.easywork/config.json 填写 gitlab.apiBase',
     )
   }
   const base = rawApiBase || fallbackApiBase

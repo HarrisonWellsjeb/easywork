@@ -58,7 +58,7 @@ args = ["easywork-mcp"]
 
 ## 首次使用
 
-登录所需的鉴权配置（broker 地址与各平台 OAuth 应用 ID）**不随代码分发**——按公司内部文档《四个平台 oauth 鉴权文档》创建 `~/.easywork/config.json`（一次即可，login 缺配置时会输出完整指引与 JSON 骨架）。
+登录所需的鉴权配置（broker 地址与各平台 OAuth 应用 ID）**不随代码分发**——按公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》创建 `~/.easywork/config.json`（一次即可，login 缺配置时会输出完整指引与 JSON 骨架）。
 
 各平台登录态全局共享于 `~/.easywork/user-token.json`（权限 600、自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
 

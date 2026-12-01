@@ -16,7 +16,7 @@ export interface TeambitionToken {
 
 /** 用户 token 文件结构（~/.easywork/user-token.json）。 */
 export interface UserTokenFile {
-  /** OAuth Server 地址（broker，值见内部文档《四个平台 oauth 鉴权文档》） */
+  /** OAuth Server 地址（broker，值见内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》） */
   brokerUrl: string
   /** Teambition 段 */
   teambition: TeambitionToken
