@@ -3,7 +3,7 @@
   "requireToken": true,
   "gitlab": {
     "TOKEN": "<GitLab admin token>",
-    "API_BASE": "http://10.0.0.110/api/v4",
+    "API_BASE": "http://<gitlab-host>/api/v4",
     "webhookSecret": "<填 GitLab webhook 配置页的 Secret Token>"
   },
   "teambition": {
@@ -24,8 +24,8 @@
     "host": "smtp.qiye.aliyun.com",
     "port": 465,
     "secure": true,
-    "user": "gitlab@yunqutech.com",
+    "user": "gitlab.com",
     "pass": "<客户端专用密码>",
-    "from": "GitLab 通知 <gitlab@yunqutech.com>"
+    "from": "GitLab 通知 <gitlab.com>"
   }
 }

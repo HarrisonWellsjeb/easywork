@@ -7,12 +7,9 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, requireAppConfig } from '@easywork/shared'
 
-// 写死的 Figma 与 broker 配置（client_id 非机密，所有用户共享；地址变动时改此处重新发布）
-const FIGMA_APP_ID = '9aCJEYDjcxmrxMHDAeJTr6'
 const FIGMA_SCOPE = 'file_content:read'
-const BROKER_URL = 'http://10.0.0.119:3001'
 const FIXED_PORT = 17381
 
 /** 平台无关打开浏览器。 */
@@ -37,7 +34,9 @@ function readExisting(): Record<string, unknown> {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  const brokerUrl = BROKER_URL
+  // 鉴权配置（appId/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
+  const cfg = requireAppConfig()
+  const brokerUrl = cfg.brokerUrl
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
 
   // 1. 起本地 server，收 Figma OAuth 回调
@@ -64,7 +63,7 @@ async function main(): Promise<void> {
     server.listen(FIXED_PORT, '127.0.0.1', () => {
       const state = Math.random().toString(36).slice(2)
       const params = new URLSearchParams({
-        client_id: FIGMA_APP_ID,
+        client_id: cfg.figma.appId,
         redirect_uri: redirectUri,
         scope: FIGMA_SCOPE,
         state,
@@ -98,7 +97,7 @@ async function main(): Promise<void> {
   const existing = readExisting()
   // 确保顶层有 brokerUrl（刷新 token 时 config.ts 依赖它）
   if (!existing.brokerUrl) {
-    existing.brokerUrl = BROKER_URL
+    existing.brokerUrl = cfg.brokerUrl
   }
   existing.figma = {
     accessToken,

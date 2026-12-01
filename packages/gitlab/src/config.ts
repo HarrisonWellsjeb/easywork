@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, sectionString } from '@easywork/shared'
 
 export interface GitlabCredentials {
   TOKEN: string
@@ -15,8 +15,6 @@ export interface GitlabConfig {
   API_BASE: string
   TOKEN: string
 }
-
-const DEFAULT_API_BASE = 'http://10.0.0.110/api/v4'
 
 const ENV_FILE = (): string | undefined => process.env.YQ_WORKFLOW_CONFIG || process.env.GW_CONFIG
 
@@ -81,13 +79,18 @@ export async function getGitlabConfig(): Promise<GitlabConfig> {
   const raw = secrets()
   const gl = (raw.gitlab ?? {}) as Record<string, unknown>
   const accessToken = String(gl.TOKEN ?? gl.token ?? gl.accessToken ?? '')
-  const rawApiBase = gl.API_BASE
-    ? String(gl.API_BASE)
-    : gl.apiBase
-      ? String(gl.apiBase)
-      : DEFAULT_API_BASE
-  // apiBase 可能只含 host（如 http://10.0.0.110），自动补 /api/v4 后缀
-  const apiBase = rawApiBase.endsWith('/api/v4') ? rawApiBase : `${rawApiBase}/api/v4`
+  // 地址优先级：凭证文件（API_BASE/apiBase）→ 用户级 appConfig（~/.easywork/config.json）。
+  // 均缺失时报错（内网地址不再硬编码进代码，值维护在公司内部文档）
+  const rawApiBase = gl.API_BASE ? String(gl.API_BASE) : gl.apiBase ? String(gl.apiBase) : ''
+  const fallbackApiBase = sectionString('gitlab', 'apiBase')
+  if (!rawApiBase && !fallbackApiBase) {
+    throw new Error(
+      '未配置 GitLab API 地址：请让凭证文件 gitlab 段带 API_BASE，或按内部文档《easywork 鉴权配置》在 ~/.easywork/config.json 填写 gitlab.apiBase',
+    )
+  }
+  const base = rawApiBase || fallbackApiBase
+  // apiBase 可能只含 host（如 http://<gitlab-host>），自动补 /api/v4 后缀
+  const apiBase = base.endsWith('/api/v4') ? base : `${base}/api/v4`
 
   const refreshToken = gl.refreshToken ? String(gl.refreshToken) : ''
   const expireAt = gl.expireAt ? Number(gl.expireAt) : 0

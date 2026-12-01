@@ -58,6 +58,8 @@ args = ["easywork-mcp"]
 
 ## 首次使用
 
+登录所需的鉴权配置（broker 地址与各平台 OAuth 应用 ID）**不随代码分发**——按公司内部文档《easywork 鉴权配置》创建 `~/.easywork/config.json`（一次即可，login 缺配置时会输出完整指引与 JSON 骨架）。
+
 各平台登录态全局共享于 `~/.easywork/user-token.json`（权限 600、自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
 
 - Teambition：`tb_login`
@@ -65,7 +67,7 @@ args = ["easywork-mcp"]
 - Figma：`figma_login`
 - 钉钉：`dingtalk_login`
 
-存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离）。旧版 `~/.yq-workflow/user-token.json` 会被自动兼容读取——login 或 token 刷新一次即完成迁移到新路径。
+存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离），鉴权配置文件路径可用 `EASYWORK_CONFIG` 覆盖。旧版 `~/.yq-workflow/user-token.json` 会被自动兼容读取——login 或 token 刷新一次即完成迁移到新路径。
 
 ## commit 门禁机制
 

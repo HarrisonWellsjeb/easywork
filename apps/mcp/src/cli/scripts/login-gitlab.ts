@@ -7,12 +7,8 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, requireAppConfig } from '@easywork/shared'
 
-// 写死的 GitLab 与 broker 配置（非机密，所有用户共享；地址变动时改此处重新发布）
-const GITLAB_API_BASE = 'http://10.0.0.110'
-const GITLAB_APP_ID = '3cde4dd61a20e43f3a6692155c80a8b5b54ac298d8cf7ab341c180ed906b78eb'
-const BROKER_URL = 'http://10.0.0.119:3001'
 const FIXED_PORT = 8765
 
 /** 平台无关打开浏览器。 */
@@ -37,7 +33,9 @@ function readExisting(): Record<string, unknown> {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  const brokerUrl = BROKER_URL
+  // 鉴权配置（appId/apiBase/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
+  const cfg = requireAppConfig()
+  const brokerUrl = cfg.brokerUrl
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
 
   // 1. 起本地 server，收 GitLab OAuth 回调
@@ -63,11 +61,11 @@ async function main(): Promise<void> {
     server.on('error', reject)
     server.listen(FIXED_PORT, '127.0.0.1', () => {
       const params = new URLSearchParams({
-        client_id: GITLAB_APP_ID,
+        client_id: cfg.gitlab.appId,
         redirect_uri: redirectUri,
         response_type: 'code',
       })
-      const authUrl = `${GITLAB_API_BASE}/oauth/authorize?${params.toString()}`
+      const authUrl = `${cfg.gitlab.apiBase}/oauth/authorize?${params.toString()}`
       console.error(`GitLab Authorize URL: ${authUrl}`)
       openBrowser(authUrl)
       console.error('浏览器已打开，请在浏览器中完成 GitLab 登录...')
@@ -96,7 +94,7 @@ async function main(): Promise<void> {
   existing.gitlab = {
     accessToken,
     refreshToken,
-    apiBase: GITLAB_API_BASE,
+    apiBase: cfg.gitlab.apiBase,
     expireAt: Date.now() + expiresIn * 1000,
   }
   writeUserTokenFile(existing)

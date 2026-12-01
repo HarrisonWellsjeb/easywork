@@ -7,11 +7,8 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, requireAppConfig } from '@easywork/shared'
 
-// 写死的钉钉与 broker 配置（非机密，所有用户共享；地址变动时改此处重新发布）
-const DINGTALK_APP_KEY = 'dingkgl8k6qd3axx2k8b'
-const BROKER_URL = 'http://10.0.0.119:3001'
 const FIXED_PORT = 17382
 
 /** 平台无关打开浏览器。 */
@@ -36,7 +33,9 @@ function readExisting(): Record<string, unknown> {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  const brokerUrl = BROKER_URL
+  // 鉴权配置（appKey/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
+  const cfg = requireAppConfig()
+  const brokerUrl = cfg.brokerUrl
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
 
   // 1. 起本地 server，收钉钉 OAuth 回调
@@ -62,7 +61,7 @@ async function main(): Promise<void> {
     server.on('error', reject)
     server.listen(FIXED_PORT, '127.0.0.1', () => {
       const params = new URLSearchParams({
-        client_id: DINGTALK_APP_KEY,
+        client_id: cfg.dingtalk.appKey,
         redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'openid',
@@ -111,7 +110,7 @@ async function main(): Promise<void> {
   // 4. 合并写入本地（保留 teambition/gitlab/figma 段）
   const existing = readExisting()
   if (!existing.brokerUrl) {
-    existing.brokerUrl = BROKER_URL
+    existing.brokerUrl = cfg.brokerUrl
   }
   existing.dingtalk = {
     accessToken,

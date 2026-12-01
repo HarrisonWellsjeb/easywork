@@ -7,15 +7,15 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, updateTokenSection, writeUserTokenFile } from '@easywork/shared'
+import {
+  readUserTokenFile,
+  updateTokenSection,
+  writeUserTokenFile,
+  requireAppConfig,
+} from '@easywork/shared'
 
 const API_BASE = 'https://open.teambition.com/api'
 const FIXED_PORT = 17380
-
-// 写死的应用与 broker 配置（非机密，所有用户共享；地址变动时改此处重新发布）
-const APP_ID = '69dc91520ff1806b7bb1bfbe'
-const ORG_ID = '5e7fd08fbfa44eb218fa364d'
-const BROKER_URL = 'http://10.0.0.119:3001'
 
 /** 平台无关打开浏览器。 */
 function openBrowser(url: string): void {
@@ -34,7 +34,9 @@ function openBrowser(url: string): void {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  const brokerUrl = BROKER_URL
+  // 鉴权配置（appId/orgId/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
+  const cfg = requireAppConfig()
+  const brokerUrl = cfg.brokerUrl
 
   // 1. 起本地 server，收 SSO 回调
   const code = await new Promise<string>((resolve, reject) => {
@@ -60,7 +62,7 @@ async function main(): Promise<void> {
     server.listen(FIXED_PORT, '127.0.0.1', () => {
       const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
       const state = Math.random().toString(36).slice(2)
-      const ssoUrl = `${API_BASE}/oauth/sso?app_id=${encodeURIComponent(APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
+      const ssoUrl = `${API_BASE}/oauth/sso?app_id=${encodeURIComponent(cfg.teambition.appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
       console.error(`SSO URL: ${ssoUrl}`)
       openBrowser(ssoUrl)
       console.error('浏览器已打开，请在浏览器中完成 Teambition 登录...')
@@ -92,8 +94,8 @@ async function main(): Promise<void> {
   // 4. 合并写本地（保留 gitlab/figma/dingtalk 段；写新路径 ~/.easywork，登录一次即完成旧文件迁移）
   const existing = readUserTokenFile() ?? {}
   updateTokenSection('teambition', {
-    appId: APP_ID,
-    orgId: ORG_ID,
+    appId: cfg.teambition.appId,
+    orgId: cfg.teambition.orgId,
     userId,
     appToken,
     appTokenExpireAt: Date.now() + (expire ?? 7200) * 1000,
