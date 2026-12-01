@@ -7,16 +7,13 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
 // 写死的 GitLab 与 broker 配置（非机密，所有用户共享；地址变动时改此处重新发布）
 const GITLAB_API_BASE = 'http://10.0.0.110'
 const GITLAB_APP_ID = '3cde4dd61a20e43f3a6692155c80a8b5b54ac298d8cf7ab341c180ed906b78eb'
 const BROKER_URL = 'http://10.0.0.119:3001'
 const FIXED_PORT = 8765
-const TOKEN_FILE = (): string => join(homedir(), '.yq-workflow', 'user-token.json')
 
 /** 平台无关打开浏览器。 */
 function openBrowser(url: string): void {
@@ -33,15 +30,9 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 读取现有 user-token.json（合并写入，不覆盖 teambition 段）。 */
+/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：新路径优先，回退旧路径）。 */
 function readExisting(): Record<string, unknown> {
-  const f = TOKEN_FILE()
-  if (!existsSync(f)) return {}
-  try {
-    return JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>
-  } catch {
-    return {}
-  }
+  return readUserTokenFile() ?? {}
 }
 
 /** 主流程。 */
@@ -100,7 +91,7 @@ async function main(): Promise<void> {
     expiresIn: number
   }
 
-  // 3. 合并写入本地（保留 teambition 段）
+  // 3. 合并写入本地（保留其他段；写新路径 ~/.easywork，刷新一次即完成旧文件迁移）
   const existing = readExisting()
   existing.gitlab = {
     accessToken,
@@ -108,9 +99,7 @@ async function main(): Promise<void> {
     apiBase: GITLAB_API_BASE,
     expireAt: Date.now() + expiresIn * 1000,
   }
-  const f = TOKEN_FILE()
-  mkdirSync(dirname(f), { recursive: true })
-  writeFileSync(f, JSON.stringify(existing, null, 2) + '\n', 'utf8')
+  writeUserTokenFile(existing)
 
   console.error('GitLab 登录成功！')
 }

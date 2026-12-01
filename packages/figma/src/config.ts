@@ -1,27 +1,15 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
 export interface FigmaConfig {
   TOKEN: string
 }
 
-const HOME_DIR = (): string => join(homedir(), '.yq-workflow')
-
 /**
- * 读取凭证文件（~/.yq-workflow/user-token.json）。
- * 本包独立，内联读取逻辑（与 @easywork/gitlab 各自一份），仅提取 figma 段。
+ * 读取凭证文件（user-token.json，路径由 @easywork/shared 统一：
+ * 新 ~/.easywork 优先，回退旧 ~/.yq-workflow，只读兼容）。
  */
 function readRaw(): Record<string, unknown> | null {
-  const f = join(HOME_DIR(), 'user-token.json')
-  if (!existsSync(f)) return null
-  try {
-    const raw = JSON.parse(readFileSync(f, 'utf8'))
-    if (raw && typeof raw === 'object') return raw as Record<string, unknown>
-  } catch {
-    // 解析失败返回 null
-  }
-  return null
+  return readUserTokenFile()
 }
 
 let cached: Record<string, unknown> | null | undefined
@@ -75,10 +63,8 @@ export async function getFigmaConfig(): Promise<FigmaConfig> {
             },
           }
           cached = updated
-          const f = join(HOME_DIR(), 'user-token.json')
-          if (existsSync(f)) {
-            writeFileSync(f, JSON.stringify(updated, null, 2) + '\n', 'utf8')
-          }
+          // 写新路径 ~/.easywork（读来源可为旧路径，刷新一次即完成迁移）
+          writeUserTokenFile(updated)
           return { TOKEN: data.accessToken }
         }
       }

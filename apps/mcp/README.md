@@ -58,12 +58,14 @@ args = ["easywork-mcp"]
 
 ## 首次使用
 
-各平台登录态全局共享于 `~/.yq-workflow/user-token.json`（自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
+各平台登录态全局共享于 `~/.easywork/user-token.json`（权限 600、自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
 
 - Teambition：`tb_login`
 - GitLab：`gl_login`
 - Figma：`figma_login`
 - 钉钉：`dingtalk_login`
+
+存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离）。旧版 `~/.yq-workflow/user-token.json` 会被自动兼容读取——login 或 token 刷新一次即完成迁移到新路径。
 
 ## commit 门禁机制
 

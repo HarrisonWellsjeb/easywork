@@ -7,7 +7,7 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { saveUserToken } from '@easywork/teambition'
+import { readUserTokenFile, updateTokenSection, writeUserTokenFile } from '@easywork/shared'
 
 const API_BASE = 'https://open.teambition.com/api'
 const FIXED_PORT = 17380
@@ -89,17 +89,19 @@ async function main(): Promise<void> {
   }
   const { appToken, expire } = (await tokenRes.json()) as { appToken: string; expire: number }
 
-  // 4. 写本地
-  saveUserToken({
-    brokerUrl,
-    teambition: {
-      appId: APP_ID,
-      orgId: ORG_ID,
-      userId,
-      appToken,
-      appTokenExpireAt: Date.now() + (expire ?? 7200) * 1000,
-    },
+  // 4. 合并写本地（保留 gitlab/figma/dingtalk 段；写新路径 ~/.easywork，登录一次即完成旧文件迁移）
+  const existing = readUserTokenFile() ?? {}
+  updateTokenSection('teambition', {
+    appId: APP_ID,
+    orgId: ORG_ID,
+    userId,
+    appToken,
+    appTokenExpireAt: Date.now() + (expire ?? 7200) * 1000,
   })
+  // 确保顶层有 brokerUrl（各包刷新 token 时依赖它）
+  if (!existing.brokerUrl) {
+    writeUserTokenFile({ ...readUserTokenFile(), brokerUrl } as Record<string, unknown>)
+  }
 
   console.error(`登录成功！userId=${userId}`)
 }

@@ -10,7 +10,7 @@ export function registerFigmaTools(server: McpServer): void {
     'figma_login',
     {
       description:
-        '登录 Figma（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.yq-workflow/user-token.json（全局共享、自动刷新）。figma_to_code 返回鉴权失败时调用本工具。',
+        '登录 Figma（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新）。figma_to_code 返回鉴权失败时调用本工具。',
       inputSchema: {},
     },
     async () => text(fmt(await run('login-figma.js', []))),

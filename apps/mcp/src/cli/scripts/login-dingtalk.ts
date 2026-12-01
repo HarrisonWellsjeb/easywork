@@ -7,15 +7,12 @@
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join, dirname } from 'node:path'
+import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
 // 写死的钉钉与 broker 配置（非机密，所有用户共享；地址变动时改此处重新发布）
 const DINGTALK_APP_KEY = 'dingkgl8k6qd3axx2k8b'
 const BROKER_URL = 'http://10.0.0.119:3001'
 const FIXED_PORT = 17382
-const TOKEN_FILE = (): string => join(homedir(), '.yq-workflow', 'user-token.json')
 
 /** 平台无关打开浏览器。 */
 function openBrowser(url: string): void {
@@ -32,15 +29,9 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 读取现有 user-token.json（合并写入，不覆盖其他段）。 */
+/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：新路径优先，回退旧路径）。 */
 function readExisting(): Record<string, unknown> {
-  const f = TOKEN_FILE()
-  if (!existsSync(f)) return {}
-  try {
-    return JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>
-  } catch {
-    return {}
-  }
+  return readUserTokenFile() ?? {}
 }
 
 /** 主流程。 */
@@ -129,9 +120,8 @@ async function main(): Promise<void> {
     ...(unionId ? { unionId } : {}),
     ...(nick ? { nick } : {}),
   }
-  const f = TOKEN_FILE()
-  mkdirSync(dirname(f), { recursive: true })
-  writeFileSync(f, JSON.stringify(existing, null, 2) + '\n', 'utf8')
+  // 写新路径 ~/.easywork（登录一次即完成旧文件迁移）
+  writeUserTokenFile(existing)
 
   console.error(`钉钉登录成功！${nick ? `用户：${nick}` : ''}`)
 }

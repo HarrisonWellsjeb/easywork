@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
 export interface GitlabCredentials {
   TOKEN: string
@@ -17,27 +18,32 @@ export interface GitlabConfig {
 
 const DEFAULT_API_BASE = 'http://10.0.0.110/api/v4'
 
-const HOME_DIR = (): string => join(homedir(), '.yq-workflow')
 const ENV_FILE = (): string | undefined => process.env.YQ_WORKFLOW_CONFIG || process.env.GW_CONFIG
 
 /**
- * 读取凭证(三层:YQ_WORKFLOW_CONFIG/GW_CONFIG → ~/.yq-workflow/user-token.json → ~/.yq-workflow/secrets.json)。
- * user-token.json 优先(新格式，含 teambition/gitlab 段);回退 secrets.json(旧格式)。
- * 本包独立,内联读取逻辑(与 @easywork/teambition 各自一份),仅提取 gitlab 段。
+ * 读取凭证(三层:YQ_WORKFLOW_CONFIG/GW_CONFIG → user-token.json → ~/.yq-workflow/secrets.json)。
+ * user-token.json 路径由 @easywork/shared 统一（新 ~/.easywork 优先，回退旧 ~/.yq-workflow，只读兼容）。
+ * secrets.json 为服务侧（webhook/CI）旧运维惯例，路径保持不动。
  */
 function readRaw(): Record<string, unknown> | null {
-  const candidates = [
-    ENV_FILE(),
-    join(HOME_DIR(), 'user-token.json'),
-    join(HOME_DIR(), 'secrets.json'),
-  ].filter(Boolean) as string[]
-  for (const f of candidates) {
-    if (!existsSync(f)) continue
+  const envFile = ENV_FILE()
+  if (envFile && existsSync(envFile)) {
     try {
-      const raw = JSON.parse(readFileSync(f, 'utf8'))
+      const raw = JSON.parse(readFileSync(envFile, 'utf8'))
       if (raw && typeof raw === 'object') return raw as Record<string, unknown>
     } catch {
-      continue
+      // 损坏则继续下一候选
+    }
+  }
+  const userToken = readUserTokenFile()
+  if (userToken) return userToken
+  const secretsFile = join(homedir(), '.yq-workflow', 'secrets.json')
+  if (existsSync(secretsFile)) {
+    try {
+      const raw = JSON.parse(readFileSync(secretsFile, 'utf8'))
+      if (raw && typeof raw === 'object') return raw as Record<string, unknown>
+    } catch {
+      // 损坏返回 null
     }
   }
   return null
@@ -104,7 +110,7 @@ export async function getGitlabConfig(): Promise<GitlabConfig> {
       if (res.ok) {
         const data = (await res.json()) as { accessToken?: string; expiresIn?: number }
         if (data.accessToken) {
-          // 更新本地文件
+          // 更新本地文件（写新路径 ~/.easywork；读来源可为旧路径，刷新一次即完成迁移）
           const updated = {
             ...raw,
             gitlab: {
@@ -114,10 +120,7 @@ export async function getGitlabConfig(): Promise<GitlabConfig> {
             },
           }
           cached = updated
-          const f = join(homedir(), '.yq-workflow', 'user-token.json')
-          if (existsSync(f)) {
-            writeFileSync(f, JSON.stringify(updated, null, 2) + '\n', 'utf8')
-          }
+          writeUserTokenFile(updated)
           return { API_BASE: apiBase, TOKEN: data.accessToken }
         }
       }

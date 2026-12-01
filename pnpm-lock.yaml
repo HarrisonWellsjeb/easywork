@@ -46,6 +46,9 @@ importers:
       '@easywork/gitlab':
         specifier: workspace:*
         version: link:../../packages/gitlab
+      '@easywork/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@easywork/teambition':
         specifier: workspace:*
         version: link:../../packages/teambition
@@ -81,17 +84,34 @@ importers:
         specifier: ^8.0.1
         version: 8.0.2
 
-  packages/dingtalk: {}
+  packages/dingtalk:
+    dependencies:
+      '@easywork/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/figma:
     dependencies:
+      '@easywork/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@figma/rest-api-spec':
         specifier: ^0.41.0
         version: 0.41.0
 
-  packages/gitlab: {}
+  packages/gitlab:
+    dependencies:
+      '@easywork/shared':
+        specifier: workspace:*
+        version: link:../shared
 
-  packages/teambition: {}
+  packages/shared: {}
+
+  packages/teambition:
+    dependencies:
+      '@easywork/shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
   '@cacheable/memory@2.2.0':

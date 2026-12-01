@@ -1,6 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
 export interface DingtalkConfig {
   /** 用户级 accessToken（OAuth userAccessToken） */
@@ -9,22 +7,14 @@ export interface DingtalkConfig {
   unionId: string
 }
 
-const HOME_DIR = (): string => process.env.YQ_WORKFLOW_HOME || join(homedir(), '.yq-workflow')
 const REFRESH_LEAD_MS = 60 * 1000
 
 /**
- * 读取 user-token.json 的 dingtalk 段（内联读取，与 gitlab/figma 各自一份）。
+ * 读取 user-token.json 的 dingtalk 段（路径由 @easywork/shared 统一：
+ * EASYWORK_HOME env → 兼容旧 YQ_WORKFLOW_HOME → 默认 ~/.easywork；回退只读旧 ~/.yq-workflow）。
  */
 function readRaw(): Record<string, unknown> | null {
-  const f = join(HOME_DIR(), 'user-token.json')
-  if (!existsSync(f)) return null
-  try {
-    const raw = JSON.parse(readFileSync(f, 'utf8'))
-    if (raw && typeof raw === 'object') return raw as Record<string, unknown>
-  } catch {
-    // 解析失败返回 null
-  }
-  return null
+  return readUserTokenFile()
 }
 
 let cached: Record<string, unknown> | null | undefined
@@ -49,7 +39,7 @@ export async function getDingtalkUserToken(): Promise<DingtalkConfig> {
   const brokerUrl = raw.brokerUrl ? String(raw.brokerUrl) : ''
 
   if (!accessToken) {
-    throw new Error('未登录钉钉。请调 yunqudev_login_dingtalk 工具。')
+    throw new Error('未登录钉钉。请调 dingtalk_login 工具。')
   }
 
   // 有 refreshToken 且过期 → 经 broker 刷新
@@ -78,10 +68,8 @@ export async function getDingtalkUserToken(): Promise<DingtalkConfig> {
             },
           }
           cached = updated
-          const f = join(HOME_DIR(), 'user-token.json')
-          if (existsSync(f)) {
-            writeFileSync(f, JSON.stringify(updated, null, 2) + '\n', 'utf8')
-          }
+          // 写新路径 ~/.easywork（读来源可为旧路径，刷新一次即完成迁移）
+          writeUserTokenFile(updated)
           return { accessToken: data.accessToken, unionId }
         }
       }
@@ -112,7 +100,7 @@ export async function getCorpAccessToken(): Promise<{ accessToken: string }> {
   const raw = secrets()
   const brokerUrl = raw.brokerUrl ? String(raw.brokerUrl) : ''
   if (!brokerUrl) {
-    throw new Error('未配置 brokerUrl。请调 yunqudev_login_dingtalk 工具。')
+    throw new Error('未配置 brokerUrl。请调 dingtalk_login 工具。')
   }
 
   const res = await fetch(`${brokerUrl}/auth/dingtalk/corpToken`)

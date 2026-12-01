@@ -39,8 +39,8 @@
 
 ## 凭证配置
 
-- **用户侧（MCP）**：OAuth 免登。登录态 `~/.yq-workflow/user-token.json`（与旧 opencode 插件共用，token 自动刷新）。broker 地址与应用 ID 硬编码在 login 脚本（发布 npm 后公网可见，SSO 认证兜底）。
-- **服务侧（webhook / oauth-server）**：`~/.yq-workflow/secrets.json` 或 `YQ_WORKFLOW_CONFIG` 环境变量（兼容旧 `GW_CONFIG`）。webhook 需要 `teambition.{APP_ID,APP_SECRET,ORG_ID,OPERATOR_ID}` + `gitlab.{TOKEN,API_BASE,webhookSecret}`；oauth-server 需要 `TB_APP_ID/TB_APP_SECRET` 等环境变量（详见各 app README）。
+- **用户侧（MCP）**：OAuth 免登。登录态 `~/.easywork/user-token.json`（权限 600，各平台段同居一文件，token 自动刷新）。路径由 `@easywork/shared` 统一约定：`EASYWORK_HOME` env 覆盖（显式覆盖时完全隔离，不回退旧路径）→ 兼容旧 `YQ_WORKFLOW_HOME` → 默认 `~/.easywork`。旧 `~/.yq-workflow/user-token.json` 只读回退（默认路径下无缝迁移：login 或刷新一次即迁到新路径）。broker 地址与应用 ID 硬编码在 login 脚本（发布 npm 后公网可见，SSO 认证兜底）。
+- **服务侧（webhook / oauth-server）**：`~/.yq-workflow/secrets.json`（旧运维惯例，路径保持不动）或 `YQ_WORKFLOW_CONFIG` 环境变量（兼容旧 `GW_CONFIG`）。webhook 需要 `teambition.{APP_ID,APP_SECRET,ORG_ID,OPERATOR_ID}` + `gitlab.{TOKEN,API_BASE,webhookSecret}`；oauth-server 需要 `TB_APP_ID/TB_APP_SECRET` 等环境变量（详见各 app README）。
 - 本地覆盖（已 gitignore）：`**/secrets.local.json`、`**/config.local.json`。
 
 ## 代码规范

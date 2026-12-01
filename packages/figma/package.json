@@ -11,6 +11,7 @@
     "test": "node --import tsx --test src/*.test.ts"
   },
   "dependencies": {
+    "@easywork/shared": "workspace:*",
     "@figma/rest-api-spec": "^0.41.0"
   }
 }

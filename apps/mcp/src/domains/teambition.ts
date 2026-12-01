@@ -6,14 +6,14 @@ import { z } from 'zod'
 import { run, fmt, text } from '../spawn'
 
 const LOGIN_HINT =
-  '若返回鉴权/未登录错误，请先调用 tb_login（登录态全局共享于 ~/.yq-workflow/user-token.json）。'
+  '若返回鉴权/未登录错误，请先调用 tb_login（登录态全局共享于 ~/.easywork/user-token.json）。'
 
 export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_login',
     {
       description:
-        '登录 Teambition（SSO OAuth）：自动打开浏览器完成授权，登录态写入 ~/.yq-workflow/user-token.json（全局共享、自动刷新，登录一次长期有效）。任何 tb_* 工具返回鉴权失败时调用本工具。',
+        '登录 Teambition（SSO OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新，登录一次长期有效）。任何 tb_* 工具返回鉴权失败时调用本工具。',
       inputSchema: {},
     },
     async () => text(fmt(await run('login.js', []))),

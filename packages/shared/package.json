@@ -1,0 +1,13 @@
+{
+  "name": "@easywork/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "easywork 共享库：token 文件路径与读写原语（零外部依赖）",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --import tsx --test src/*.test.ts"
+  }
+}

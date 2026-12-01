@@ -12,11 +12,12 @@
     "verify": "tsx scripts/build.ts && pnpm typecheck && pnpm test"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.0",
     "@easywork/dingtalk": "workspace:*",
     "@easywork/figma": "workspace:*",
     "@easywork/gitlab": "workspace:*",
+    "@easywork/shared": "workspace:*",
     "@easywork/teambition": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^3.25.76"
   },
   "engines": {
