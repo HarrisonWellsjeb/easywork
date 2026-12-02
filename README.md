@@ -26,5 +26,5 @@ easywork 研发工具集 monorepo（pnpm workspace，Node ≥20，全包 ESM）�
 
 ## 凭证
 
-- **用户侧（MCP）**：OAuth 免登，登录态存 `~/.yq-workflow/user-token.json`（各宿主 agent 调 `tb_login` / `gl_login` / `figma_login` / `dingtalk_login` 工具触发浏览器授权）
-- **服务侧（webhook / oauth-server）**：`~/.yq-workflow/secrets.json` 或 `YQ_WORKFLOW_CONFIG` 环境变量（见各 app README）
+- **用户侧（MCP）**：OAuth 免登，登录态存 `~/.easywork/user-token.json`（各宿主 agent 调 `tb_login` / `gl_login` / `figma_login` / `dingtalk_login` 工具触发浏览器授权）
+- **服务侧（webhook / oauth-server）**：`~/.easywork/secrets.json` 或 `EASYWORK_CONFIG` 环境变量（见各 app README）

@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { secretsFile } from '@easywork/shared'
 
 export interface TeambitionCredentials {
   APP_ID: string
@@ -12,15 +11,14 @@ export interface TeambitionCredentials {
 /** Teambition Open API 固定前缀。 */
 export const API_BASE = 'https://open.teambition.com/api'
 
-const HOME_FILE = (): string => join(homedir(), '.yq-workflow', 'secrets.json')
-const ENV_FILE = (): string | undefined => process.env.YQ_WORKFLOW_CONFIG || process.env.GW_CONFIG
+const ENV_FILE = (): string | undefined => process.env.EASYWORK_CONFIG
 
 /**
- * 读取整份 secrets(三层:YQ_WORKFLOW_CONFIG/GW_CONFIG → ~/.yq-workflow/secrets.json)。
+ * 读取整份 secrets。查找链：EASYWORK_CONFIG（显式 env，只读该文件）→ ~/.easywork/secrets.json。
  * 本包独立,内联读取逻辑(与 @easywork/gitlab 各自一份),仅提取 teambition 段。
  */
 function readRaw(): Record<string, unknown> | null {
-  const candidates = [ENV_FILE(), HOME_FILE()].filter(Boolean) as string[]
+  const candidates = [ENV_FILE(), secretsFile()].filter(Boolean) as string[]
   for (const f of candidates) {
     if (!existsSync(f)) continue
     try {

@@ -26,7 +26,7 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：新路径优先，回退旧路径）。 */
+/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：~/.easywork）。 */
 function readExisting(): Record<string, unknown> {
   return readUserTokenFile() ?? {}
 }
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
     expiresIn: number
   }
 
-  // 3. 合并写入本地（保留其他段；写新路径 ~/.easywork，刷新一次即完成旧文件迁移）
+  // 3. 合并写入本地（保留其他段）
   const existing = readExisting()
   existing.gitlab = {
     accessToken,

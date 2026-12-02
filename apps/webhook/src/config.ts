@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { secretsFile } from '@easywork/shared'
 import type { MailerConfig } from './service/mailer'
 
 export interface StatusNames {
@@ -39,19 +40,30 @@ const DEFAULT_CONFIG_FILE = fileURLToPath(new URL('../config.local.json', import
 
 /**
  * 读取并校验配置文件，合并默认值。
- * 配置文件查找顺序：显式传入 → YQ_WORKFLOW_CONFIG → GW_CONFIG → 项目级 config.local.json。
+ * 配置文件查找顺序：显式传入 → EASYWORK_CONFIG → ~/.easywork/secrets.json → 项目级 config.local.json。
+ * 显式指定的文件不存在时直接报错（配置错误应暴露，不静默回退）。
  *
- * 注意：读取到的配置文件路径会同步到 process.env.YQ_WORKFLOW_CONFIG（若 env 未显式设置），
- * 确保 @easywork/teambition 的 loadSecrets 读到同一份凭证。
+ * 注意：读取到的配置文件路径会同步到 process.env.EASYWORK_CONFIG（若 env 未显式设置），
+ * 确保 @easywork/teambition / @easywork/gitlab 的 loadSecrets 读到同一份凭证。
  * @param file 配置文件路径
  */
 export const loadConfig = (file?: string): WebhookConfig => {
-  const cfgFile =
-    file || process.env.YQ_WORKFLOW_CONFIG || process.env.GW_CONFIG || DEFAULT_CONFIG_FILE
-  if (!existsSync(cfgFile)) {
-    throw new Error(
-      `配置文件不存在：${cfgFile}。请复制 config.example.json 为 config.local.json 并填写，或配置 YQ_WORKFLOW_CONFIG / ~/.yq-workflow/secrets.json。`,
-    )
+  const explicit = file || process.env.EASYWORK_CONFIG
+  let cfgFile: string
+  if (explicit) {
+    cfgFile = explicit
+    if (!existsSync(cfgFile)) {
+      throw new Error(
+        `配置文件不存在：${cfgFile}。请复制 config.example.json 为 config.local.json 并填写，或配置 EASYWORK_CONFIG / ~/.easywork/secrets.json。`,
+      )
+    }
+  } else {
+    cfgFile = existsSync(secretsFile()) ? secretsFile() : DEFAULT_CONFIG_FILE
+    if (!existsSync(cfgFile)) {
+      throw new Error(
+        `配置文件不存在：${cfgFile}。请复制 config.example.json 为 config.local.json 并填写，或配置 EASYWORK_CONFIG / ~/.easywork/secrets.json。`,
+      )
+    }
   }
   const raw = JSON.parse(readFileSync(cfgFile, 'utf8')) as {
     port?: number
@@ -71,8 +83,8 @@ export const loadConfig = (file?: string): WebhookConfig => {
   const rawEmail = raw.email
 
   // 让 openapi loadSecrets 读到同一份凭证文件（若 env 未显式设置）
-  if (!process.env.YQ_WORKFLOW_CONFIG && !process.env.GW_CONFIG) {
-    process.env.YQ_WORKFLOW_CONFIG = cfgFile
+  if (!process.env.EASYWORK_CONFIG) {
+    process.env.EASYWORK_CONFIG = cfgFile
   }
 
   const cfg: WebhookConfig = {

@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   }
   const { appToken, expire } = (await tokenRes.json()) as { appToken: string; expire: number }
 
-  // 4. 合并写本地（保留 gitlab/figma/dingtalk 段；写新路径 ~/.easywork，登录一次即完成旧文件迁移）
+  // 4. 合并写本地（保留 gitlab/figma/dingtalk 段）
   const existing = readUserTokenFile() ?? {}
   updateTokenSection('teambition', {
     appId: cfg.teambition.appId,

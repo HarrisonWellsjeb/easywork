@@ -27,7 +27,7 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：新路径优先，回退旧路径）。 */
+/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：~/.easywork）。 */
 function readExisting(): Record<string, unknown> {
   return readUserTokenFile() ?? {}
 }
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
     refreshToken,
     expireAt: Date.now() + expiresIn * 1000,
   }
-  // 写新路径 ~/.easywork（登录一次即完成旧文件迁移）
+
   writeUserTokenFile(existing)
 
   console.error('Figma 登录成功！')

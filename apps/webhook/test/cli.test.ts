@@ -18,7 +18,7 @@ const setup = (content?: Record<string, unknown>): string => {
 /** 运行 CLI 命令，返回 stdout。 */
 const run = (file: string, ...args: string[]): string =>
   execSync(`node --import tsx ${CLI} ${args.join(' ')}`, {
-    env: { ...process.env, GW_CONFIG: file },
+    env: { ...process.env, EASYWORK_CONFIG: file },
     encoding: 'utf8',
   }).trim()
 
@@ -86,13 +86,13 @@ test('set 支持 dot notation 创建中间对象', () => {
 test('init 创建模板配置', () => {
   const dir = mkdtempSync(join(tmpdir(), 'yq-cli-init-'))
   const file = join(dir, 'config.local.json')
-  process.env.GW_CONFIG = file
+  process.env.EASYWORK_CONFIG = file
   execSync(`node --import tsx ${CLI} init`, { encoding: 'utf8' })
   assert.ok(existsSync(file))
   const cfg = JSON.parse(readFileSync(file, 'utf8'))
   assert.ok(cfg.teambition)
   assert.ok(cfg.gitlab)
   assert.ok(cfg.statusNames)
-  delete process.env.GW_CONFIG
+  delete process.env.EASYWORK_CONFIG
   rmSync(dir, { recursive: true })
 })

@@ -24,14 +24,14 @@ export interface UserTokenFile {
 
 /**
  * 读取用户 token 文件；不存在返回 null。
- * 路径策略由 @easywork/shared 统一：新 ~/.easywork 优先，回退旧 ~/.yq-workflow（只读兼容）。
+ * 路径策略由 @easywork/shared 统一：~/.easywork。
  */
 export function getUserToken(): UserTokenFile | null {
   return (readUserTokenFile() as UserTokenFile | null) ?? null
 }
 
 /**
- * 写入用户 token 文件（新路径，权限 600）。
+ * 写入用户 token 文件（权限 600）。
  */
 export function saveUserToken(token: UserTokenFile): void {
   writeUserTokenFile(token as unknown as Record<string, unknown>)

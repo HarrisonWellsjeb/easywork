@@ -15,7 +15,7 @@ export const getAppToken = async (): Promise<AppTokenResult> => {
   const { APP_ID, APP_SECRET } = getTeambitionCredentials()
   if (!APP_ID || !APP_SECRET) {
     throw new Error(
-      '缺少 teambition 凭证（APP_ID/APP_SECRET）。请配置 YQ_WORKFLOW_CONFIG 或填写 ~/.yq-workflow/secrets.json 的 teambition 段。',
+      '缺少 teambition 凭证（APP_ID/APP_SECRET）。请配置 EASYWORK_CONFIG 或填写 ~/.easywork/secrets.json 的 teambition 段。',
     )
   }
 

@@ -10,8 +10,8 @@ export interface DingtalkConfig {
 const REFRESH_LEAD_MS = 60 * 1000
 
 /**
- * 读取 user-token.json 的 dingtalk 段（路径由 @easywork/shared 统一：
- * EASYWORK_HOME env → 兼容旧 YQ_WORKFLOW_HOME → 默认 ~/.easywork；回退只读旧 ~/.yq-workflow）。
+ * 读取 user-token.json 的 dingtalk 段（路径由 @easywork/shared 统一：EASYWORK_HOME env
+ * → 默认 ~/.easywork）。
  */
 function readRaw(): Record<string, unknown> | null {
   return readUserTokenFile()
@@ -68,7 +68,7 @@ export async function getDingtalkUserToken(): Promise<DingtalkConfig> {
             },
           }
           cached = updated
-          // 写新路径 ~/.easywork（读来源可为旧路径，刷新一次即完成迁移）
+
           writeUserTokenFile(updated)
           return { accessToken: data.accessToken, unionId }
         }

@@ -9,4 +9,4 @@ services:
       - ./config.local.json:/app/config.local.json
       - ./data:/app/data
     environment:
-      - GW_CONFIG=config.local.json
+      - EASYWORK_CONFIG=config.local.json

@@ -19,7 +19,7 @@ apps/webhook/*.tar.gz
 # oauth-server bundle 产物(部署时打包,不入库)
 apps/teambition-oauth-server/dist
 
-# 本地凭证(每人自填;开发机全局放在 ~/.yq-workflow/secrets.json)
+# 本地凭证(每人自填;开发机全局放在 ~/.easywork/secrets.json)
 **/secrets.local.json
 **/config.local.json
 

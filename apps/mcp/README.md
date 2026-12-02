@@ -67,7 +67,7 @@ args = ["easywork-mcp"]
 - Figma：`figma_login`
 - 钉钉：`dingtalk_login`
 
-存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离），鉴权配置文件路径可用 `EASYWORK_CONFIG` 覆盖。旧版 `~/.yq-workflow/user-token.json` 会被自动兼容读取——login 或 token 刷新一次即完成迁移到新路径。
+存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离），鉴权配置文件路径可用 `EASYWORK_CONFIG` 覆盖。
 
 ## commit 门禁机制
 

@@ -165,7 +165,7 @@ const main = (): void => {
     console.log(usage)
     process.exit(1)
   }
-  const file = process.env.GW_CONFIG || process.env.YQ_WORKFLOW_CONFIG || DEFAULT_CONFIG_FILE
+  const file = process.env.EASYWORK_CONFIG || DEFAULT_CONFIG_FILE
   try {
     handler(args, file)
   } catch (e) {

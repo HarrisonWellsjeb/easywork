@@ -5,8 +5,7 @@ export interface FigmaConfig {
 }
 
 /**
- * 读取凭证文件（user-token.json，路径由 @easywork/shared 统一：
- * 新 ~/.easywork 优先，回退旧 ~/.yq-workflow，只读兼容）。
+ * 读取凭证文件（user-token.json，路径由 @easywork/shared 统一：~/.easywork）。
  */
 function readRaw(): Record<string, unknown> | null {
   return readUserTokenFile()
@@ -63,7 +62,6 @@ export async function getFigmaConfig(): Promise<FigmaConfig> {
             },
           }
           cached = updated
-          // 写新路径 ~/.easywork（读来源可为旧路径，刷新一次即完成迁移）
           writeUserTokenFile(updated)
           return { TOKEN: data.accessToken }
         }

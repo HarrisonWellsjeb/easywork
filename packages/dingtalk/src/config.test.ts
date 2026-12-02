@@ -1,17 +1,21 @@
-import { test, beforeEach } from 'node:test'
+import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getDingtalkUserToken, getCorpAccessToken, resetCache } from './config'
 
-const TMP_HOME = join(tmpdir(), `dt-test-${Date.now()}`)
-const YQ_DIR = join(TMP_HOME, '.yq-workflow')
-const TOKEN_FILE = join(YQ_DIR, 'user-token.json')
+const TMP_HOME = mkdtempSync(join(tmpdir(), 'dt-test-'))
+const EASYWORK_DIR = join(TMP_HOME, '.easywork')
+const TOKEN_FILE = join(EASYWORK_DIR, 'user-token.json')
 
 beforeEach(() => {
   resetCache()
-  process.env.YQ_WORKFLOW_HOME = join(TMP_HOME, '.yq-workflow')
+  process.env.EASYWORK_HOME = EASYWORK_DIR
+})
+
+afterEach(() => {
+  delete process.env.EASYWORK_HOME
 })
 
 test('未登录时抛错', async () => {
@@ -19,7 +23,7 @@ test('未登录时抛错', async () => {
 })
 
 test('token 未过期时直接返回', async () => {
-  mkdirSync(YQ_DIR, { recursive: true })
+  mkdirSync(EASYWORK_DIR, { recursive: true })
   writeFileSync(
     TOKEN_FILE,
     JSON.stringify({
@@ -38,7 +42,7 @@ test('token 未过期时直接返回', async () => {
 })
 
 test('token 过期时调 broker 刷新', async () => {
-  mkdirSync(YQ_DIR, { recursive: true })
+  mkdirSync(EASYWORK_DIR, { recursive: true })
   writeFileSync(
     TOKEN_FILE,
     JSON.stringify({
@@ -70,7 +74,7 @@ test('token 过期时调 broker 刷新', async () => {
 })
 
 test('企业 token 内存缓存命中', async () => {
-  mkdirSync(YQ_DIR, { recursive: true })
+  mkdirSync(EASYWORK_DIR, { recursive: true })
   writeFileSync(
     TOKEN_FILE,
     JSON.stringify({
@@ -92,4 +96,8 @@ test('企业 token 内存缓存命中', async () => {
   assert.equal(r1.accessToken, 'corp-tok')
   assert.equal(r2.accessToken, 'corp-tok')
   assert.equal(fetchCount, 1, '第二次应命中缓存，不重复 fetch')
+})
+
+test('清理临时家目录', () => {
+  rmSync(TMP_HOME, { recursive: true, force: true })
 })
