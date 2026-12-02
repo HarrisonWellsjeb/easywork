@@ -1,6 +1,6 @@
 {
   "name": "@easywork/teambition-oauth-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Teambition OAuth token 兑换服务（无状态，持 APP_SECRET）",
