@@ -1,12 +1,14 @@
-# 发布 easywork-mcp 到公共 npm registry。
+# 发布 easywork-mcp 到公共 npm registry（Trusted Publishing / OIDC，零 token 存储）。
 #
 # 触发方式：
 #   1. push tag `v*`（推荐）：tag 版本必须与 apps/mcp/package.json 的 version 一致
 #   2. 手动触发（workflow_dispatch）：用仓库当前版本发布
 #
-# 前置（一次性）：
-#   - npmjs.com 网页登录 → Access Tokens → 生成 Automation token
-#   - GitHub 仓库 Settings → Secrets and variables → Actions → 添加 NPM_TOKEN
+# 前置（一次性，npmjs.com 网页操作）：
+#   - 登录 npmjs.com → 账户/包设置 → Trusted Publisher → 预注册本仓 workflow
+#     （Organization/user: HarrisonWellsjeb, Repository: easywork,
+#      Workflow filename: publish-mcp.yml, Package name: easywork-mcp）
+#   - 注意：新建的 trusted publisher 配置须在 2 天内完成首次成功发布，否则过期
 name: Publish easywork-mcp
 
 on:
@@ -16,7 +18,7 @@ on:
 
 permissions:
   contents: read
-  # provenance 溯源签名（npm publish --provenance 需要）
+  # OIDC：npm 用短时效工作流专属凭证换取发布权（替代长效 token）
   id-token: write
 
 jobs:
@@ -39,10 +41,10 @@ jobs:
         with:
           version: 9.7.0
 
+      # Trusted Publishing 要求 npm ≥ 11.5.1（Node 24 自带）；发布构建不用缓存
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 24
           registry-url: https://registry.npmjs.org
 
       - name: 安装依赖
@@ -67,8 +69,7 @@ jobs:
             console.log('smoke ok:', tools.result.tools.length, 'tools')
           "
 
+      # OIDC 自动认证（无需 NODE_AUTH_TOKEN）；provenance 溯源由 trusted publishing 自动生成
       - name: 发布
-        run: npm publish --access public --provenance
+        run: npm publish --access public
         working-directory: apps/mcp/dist
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

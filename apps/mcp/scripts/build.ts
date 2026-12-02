@@ -78,12 +78,18 @@ writeFileSync(
       description:
         'easywork 研发 MCP server：Teambition / GitLab / Figma / 钉钉 / review 原子工具集（stdio）',
       bin: { 'easywork-mcp': 'index.js' },
-      engines: { node: '>=18' },
+      engines: { node: '>=20' },
       dependencies: {
         '@modelcontextprotocol/sdk': sdkVersion,
         zod: zodVersion,
       },
-      license: 'UNLICENSED',
+      license: 'MIT',
+      // npm Trusted Publishing（OIDC）要求 repository.url 与发布源 GitHub 仓完全一致
+      repository: {
+        type: 'git',
+        url: 'git+https://github.com/HarrisonWellsjeb/easywork.git',
+        directory: 'apps/mcp',
+      },
     },
     null,
     2,
