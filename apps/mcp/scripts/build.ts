@@ -84,6 +84,8 @@ writeFileSync(
         zod: zodVersion,
       },
       license: 'MIT',
+      // publish 永远发官方源（dist 自带 package.json 会绕过仓库根 .npmrc，防全局镜像源劫持）
+      publishConfig: { registry: 'https://registry.npmjs.org/', access: 'public' },
       // npm Trusted Publishing（OIDC）要求 repository.url 与发布源 GitHub 仓完全一致
       repository: {
         type: 'git',
