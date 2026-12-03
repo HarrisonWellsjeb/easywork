@@ -51,7 +51,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: 构建
-        run: pnpm --filter @easywork/mcp build
+        run: pnpm --filter easywork-mcp build
 
       - name: Smoke（stdio initialize + tools/list）
         run: |
@@ -70,6 +70,7 @@ jobs:
           "
 
       # OIDC 自动认证（无需 NODE_AUTH_TOKEN）；provenance 溯源由 trusted publishing 自动生成
+      # 常规 files 模式：源 package.json 即发布身份（bin/files 声明于彼），在包根发布
       - name: 发布
         run: npm publish --access public
-        working-directory: apps/mcp/dist
+        working-directory: apps/mcp
