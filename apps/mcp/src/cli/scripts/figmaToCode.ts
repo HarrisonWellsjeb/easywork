@@ -10,7 +10,6 @@
 import { request } from '@easywork/figma'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { loadRegistry, loadLayoutConfig, loadTextConfig } from '../utils/figmaRegistry'
 import { simplifyTree, type SimplifiedNode } from '../utils/figmaSimplify'
 import { serializeTree, type SerializeResult } from '../utils/figmaJsxSerializer'
@@ -147,12 +146,13 @@ export async function loadFigmaNodeTree(
   }
 }
 
-async function main(): Promise<void> {
-  const input = process.argv[2]
-  if (!input) {
-    process.stderr.write('用法: node figmaToCode.js <figmaUrl>\n')
-    process.exit(1)
-  }
+/**
+ * 核心入口：解析 Figma URL 并生成 React JSX 代码。
+ * @param input Figma 设计稿 URL（须含 /design/<fileKey>/ 与 node-id）
+ * @returns 落盘成功时 { tsx, metaFile, meta }；落盘失败回退时 { tsxSource, componentName, imports, unresolved, meta }
+ */
+export async function figmaToCode(input: string): Promise<unknown> {
+  if (!input) throw new Error('缺少参数：必须传入 Figma URL')
 
   const { fileKey, nodeId } = parseFigmaUrl(input)
   process.stderr.write(`正在生成代码：fileKey=${fileKey}, nodeId=${nodeId}...\n`)
@@ -168,10 +168,7 @@ async function main(): Promise<void> {
   const textComponent = loadTextConfig()
   const simplified = simplifyTree(root, registry, layout)
   if (!simplified) {
-    process.stdout.write(
-      JSON.stringify({ tsx: '', imports: [], unresolved: [], meta: { error: '根节点不可见' } }),
-    )
-    return
+    return { tsx: '', imports: [], unresolved: [], meta: { error: '根节点不可见' } }
   }
 
   // 3. 序列化（传入文本组件配置）
@@ -198,25 +195,16 @@ async function main(): Promise<void> {
     process.stderr.write('未关联任务目录，跳过中间产物落盘\n')
   }
 
-  // 5. 输出：落盘成功则返回 .tsx 路径 + 伴随 meta JSON 路径；落盘失败则 fallback 全量走 stdout
+  // 5. 输出：落盘成功则返回 .tsx 路径 + 伴随 meta JSON 路径；落盘失败则 fallback 全量返回源码
   if (paths) {
-    process.stdout.write(
-      JSON.stringify({ tsx: paths.tsxArtifact, metaFile: paths.metaArtifact, meta }, null, 2),
-    )
-  } else {
-    process.stdout.write(
-      JSON.stringify(
-        {
-          tsxSource: buildTsxSource(result.imports, result.tsx, componentName),
-          componentName,
-          imports: result.imports,
-          unresolved: result.unresolved,
-          meta,
-        },
-        null,
-        2,
-      ),
-    )
+    return { tsx: paths.tsxArtifact, metaFile: paths.metaArtifact, meta }
+  }
+  return {
+    tsxSource: buildTsxSource(result.imports, result.tsx, componentName),
+    componentName,
+    imports: result.imports,
+    unresolved: result.unresolved,
+    meta,
   }
 }
 
@@ -296,15 +284,4 @@ function countResolved(node: { resolved?: unknown; children?: unknown[] }): numb
   if (Array.isArray(node.children))
     for (const c of node.children) n += countResolved(c as typeof node)
   return n
-}
-
-const isMainModule = process.argv[1]
-  ? import.meta.url === pathToFileURL(process.argv[1]).href
-  : false
-
-if (isMainModule) {
-  main().catch((err) => {
-    process.stderr.write(`错误：${(err as Error).message}\n`)
-    process.exit(1)
-  })
 }

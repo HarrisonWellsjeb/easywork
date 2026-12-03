@@ -32,8 +32,11 @@ function readExisting(): Record<string, unknown> {
   return readUserTokenFile() ?? {}
 }
 
-/** 主流程。 */
-async function main(): Promise<void> {
+/**
+ * 钉钉 OAuth 登录主流程：取 authorize URL → 本地回调收 authCode → broker 换 token → 写本地。
+ * @returns 登录成功标识与用户昵称（获取失败时省略）
+ */
+export async function loginDingtalk(): Promise<{ success: true; nick?: string }> {
   const brokerUrl = resolveBrokerUrl()
   if (!brokerUrl) {
     throw new Error(
@@ -129,9 +132,5 @@ async function main(): Promise<void> {
   writeUserTokenFile(existing)
 
   console.error(`钉钉登录成功！${nick ? `用户：${nick}` : ''}`)
+  return { success: true, ...(nick ? { nick } : {}) }
 }
-
-main().catch((err) => {
-  console.error(`错误：${(err as Error).message}`)
-  process.exit(1)
-})

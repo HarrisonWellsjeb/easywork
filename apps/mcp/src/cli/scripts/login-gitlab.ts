@@ -27,13 +27,11 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 读取现有 token 文件（合并写入，不覆盖其他段；路径由 shared 统一：~/.easywork）。 */
-function readExisting(): Record<string, unknown> {
-  return readUserTokenFile() ?? {}
-}
-
-/** 主流程。 */
-async function main(): Promise<void> {
+/**
+ * GitLab OAuth 登录核心流程：取 authorize URL → 本地回调收 code → broker 换 token → 合并写入本地 token 文件。
+ * @returns 登录结果（成功标志）
+ */
+export async function loginGitlab(): Promise<unknown> {
   const brokerUrl = resolveBrokerUrl()
   if (!brokerUrl) {
     throw new Error(
@@ -98,8 +96,8 @@ async function main(): Promise<void> {
     apiBase?: string
   }
 
-  // 3. 合并写入本地（保留其他段）
-  const existing = readExisting()
+  // 3. 合并写入本地（保留其他段；路径由 shared 统一：~/.easywork）
+  const existing = readUserTokenFile() ?? {}
   if (!existing.brokerUrl) {
     existing.brokerUrl = brokerUrl
   }
@@ -112,9 +110,5 @@ async function main(): Promise<void> {
   writeUserTokenFile(existing)
 
   console.error('GitLab 登录成功！')
+  return { ok: true }
 }
-
-main().catch((err) => {
-  console.error(`错误：${(err as Error).message}`)
-  process.exit(1)
-})

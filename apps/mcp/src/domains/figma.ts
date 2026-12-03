@@ -1,9 +1,12 @@
 /**
  * figma 域工具（2 个）：登录、设计稿转 React 代码。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { loginFigma } from '../cli/scripts/login-figma'
+import { figmaToCode } from '../cli/scripts/figmaToCode'
 
 export function registerFigmaTools(server: McpServer): void {
   server.registerTool(
@@ -13,7 +16,7 @@ export function registerFigmaTools(server: McpServer): void {
         '登录 Figma（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新）。figma_to_code 返回鉴权失败时调用本工具。',
       inputSchema: {},
     },
-    async () => text(fmt(await run('login-figma.js', []))),
+    async () => call(() => loginFigma()),
   )
 
   server.registerTool(
@@ -25,6 +28,6 @@ export function registerFigmaTools(server: McpServer): void {
         url: z.string().describe('Figma 设计稿链接（含 fileKey 和 node-id）'),
       },
     },
-    async ({ url }) => text(fmt(await run('figmaToCode.js', [url]))),
+    async ({ url }) => call(() => figmaToCode(url)),
   )
 }

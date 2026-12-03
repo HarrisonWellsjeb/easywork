@@ -1,9 +1,25 @@
 {
-  "name": "@easywork/mcp",
+  "name": "easywork-mcp",
   "version": "0.1.1",
-  "private": true,
   "type": "module",
   "description": "easywork 研发 MCP server：Teambition / GitLab / Figma / 钉钉 / review 原子工具集，stdio 传输",
+  "license": "MIT",
+  "bin": {
+    "easywork-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HarrisonWellsjeb/easywork.git",
+    "directory": "apps/mcp"
+  },
   "scripts": {
     "build": "tsx scripts/build.ts",
     "typecheck": "tsc --noEmit",
@@ -12,15 +28,17 @@
     "verify": "tsx scripts/build.ts && pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
     "@easywork/dingtalk": "workspace:*",
     "@easywork/figma": "workspace:*",
     "@easywork/gitlab": "workspace:*",
     "@easywork/shared": "workspace:*",
-    "@easywork/teambition": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.0",
-    "zod": "^3.25.76"
+    "@easywork/teambition": "workspace:*"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   }
 }

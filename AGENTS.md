@@ -26,16 +26,16 @@
 - **apps/mcp 的工具是原子工具**：每个工具独立可用、显式传参、不依赖任务目录元数据（旧 yq-workflow 的 `.yunqudev/workflow/<tbId>/` 状态机机制已废弃）。唯一的本地工件是项目级 `.yunqudev/reviews/`（review 报告，`review_save_report` 写、`commit_create` 门禁读）。
 - **工具 description 必须自洽**：纯能力描述 + 相邻工具组合提示；严禁出现「步骤 / auto / 标记 done / progress」等流程状态机术语——流程由宿主 agent 自行编排。
 - **git 命令必须固定在用户项目根执行**（`resolveProjectRoot()`，受 `YQ_PROJECT_ROOT` 注入 + `.git` 向上查找兜底），不得依赖进程 cwd。
-- **CLI 层 stdout 只输出结果**、过程信息走 stderr（MCP 协议占用 stdout；spawn 捕获两流分别序列化）。
+- **CLI 层 stdout 只输出结果**、过程信息走 stderr（MCP 协议占用 stdout；脚本核心函数仅 console.error 过程信息，结果以返回值交给域层）。
 - packages 无构建产物：改 `packages/*/src` 后无需单独构建，apps 的 esbuild 直接吃源码。
 
 ## 构建与发布注意事项
 
 - 所有 `dist/` 均不入库（gitignore）。**禁止手改 `dist/`** — 始终 `pnpm build` 重新生成。
-- `apps/mcp` 构建：esbuild 双产物——`dist/index.js`（MCP 壳，external `@modelcontextprotocol/sdk` + `zod`）+ `dist/cli/scripts/*.js`（工具执行体，内联 workspace 包）；构建同时生成发布用 `dist/package.json`（bin: `easywork-mcp`）。
-- npm 发布：`cd apps/mcp/dist && npm publish`（发布的是 dist 目录）。
+- `apps/mcp` 构建：esbuild 单产物 `dist/index.js`（external `@modelcontextprotocol/sdk` + `zod`，其余含 workspace 包与 CLI 脚本核心全部内联；域工具进程内直接 import 脚本导出的核心函数，无子进程）。
+- npm 发布：`cd apps/mcp && npm publish`（常规 files 模式——源 package.json 即发布身份，`files: ["dist", "README.md"]` 圈定内容）。
 - webhook 构建：esbuild 单文件 `dist/server.bundle.js`（createRequire banner）。oauth-server 同型。
-- 完整健康检查：`pnpm --filter @easywork/mcp verify`。
+- 完整健康检查：`pnpm --filter easywork-mcp verify`。
 
 ## 凭证配置
 

@@ -98,13 +98,13 @@ test('review 闭环：save_report → check_gate 通过（非前端项目）', a
         reviewedFiles: ['a.txt'],
       },
     })
-    // 工具返回双层 JSON：外层 fmt（{ok,code,stdout,stderr}），内层为 saveReview.js stdout
+    // 工具返回单层 JSON：{ ok: true, data: { ok, path } }（saveReviewReport 返回值在 data 内）
     const outer = JSON.parse(String((save.content as Array<{ text: string }>)[0].text)) as {
       ok: boolean
-      stdout: string
+      data: { ok: boolean; path: string }
     }
     assert.equal(outer.ok, true)
-    const parsed = JSON.parse(outer.stdout) as { ok: boolean; path: string }
+    const parsed = outer.data
     assert.equal(parsed.ok, true)
     assert.ok(parsed.path.startsWith(join(repo, '.yunqudev', 'reviews')))
     assert.ok(existsSync(parsed.path))
@@ -136,14 +136,14 @@ test('review_save_report 未覆盖 staged → 拒绝落盘', async () => {
       name: 'review_save_report',
       arguments: { verdict: 'approved', summary: 'ok', reviewedFiles: ['a.txt'] },
     })
-    // 覆盖校验失败：saveReview.js exit 1，外层 fmt ok=false（业务失败，非协议错误）
+    // 覆盖校验失败：业务失败以返回值表达（data.ok=false，非异常、isError=false）
     assert.notEqual(save.isError, true)
     const outer = JSON.parse(String((save.content as Array<{ text: string }>)[0].text)) as {
       ok: boolean
-      stdout: string
+      data: { ok: boolean; uncovered: string[] }
     }
-    assert.equal(outer.ok, false)
-    const parsed = JSON.parse(outer.stdout) as { ok: boolean; uncovered: string[] }
+    assert.equal(outer.ok, true)
+    const parsed = outer.data
     assert.equal(parsed.ok, false)
     assert.deepEqual(parsed.uncovered, ['b.txt'])
   } finally {
@@ -160,13 +160,14 @@ test('check_gate 无报告 → no-report 且给出指引', async () => {
   try {
     const client = await makePair()
     const gate = await client.callTool({ name: 'review_check_gate', arguments: {} })
-    // checkGate.js exit 1 → fmt ok:false，但作为工具调用本身完成（isError=false，结果在文本里）
+    // 门禁不通过是业务结果（data 内 ok=false），非协议错误
     const parsed = JSON.parse(String((gate.content as Array<{ text: string }>)[0].text)) as {
       ok: boolean
-      stdout: string
+      data: { ok: boolean; reviewGate: { reason: string } }
     }
-    assert.equal(parsed.ok, false)
-    const gateJson = JSON.parse(parsed.stdout) as { reviewGate: { reason: string } }
+    assert.equal(parsed.ok, true)
+    assert.equal(parsed.data.ok, false)
+    const gateJson = parsed.data
     assert.equal(gateJson.reviewGate.reason, 'no-report')
   } finally {
     if (prevRoot !== undefined) process.env.YQ_PROJECT_ROOT = prevRoot
@@ -193,9 +194,10 @@ test('review 报告带 P0 未解决问题 → 门禁阻断', async () => {
     const gate = await client.callTool({ name: 'review_check_gate', arguments: {} })
     const parsed = JSON.parse(String((gate.content as Array<{ text: string }>)[0].text)) as {
       ok: boolean
-      stdout: string
+      data: { ok: boolean; reviewGate: { reason: string } }
     }
-    const gateJson = JSON.parse(parsed.stdout) as { reviewGate: { reason: string } }
+    assert.equal(parsed.ok, true)
+    const gateJson = parsed.data
     assert.equal(gateJson.reviewGate.reason, 'blocking-issues')
   } finally {
     if (prevRoot !== undefined) process.env.YQ_PROJECT_ROOT = prevRoot

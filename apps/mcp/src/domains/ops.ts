@@ -1,9 +1,11 @@
 /**
  * ops 域工具（1 个）：queryx 服务远程重建。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { rebuildQueryx } from '../cli/scripts/queryxUpdate'
 
 export function registerOpsTools(server: McpServer): void {
   server.registerTool(
@@ -15,6 +17,6 @@ export function registerOpsTools(server: McpServer): void {
         ip: z.string().describe('目标服务器 IP'),
       },
     },
-    async ({ ip }) => text(fmt(await run('queryxUpdate.js', [ip]))),
+    async ({ ip }) => call(() => rebuildQueryx(ip)),
   )
 }

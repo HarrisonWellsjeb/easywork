@@ -1,9 +1,16 @@
 /**
  * gitlab 域工具（7 个）：登录、成员查询、MR 创建/查询、commit 列表、评审讨论拉取与回复。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { loginGitlab } from '../cli/scripts/login-gitlab'
+import { listMergeMembers } from '../cli/scripts/gitlabMergeMembers'
+import { createGitlabMr, listBranchCommits } from '../cli/scripts/createMr'
+import { getGitlabMrInfo } from '../cli/scripts/getGitlabMR'
+import { getMrThreads } from '../cli/scripts/getMrThreads'
+import { replyMrThread } from '../cli/scripts/replyMrThread'
 
 const LOGIN_HINT =
   '若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。'
@@ -16,7 +23,7 @@ export function registerGitlabTools(server: McpServer): void {
         '登录 GitLab（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新）。任何 gl_* 工具返回鉴权失败时调用本工具。',
       inputSchema: {},
     },
-    async () => text(fmt(await run('login-gitlab.js', []))),
+    async () => call(() => loginGitlab()),
   )
 
   server.registerTool(
@@ -25,7 +32,7 @@ export function registerGitlabTools(server: McpServer): void {
       description: `列出当前 GitLab 项目（按 origin remote 定位）有 MR 合并权限的成员，含 id/name/username。创建 MR 前调用本工具，让用户从列表选定评审人，其 id 传给 gl_create_mr 的 assigneeId。${LOGIN_HINT}`,
       inputSchema: {},
     },
-    async () => text(fmt(await run('gitlabMergeMembers.js', []))),
+    async () => call(() => listMergeMembers()),
   )
 
   server.registerTool(
@@ -41,14 +48,10 @@ export function registerGitlabTools(server: McpServer): void {
         noPush: z.boolean().optional().describe('跳过 git push（分支已推送时用）'),
       },
     },
-    async ({ sourceBranch, targetBranch, assigneeId, title, description, noPush }) => {
-      const args = ['--target-branch', targetBranch, '--assignee-id', String(assigneeId)]
-      if (sourceBranch) args.push('--source-branch', sourceBranch)
-      if (title) args.push('--title', title)
-      if (description) args.push('--description', description)
-      if (noPush) args.push('--no-push')
-      return text(fmt(await run('createMr.js', args)))
-    },
+    async ({ sourceBranch, targetBranch, assigneeId, title, description, noPush }) =>
+      call(() =>
+        createGitlabMr({ targetBranch, assigneeId, sourceBranch, title, description, noPush }),
+      ),
   )
 
   server.registerTool(
@@ -59,7 +62,7 @@ export function registerGitlabTools(server: McpServer): void {
         mrIid: z.number().describe('MR 的 iid（项目内编号，非全局 id）'),
       },
     },
-    async ({ mrIid }) => text(fmt(await run('getGitlabMR.js', ['--mr-iid', String(mrIid)]))),
+    async ({ mrIid }) => call(() => getGitlabMrInfo({ mrIid })),
   )
 
   server.registerTool(
@@ -71,8 +74,7 @@ export function registerGitlabTools(server: McpServer): void {
         targetBranch: z.string().describe('目标分支（如 release-x.y.z）'),
       },
     },
-    async ({ targetBranch }) =>
-      text(fmt(await run('createMr.js', ['--list-commits', '--target-branch', targetBranch]))),
+    async ({ targetBranch }) => call(() => listBranchCommits(targetBranch)),
   )
 
   server.registerTool(
@@ -87,11 +89,7 @@ export function registerGitlabTools(server: McpServer): void {
           .describe('是否包含已 resolved 的讨论（默认 false）'),
       },
     },
-    async ({ mrIid, includeResolved }) => {
-      const args = ['--mr-iid', String(mrIid)]
-      if (includeResolved) args.push('--include-resolved')
-      return text(fmt(await run('getMrThreads.js', args)))
-    },
+    async ({ mrIid, includeResolved }) => call(() => getMrThreads({ mrIid, includeResolved })),
   )
 
   server.registerTool(
@@ -109,11 +107,7 @@ export function registerGitlabTools(server: McpServer): void {
           .describe('回复前先 push 的分支名（修复代码后用，缺省不 push）'),
       },
     },
-    async ({ mrIid, discussionId, body, resolve, branch }) => {
-      const args = ['--mr-iid', String(mrIid), '--discussion-id', discussionId, '--body', body]
-      if (resolve !== false) args.push('--resolve')
-      if (branch) args.push('--branch', branch)
-      return text(fmt(await run('replyMrThread.js', args)))
-    },
+    async ({ mrIid, discussionId, body, resolve, branch }) =>
+      call(() => replyMrThread({ mrIid, discussionId, body, resolve, branch })),
   )
 }

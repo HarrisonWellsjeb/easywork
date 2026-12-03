@@ -1,9 +1,11 @@
 /**
  * commit 域工具（1 个）：按公司规范组装 commit message 并提交已暂存改动。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { createCommit } from '../cli/scripts/createCommit'
 
 export function registerCommitTools(server: McpServer): void {
   server.registerTool(
@@ -27,13 +29,7 @@ export function registerCommitTools(server: McpServer): void {
         dryRun: z.boolean().optional().describe('只组装 message 不执行 git commit'),
       },
     },
-    async ({ subject, ticket, type, body, footers, taskLink, dryRun }) => {
-      const args = ['--subject', subject, '--ticket', ticket, '--type', type]
-      if (body) args.push('--body', body)
-      for (const f of footers ?? []) args.push('--footer', f)
-      if (taskLink) args.push('--task-link', taskLink)
-      if (dryRun) args.push('--dry-run')
-      return text(fmt(await run('createCommit.js', args)))
-    },
+    async ({ subject, ticket, type, body, footers, taskLink, dryRun }) =>
+      call(() => createCommit({ subject, ticket, type, body, footers, taskLink, dryRun })),
   )
 }

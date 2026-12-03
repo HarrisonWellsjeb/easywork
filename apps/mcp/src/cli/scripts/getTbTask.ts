@@ -5,28 +5,7 @@ import { buildTaskUrl } from '../utils/buildTaskUrl'
 import { resolveWorkflowRoot } from '../utils/projectRoot'
 import { taskFilePath, ensureMetaDir } from '../utils/taskMeta'
 
-// 解析命令行参数为 { key: value } 对象
-// booleans 中的 key 视为布尔开关（不带值，出现即 true），如 --out
-const parseArgs = (
-  argv: string[],
-  booleans: string[] = [],
-): Record<string, string | boolean | undefined> => {
-  const args: Record<string, string | boolean | undefined> = {}
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) {
-      const key = argv[i].slice(2)
-      if (booleans.includes(key)) {
-        args[key] = true
-      } else {
-        args[key] = argv[i + 1]
-        i++
-      }
-    }
-  }
-  return args
-}
-
-// 只保留需要的字段，其余丢弃，避免上下文浪费
+/** 只保留需要的字段，其余丢弃，避免上下文浪费 */
 interface PickedTask {
   ancestorIds?: string[]
   content?: string
@@ -54,32 +33,38 @@ const pickFields = (task: Record<string, unknown>): PickedTask => {
   } as PickedTask
 }
 
-try {
-  const args = parseArgs(process.argv.slice(2), ['out'])
+/** getTbTask options。 */
+export interface GetTbTasksOptions {
+  /** 必填。逗号分隔的任务短编号列表（如 LTNQ-19995,LTNQ-19996） */
+  shortIds: string
+  /** 可选。为 true 时按短编号写入 workflow/<shortId>/task.json（一任务一目录），否则返回结果对象 */
+  out?: boolean
+}
+
+/**
+ * 查询 Teambition 任务详情：提取白名单字段、映射任务类型名（sfcName）并拼接前台链接。
+ * @param options.shortIds 必填，逗号分隔的短编号
+ * @param options.out 可选，写入文件模式开关
+ * @returns 不带 out：单任务返回对象、多任务返回数组；带 out：{ written: string[] }（写入的文件路径）或 { skipped: string[] }（未命中的短编号）
+ */
+export async function getTbTasks(options: GetTbTasksOptions): Promise<unknown> {
+  const { shortIds: shortIdsRaw, out } = options
 
   // 1. 必填校验
-  if (args['short-ids'] === undefined) {
-    console.error('缺少必填参数：short-ids')
-    console.error('用法: node getTbTask.js --short-ids <id1,id2,...> [--out]')
-    console.error('示例: node getTbTask.js --short-ids LTNQ-19995')
-    console.error('      node getTbTask.js --short-ids LTNQ-19995,LTNQ-19996')
-    console.error(
-      '      node getTbTask.js --short-ids LTNQ-19995 --out   # 按短编号写入 workflow/<shortId>/task.json，一任务一目录',
-    )
-    process.exit(1)
+  if (shortIdsRaw === undefined || shortIdsRaw === null) {
+    throw new Error('缺少必填参数：shortIds')
   }
 
   // 2. 逗号分隔的 shortIds 拆成数组（兼容空格）
-  const shortIds = String(args['short-ids'])
+  const shortIds = String(shortIdsRaw)
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
   if (shortIds.length === 0) {
-    console.error(`--short-ids 不能为空：${args['short-ids']}`)
-    process.exit(1)
+    throw new Error(`shortIds 不能为空：${shortIdsRaw}`)
   }
 
-  // 3. 查询任务详情（过程信息走 stderr，结果走 stdout，管道友好）
+  // 3. 查询任务详情（过程信息走 stderr）
   console.error(`shortIds : ${shortIds.join(', ')}`)
 
   const detail = (await getTaskDetail(shortIds)) as { result?: Record<string, unknown>[] }
@@ -122,10 +107,10 @@ try {
   }
 
   // 7. 输出
-  //    带 --out 时：一个 shortId 一个文件，文件内容为该任务对象（不套数组）；
-  //                 未命中该 shortId 的文件不生成，并在 stderr 提示。
-  //    不带 --out 时：结果走 stdout，单任务输出对象、多任务输出数组（管道友好）。
-  if (args['out']) {
+  //    带 out 时：一个 shortId 一个文件，文件内容为该任务对象（不套数组）；
+  //               未命中该 shortId 的文件不生成，并在 stderr 提示。
+  //    不带 out 时：返回结果，单任务输出对象、多任务输出数组。
+  if (out) {
     // 固定写入插件根目录下的 workflow/<shortId>/，一个 shortId 一个子目录（流程实例）
     const outDir = resolveWorkflowRoot()
     // shortId（如 LTNQ-19995）的数字部分等于任务的 uniqueId（如 19995），
@@ -133,6 +118,7 @@ try {
     const byNumber = new Map<string, (typeof result)[number]>(
       tasks.map((raw, i) => [String(raw.uniqueId), result[i]]),
     )
+    const written: string[] = []
     for (const shortId of shortIds) {
       const num = shortId.split('-').pop()!
       const item = byNumber.get(num)
@@ -145,12 +131,11 @@ try {
       ensureMetaDir(taskDir)
       const file = taskFilePath(taskDir, 'task.json')
       writeFileSync(file, JSON.stringify(item, null, 2) + '\n', 'utf8')
+      written.push(file)
       console.error(`已写入：${file}`)
     }
-  } else {
-    console.log(JSON.stringify(result.length === 1 ? result[0] : result))
+    return { written }
   }
-} catch (err) {
-  console.error(`错误：${(err as Error).message}`)
-  process.exit(1)
+
+  return result.length === 1 ? result[0] : result
 }

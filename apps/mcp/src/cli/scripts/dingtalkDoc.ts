@@ -38,23 +38,17 @@ function parseDentryUuidFromUrl(urlStr: string): string | null {
   return null
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2)
-  let outArg = ''
-  const positional: string[] = []
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--out' || args[i] === '-o') {
-      outArg = args[++i] ?? ''
-    } else {
-      positional.push(args[i])
-    }
-  }
-
-  const input = positional[0]
-  if (!input) {
-    process.stderr.write('用法: node dingtalkDoc.js <url或nodeId或文档名> [--out <路径>]\n')
-    process.exit(1)
-  }
+/**
+ * 核心入口：获取钉钉文档内容（Markdown 或原始文件内容）。
+ * @param input URL（nodes/{id}）、裸 dentryUuid 或文档名
+ * @param out 可选输出文件路径（目录或文件）；传入时写文件并返回 savedPath，不传时返回 content
+ * @returns 传 out 时 { savedPath, fileName }；不传时 { content, fileName }
+ */
+export async function fetchDingtalkDoc(
+  input: string,
+  out?: string,
+): Promise<{ savedPath?: string; content?: string; fileName: string }> {
+  if (!input) throw new Error('缺少参数：必须传入钉钉文档 URL、dentryUuid 或文档名')
 
   let content: string
   let fileName: string
@@ -66,11 +60,10 @@ async function main(): Promise<void> {
       content = await exportDocToMarkdown(dentryUuid)
       fileName = `${dentryUuid}.md`
     } else {
-      process.stderr.write(
-        '错误：该链接无法直接解析（缺少 nodes/{id} 路径）。\n' +
-          '请使用文档名搜索，或从钉钉「复制链接」获取 nodes/{id} 格式的链接。\n',
+      throw new Error(
+        '该链接无法直接解析（缺少 nodes/{id} 路径）。' +
+          '请使用文档名搜索，或从钉钉「复制链接」获取 nodes/{id} 格式的链接。',
       )
-      process.exit(1)
     }
   } else if (isDentryUuid(input)) {
     process.stderr.write(`正在导出钉钉文档：${input}...\n`)
@@ -84,24 +77,18 @@ async function main(): Promise<void> {
     fileName = name
   }
 
-  // --out：保存到文件，输出路径；否则输出内容到 stdout
-  if (outArg) {
+  // out：保存到文件，返回路径；否则返回内容
+  if (out) {
     let outPath: string
-    if (existsSync(outArg) && statSync(outArg).isDirectory()) {
-      outPath = join(outArg, fileName)
+    if (existsSync(out) && statSync(out).isDirectory()) {
+      outPath = join(out, fileName)
     } else {
-      outPath = isAbsolute(outArg) ? outArg : resolve(outArg)
+      outPath = isAbsolute(out) ? out : resolve(out)
     }
     mkdirSync(dirname(outPath), { recursive: true })
     writeFileSync(outPath, content)
     process.stderr.write(`已保存：${outPath} (${content.length} 字符)\n`)
-    process.stdout.write(outPath)
-  } else {
-    process.stdout.write(content)
+    return { savedPath: outPath, fileName }
   }
+  return { content, fileName }
 }
-
-main().catch((err) => {
-  process.stderr.write(`错误：${(err as Error).message}\n`)
-  process.exit(1)
-})

@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm --filter '@easywork/mcp' build && pnpm --filter '@easywork/webhook' build && pnpm --filter '@easywork/teambition-oauth-server' build",
+    "build": "pnpm --filter easywork-mcp build && pnpm --filter '@easywork/webhook' build && pnpm --filter '@easywork/teambition-oauth-server' build",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "test": "pnpm -r test",
     "lint": "eslint .",

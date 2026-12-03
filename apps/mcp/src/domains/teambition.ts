@@ -1,9 +1,15 @@
 /**
  * teambition 域工具（5 个）：登录、任务查询、评论、状态流转、缺陷原因回写。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { loginTeambition } from '../cli/scripts/login'
+import { getTbTasks } from '../cli/scripts/getTbTask'
+import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
+import { updateTaskStatus } from '../cli/scripts/updateTaskTfs'
+import { updateDefectReasonTool } from '../cli/scripts/updateDefectReason'
 
 const LOGIN_HINT =
   '若返回鉴权/未登录错误，请先调用 tb_login（登录态全局共享于 ~/.easywork/user-token.json）。'
@@ -13,10 +19,10 @@ export function registerTeambitionTools(server: McpServer): void {
     'tb_login',
     {
       description:
-        '登录 Teambition（SSO OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新，登录一次长期有效）。任何 tb_* 工具返回鉴权失败时调用本工具。',
+        '登录 Teambition（SSO OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新），登录一次长期有效。任何 tb_* 工具返回鉴权失败时调用本工具。',
       inputSchema: {},
     },
-    async () => text(fmt(await run('login.js', []))),
+    async () => call(() => loginTeambition()),
   )
 
   server.registerTool(
@@ -27,7 +33,7 @@ export function registerTeambitionTools(server: McpServer): void {
         shortIds: z.string().describe('任务短编号（形如 LTNQ-19995），多个用英文逗号分隔'),
       },
     },
-    async ({ shortIds }) => text(fmt(await run('getTbTask.js', ['--short-ids', shortIds]))),
+    async ({ shortIds }) => call(() => getTbTasks({ shortIds })),
   )
 
   server.registerTool(
@@ -40,11 +46,8 @@ export function registerTeambitionTools(server: McpServer): void {
         mentionUserIds: z.array(z.string()).optional().describe('被 @ 的用户 ID 列表（可选）'),
       },
     },
-    async ({ tbId, content, mentionUserIds }) => {
-      const args = ['--tb-id', tbId, '--content', content]
-      if (mentionUserIds?.length) args.push('--mention-user-ids', mentionUserIds.join(','))
-      return text(fmt(await run('addTaskComment.js', args)))
-    },
+    async ({ tbId, content, mentionUserIds }) =>
+      call(() => addTaskCommentTool({ tbId, content, mentionUserIds })),
   )
 
   server.registerTool(
@@ -57,11 +60,7 @@ export function registerTeambitionTools(server: McpServer): void {
         note: z.string().optional().describe('流转时附带的说明（可选，会作为评论发表）'),
       },
     },
-    async ({ tbId, status, note }) => {
-      const args = ['--tb-id', tbId, '--status', status]
-      if (note) args.push('--note', note)
-      return text(fmt(await run('updateTaskTfs.js', args)))
-    },
+    async ({ tbId, status, note }) => call(() => updateTaskStatus({ tbId, status, note })),
   )
 
   server.registerTool(
@@ -75,7 +74,6 @@ export function registerTeambitionTools(server: McpServer): void {
           .describe('缺陷原因和修复方案（markdown 文本：根因分析 + 修复思路/改动点）'),
       },
     },
-    async ({ tbId, reason }) =>
-      text(fmt(await run('updateDefectReason.js', ['--tb-id', tbId, '--reason', reason]))),
+    async ({ tbId, reason }) => call(() => updateDefectReasonTool({ tbId, reason })),
   )
 }

@@ -1,10 +1,13 @@
 /**
  * review 域工具（2 个）：review 报告落盘 + commit 门禁校验。
  * 报告是本地工件（项目 .yunqudev/reviews/），供 commit_create 强制门禁消费。
+ * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { run, fmt, text } from '../spawn'
+import { call } from '../toolResult'
+import { saveReviewReport } from '../cli/scripts/saveReview'
+import { checkReviewGate } from '../cli/scripts/checkGate'
 
 export function registerReviewTools(server: McpServer): void {
   server.registerTool(
@@ -47,13 +50,8 @@ export function registerReviewTools(server: McpServer): void {
           .describe('TDD 证据或豁免（前端项目必填）'),
       },
     },
-    async ({ verdict, summary, reviewedFiles, issues, tdd }) => {
-      const args = ['--verdict', verdict, '--summary', summary]
-      for (const f of reviewedFiles) args.push('--reviewed-file', f)
-      for (const i of issues ?? []) args.push('--issue', JSON.stringify(i))
-      if (tdd) args.push('--tdd', JSON.stringify(tdd))
-      return text(fmt(await run('saveReview.js', args)))
-    },
+    async ({ verdict, summary, reviewedFiles, issues, tdd }) =>
+      call(() => saveReviewReport({ verdict, summary, reviewedFiles, issues, tdd })),
   )
 
   server.registerTool(
@@ -63,6 +61,6 @@ export function registerReviewTools(server: McpServer): void {
         '校验 commit 门禁当前是否通过：读取项目 .yunqudev/reviews/ 最新报告，检查（1）报告存在（2）reviewedFiles 覆盖当前全部 staged 文件（3）无未解决的 P0/P1 问题（4）前端项目需含 TDD 证据/豁免。只查询不拦截；commit_create 提交时会自动做同样的强制校验，想在提交前预检时调用本工具。',
       inputSchema: {},
     },
-    async () => text(fmt(await run('checkGate.js', []))),
+    async () => call(() => checkReviewGate()),
   )
 }

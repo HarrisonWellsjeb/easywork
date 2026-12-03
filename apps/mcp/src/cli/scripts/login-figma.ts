@@ -32,8 +32,11 @@ function readExisting(): Record<string, unknown> {
   return readUserTokenFile() ?? {}
 }
 
-/** 主流程。 */
-async function main(): Promise<void> {
+/**
+ * Figma OAuth 登录主流程：取 authorize URL → 本地回调收 code → broker 换 token → 写本地。
+ * @returns 登录成功标识
+ */
+export async function loginFigma(): Promise<{ success: true }> {
   const brokerUrl = resolveBrokerUrl()
   if (!brokerUrl) {
     throw new Error(
@@ -112,9 +115,5 @@ async function main(): Promise<void> {
   writeUserTokenFile(existing)
 
   console.error('Figma 登录成功！')
+  return { success: true }
 }
-
-main().catch((err) => {
-  console.error(`错误：${(err as Error).message}`)
-  process.exit(1)
-})

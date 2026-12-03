@@ -1,28 +1,38 @@
 #!/usr/bin/env node
-// review 门禁校验（只查询不拦截）：读项目 .yunqudev/reviews/ 最新报告，对当前 staged 做三重校验
-// （报告存在 / reviewedFiles 覆盖 / 无未解决 P0/P1）+ 前端项目 TDD 证据校验。commit_create 提交时做同样的强制校验。
-// 用法: node checkGate.js
+/**
+ * checkGate — review 门禁校验（只查询不拦截）。
+ *
+ * 核心函数 checkReviewGate 被 MCP 域工具直接 import 调用。读项目
+ * `.yunqudev/reviews/` 最新报告，对当前 staged 做三重校验
+ * （报告存在 / reviewedFiles 覆盖 / 无未解决 P0/P1）+ 前端项目 TDD 证据校验。
+ * ok:false 是普通返回值，不抛错。git 操作固定在用户项目根执行。
+ */
 import { spawnSync } from 'node:child_process'
 import { resolveProjectRoot, resolveReviewsDir } from '../utils/projectRoot'
 import { readLatestReview, enforceReviewGate, enforceTddGate } from '../utils/reviewGate'
 import { isFrontendProject } from '../utils/isFrontendProject'
 
-const staged = spawnSync('git', ['diff', '--cached', '--name-only'], {
-  encoding: 'utf8',
-  cwd: resolveProjectRoot(),
-})
-  .stdout.trim()
-  .split('\n')
-  .filter(Boolean)
+/**
+ * 校验 review 门禁：读最新报告对当前 staged 做覆盖与 P0/P1 校验，前端项目额外校验 TDD。
+ * @returns 完整门禁结果对象（ok/staged/isFrontend/reviewGate/tddGate/latestReport）
+ */
+export async function checkReviewGate(): Promise<unknown> {
+  const projectRoot = resolveProjectRoot()
+  const staged = spawnSync('git', ['diff', '--cached', '--name-only'], {
+    encoding: 'utf8',
+    cwd: projectRoot,
+  })
+    .stdout.trim()
+    .split('\n')
+    .filter(Boolean)
 
-const latest = readLatestReview(resolveReviewsDir())
-const reviewGate = enforceReviewGate(latest, staged)
-const isFrontend = isFrontendProject(resolveProjectRoot())
-const tddGate = enforceTddGate(latest, isFrontend)
+  const latest = readLatestReview(resolveReviewsDir())
+  const reviewGate = enforceReviewGate(latest, staged)
+  const isFrontend = isFrontendProject(projectRoot)
+  const tddGate = enforceTddGate(latest, isFrontend)
 
-const ok = reviewGate.ok && tddGate.ok
-console.log(
-  JSON.stringify({
+  const ok = reviewGate.ok && tddGate.ok
+  return {
     ok,
     staged,
     isFrontend,
@@ -38,6 +48,5 @@ console.log(
           tdd: latest.tdd,
         }
       : null,
-  }),
-)
-process.exit(ok ? 0 : 1)
+  }
+}

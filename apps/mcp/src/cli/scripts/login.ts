@@ -32,8 +32,11 @@ function openBrowser(url: string): void {
   }
 }
 
-/** 主流程。 */
-async function main(): Promise<void> {
+/**
+ * Teambition SSO 登录主流程：向 broker 取 SSO URL → 本地回调收 code → 换 userId/orgId/appToken → 写本地 token 文件。
+ * @returns 登录结果 { userId, orgId? }
+ */
+export async function loginTeambition(): Promise<unknown> {
   const brokerUrl = resolveBrokerUrl()
   if (!brokerUrl) {
     throw new Error(
@@ -115,9 +118,5 @@ async function main(): Promise<void> {
   }
 
   console.error(`登录成功！userId=${userId}`)
+  return { userId, orgId }
 }
-
-main().catch((err) => {
-  console.error(`错误：${(err as Error).message}`)
-  process.exit(1)
-})

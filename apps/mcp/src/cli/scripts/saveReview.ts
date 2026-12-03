@@ -1,133 +1,126 @@
 #!/usr/bin/env node
-// 落盘 code review 报告 + 校验 reviewedFiles 覆盖当前 staged。原子工具：报告落项目级 .yunqudev/reviews/。
-// 用法: node saveReview.js --verdict <approved|changes-requested> --summary <s> --reviewed-file <f>... [--issue <json>]... [--tdd <json>]
+/**
+ * saveReview — 落盘 code review 报告 + 校验 reviewedFiles 覆盖当前 staged。
+ *
+ * 核心函数 saveReviewReport 可被 MCP 域工具直接 import 调用；文件底部保留 CLI
+ * 调试入口。报告落项目级 `.yunqudev/reviews/`。git 操作固定在用户项目根执行。
+ */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveProjectRoot, resolveReviewsDir } from '../utils/projectRoot'
 import type { ReviewReport, ReviewIssue, TddInfo } from '../utils/reviewGate'
 
-/** 解析 argv：--key value / 可重复 --key 收为数组。 */
-function parseArgs(
-  argv: string[],
-  arrays: string[] = [],
-): { flags: Record<string, string | string[]>; positional: string[] } {
-  const flags: Record<string, string | string[]> = {}
-  const positional: string[] = []
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i]!
-    if (t.startsWith('--')) {
-      const key = t.slice(2)
-      if (arrays.includes(key)) {
-        const cur = flags[key]
-        const arr = Array.isArray(cur) ? cur : []
-        arr.push(argv[++i]!)
-        flags[key] = arr
-      } else {
-        flags[key] = argv[++i]!
-      }
-    } else {
-      positional.push(t)
-    }
-  }
-  return { flags, positional }
+/** saveReviewReport 的输入参数。 */
+export interface SaveReviewInput {
+  /** review 结论：approved 通过 / changes-requested 需改。 */
+  verdict: 'approved' | 'changes-requested'
+  /** review 摘要。 */
+  summary: string
+  /** 已 review 的文件列表，需覆盖当前 staged。 */
+  reviewedFiles: string[]
+  /** 发现的问题列表（可选）。 */
+  issues?: ReviewIssue[]
+  /** TDD 证据/豁免说明（可选，前端项目 commit 门禁要求）。 */
+  tdd?: TddInfo
 }
 
-const EXIT_ERR = 1
-
-const { flags } = parseArgs(process.argv.slice(2), ['reviewed-file', 'issue'])
-
-// 1. 必填校验
-const verdict = flags.verdict as string | undefined
-const summary = flags.summary as string | undefined
-const reviewedFiles = Array.isArray(flags['reviewed-file']) ? flags['reviewed-file'] : []
-const issueRaw = Array.isArray(flags.issue) ? flags.issue : []
-
-if (!verdict || !summary) {
-  console.error(
-    '用法: saveReview.js --verdict <approved|changes-requested> --summary <s> --reviewed-file <f>... [--issue <json>]... [--tdd <json>]',
-  )
-  process.exit(EXIT_ERR)
-}
-if (verdict !== 'approved' && verdict !== 'changes-requested') {
-  console.error(`verdict 必须为 approved 或 changes-requested，收到：${verdict}`)
-  process.exit(EXIT_ERR)
+/** saveReviewReport 的返回值。 */
+export interface SaveReviewResult {
+  /** 是否落盘成功。 */
+  ok: boolean
+  /** 报告文件绝对路径（ok=true 时存在）。 */
+  path?: string
+  /** reviewedFiles 未覆盖的 staged 文件（ok=false 时存在）。 */
+  uncovered?: string[]
 }
 
-// 2. 解析 issues
-let issues: ReviewIssue[]
-try {
-  issues = issueRaw.map((s) => JSON.parse(s) as ReviewIssue)
-} catch (err) {
-  console.error(`--issue JSON 解析失败：${(err as Error).message}`)
-  process.exit(EXIT_ERR)
-}
-
-// 2b. 解析并校验 tdd（结构非法 exit 1；缺失不拦，由 commit 门禁按前端项目判定拦截）
+/** TDD 豁免原因合法值集合。 */
 const TDD_EXEMPT_REASONS = ['no-test-infra', 'non-frontend', 'no-behavior-change', 'user-optout']
-let tdd: TddInfo | undefined
-if (flags.tdd !== undefined) {
-  try {
-    tdd = JSON.parse(String(flags.tdd)) as TddInfo
-  } catch (err) {
-    console.error(`--tdd JSON 解析失败：${(err as Error).message}`)
-    process.exit(EXIT_ERR)
-  }
+
+/**
+ * 校验 tdd 结构：applied 必须为 boolean；applied=true 必须带非空 evidence；
+ * applied=false 必须带合法 exemptReason。非法直接 throw。
+ * @param tdd 待校验的 tdd 对象
+ */
+function validateTdd(tdd: TddInfo): void {
   if (typeof tdd !== 'object' || tdd === null || typeof tdd.applied !== 'boolean') {
-    console.error(
-      '--tdd 结构非法：必须为 { applied: boolean, evidence?, exemptReason?, exemptNote? }',
+    throw new Error(
+      'tdd 结构非法：必须为 { applied: boolean, evidence?, exemptReason?, exemptNote? }',
     )
-    process.exit(EXIT_ERR)
   }
   if (tdd.applied && !(tdd.evidence ?? '').trim()) {
-    console.error(
-      '--tdd 结构非法：applied=true 必须带非空 evidence（行为契约/测试文件/RED→GREEN 简述）',
+    throw new Error(
+      'tdd 结构非法：applied=true 必须带非空 evidence（行为契约/测试文件/RED→GREEN 简述）',
     )
-    process.exit(EXIT_ERR)
   }
   if (!tdd.applied) {
     if (!tdd.exemptReason || !TDD_EXEMPT_REASONS.includes(tdd.exemptReason)) {
-      console.error(
-        `--tdd 结构非法：applied=false 必须带 exemptReason（${TDD_EXEMPT_REASONS.join('/')}）`,
+      throw new Error(
+        `tdd 结构非法：applied=false 必须带 exemptReason（${TDD_EXEMPT_REASONS.join('/')}）`,
       )
-      process.exit(EXIT_ERR)
     }
   }
 }
 
-// 3. 读当前 staged（在用户项目根执行 git，而非本进程 cwd）
-const staged = spawnSync('git', ['diff', '--cached', '--name-only'], {
-  encoding: 'utf8',
-  cwd: resolveProjectRoot(),
-})
-  .stdout.trim()
-  .split('\n')
-  .filter(Boolean)
+/**
+ * 落盘 code review 报告并校验 reviewedFiles 是否覆盖当前 staged。
+ *
+ * 「reviewedFiles 未覆盖 staged」属于业务失败：返回 { ok: false, uncovered }，不 throw。
+ * 其余参数校验失败 throw（中文错误信息）。成功返回 { ok: true, path }。
+ * @param input 报告输入（verdict/summary/reviewedFiles 必填，issues/tdd 可选）
+ * @returns 落盘结果
+ */
+export async function saveReviewReport(input: SaveReviewInput): Promise<SaveReviewResult> {
+  const { verdict, summary, reviewedFiles } = input
+  if (!verdict || !summary) {
+    throw new Error('参数校验失败：verdict 与 summary 必填')
+  }
+  if (verdict !== 'approved' && verdict !== 'changes-requested') {
+    throw new Error(`参数校验失败：verdict 必须为 approved 或 changes-requested，收到：${verdict}`)
+  }
+  if (!Array.isArray(reviewedFiles) || reviewedFiles.length === 0) {
+    throw new Error('参数校验失败：reviewedFiles 必须为非空字符串数组')
+  }
+  const issues = input.issues ?? []
+  if (input.tdd !== undefined) {
+    validateTdd(input.tdd)
+  }
+  const tdd: TddInfo | undefined = input.tdd
 
-// 4. 校验覆盖
-const covered = new Set(reviewedFiles)
-const uncovered = staged.filter((f) => !covered.has(f))
-if (uncovered.length > 0) {
-  console.error('[saveReview] reviewedFiles 未覆盖以下 staged 文件，请重新 review：')
-  for (const f of uncovered) console.error(`  ${f}`)
-  process.stdout.write(JSON.stringify({ ok: false, uncovered }))
-  process.exit(EXIT_ERR)
+  // 读当前 staged（在用户项目根执行 git，而非本进程 cwd）
+  const staged = spawnSync('git', ['diff', '--cached', '--name-only'], {
+    encoding: 'utf8',
+    cwd: resolveProjectRoot(),
+  })
+    .stdout.trim()
+    .split('\n')
+    .filter(Boolean)
+
+  // 校验覆盖：未覆盖属业务失败，返回结果不 throw
+  const covered = new Set(reviewedFiles)
+  const uncovered = staged.filter((f) => !covered.has(f))
+  if (uncovered.length > 0) {
+    console.error('[saveReview] reviewedFiles 未覆盖以下 staged 文件，请重新 review：')
+    for (const f of uncovered) console.error(`  ${f}`)
+    return { ok: false, uncovered }
+  }
+
+  // 落盘（项目级 .yunqudev/reviews/）
+  const reviewsDir = resolveReviewsDir()
+  mkdirSync(reviewsDir, { recursive: true })
+  const ts = new Date().toISOString().replace(/[^0-9a-z]/gi, '-')
+  const report: ReviewReport = {
+    reviewedFiles,
+    verdict,
+    issues,
+    summary,
+    createdAt: new Date().toISOString(),
+    ...(tdd !== undefined ? { tdd } : {}),
+  }
+  const outPath = join(reviewsDir, `review-${ts}.json`)
+  writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
+
+  console.error(`[saveReview] 已落盘 ${outPath}`)
+  return { ok: true, path: outPath }
 }
-
-// 5. 落盘（项目级 .yunqudev/reviews/）
-const reviewsDir = resolveReviewsDir()
-mkdirSync(reviewsDir, { recursive: true })
-const ts = new Date().toISOString().replace(/[^0-9a-z]/gi, '-')
-const report: ReviewReport = {
-  reviewedFiles,
-  verdict,
-  issues,
-  summary,
-  createdAt: new Date().toISOString(),
-  ...(tdd !== undefined ? { tdd } : {}),
-}
-const outPath = join(reviewsDir, `review-${ts}.json`)
-writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
-
-console.error(`[saveReview] 已落盘 ${outPath}`)
-process.stdout.write(JSON.stringify({ ok: true, path: outPath, uncovered: [] }))

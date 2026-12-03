@@ -18,7 +18,7 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 安装与接入
 
-npm 包：`easywork-mcp`（Node ≥18），`npx easywork-mcp` 即可启动。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
+npm 包：`easywork-mcp`（Node ≥20），`npx easywork-mcp` 即可启动。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
 
 **Claude Code**
 
@@ -99,11 +99,11 @@ env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
 
 ```bash
 pnpm install            # 仓库根安装
-pnpm build              # esbuild 双产物：dist/index.js（壳）+ dist/cli/scripts/*.js（CLI 层）
+pnpm build              # esbuild 单产物：dist/index.js（sdk/zod external，其余内联）
 pnpm test               # 单测（cli 层 + MCP 层 InMemoryTransport 测试）
 pnpm verify             # build + typecheck + test
 ```
 
 - 工具定义：`src/domains/*.ts`（zod schema + description）
-- 工具执行体：`src/cli/scripts/*.ts`（与壳同包分发，spawn 调用）
+- 工具执行体：`src/cli/scripts/*.ts`（导出核心函数，域工具进程内直接 import 调用）
 - 域逻辑库：`packages/{teambition,gitlab,figma,dingtalk}`（workspace 依赖，构建时内联）
