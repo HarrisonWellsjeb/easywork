@@ -48,6 +48,7 @@ test('user-token.json figma 段的 accessToken 被读取', async () => {
 
 test('两者都缺失时返回空 TOKEN', async () => {
   delete process.env.FIGMA_TOKEN
+  rmSync(TOKEN_FILE, { force: true }) // 删除上一用例写入的 token 文件
   resetSecretsCache()
   const cfg = await getFigmaConfig()
   assert.equal(cfg.TOKEN, '')

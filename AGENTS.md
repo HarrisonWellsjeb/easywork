@@ -39,7 +39,7 @@
 
 ## 凭证配置
 
-- **应用鉴权配置（appConfig，不在代码里）**：broker 地址与各平台 OAuth 应用 ID/AppKey 从 `~/.easywork/config.json` 读取（`EASYWORK_CONFIG` env 可指定其他路径），读取逻辑在 `@easywork/shared` 的 appConfig.ts。**代码仓库不保存这些值**——内网地址与 client id 集中维护在公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》，login 类脚本缺配置时报错并输出配置指引。公开 SaaS 域名（open.teambition.com / figma.com / api.dingtalk.com）非机密，留在代码。
+- **应用鉴权配置（不在代码里）**：唯一必配项是 broker 地址，由用户配置 MCP server 时注入 `EASYWORK_BROKER_URL` env（`@easywork/shared` 的 `resolveBrokerUrl()` 解析：env → user-token.json 残留 → 旧 config.json 兜底）。各平台 OAuth 应用 ID/apiBase 等由 oauth-server 的 `GET /auth/:platform/authorize` 端点拼入授权链接下发（orgId 随 `/auth/exchange`、gitlab apiBase 随 `/auth/gitlab/exchange` 下发并落盘 token 文件），**用户无需任何本地配置文件**。服务侧真机密（APP_SECRET 类）只在 oauth-server 的 env。公开 SaaS 域名（open.teambition.com / figma.com / api.dingtalk.com）非机密，留在代码。
 - **用户侧（MCP）**：OAuth 免登。登录态 `~/.easywork/user-token.json`（权限 600，各平台段同居一文件，token 自动刷新）。路径由 `@easywork/shared` 统一约定：`EASYWORK_HOME` env 覆盖 → 默认 `~/.easywork`（不读旧 `~/.yq-workflow`，旧用户需重新 login 一次）。
 - **服务侧（webhook / oauth-server）**：`~/.easywork/secrets.json` 或 `EASYWORK_CONFIG` 环境变量（**不兼容旧 `YQ_WORKFLOW_CONFIG` / `GW_CONFIG` / `~/.yq-workflow/secrets.json`，旧部署 env 必须切换**）。**APP_SECRET 类真机密只存在于服务器 env（broker 的 TB_APP_SECRET/GITLAB_APP_SECRET 等），代码与文档均不落盘**。注意：oauth-server 的 `GITLAB_API_BASE` 新版起无代码默认值，部署 env 必须显式配置。webhook 需要 `teambition.{APP_ID,APP_SECRET,ORG_ID,OPERATOR_ID}` + `gitlab.{TOKEN,API_BASE,webhookSecret}`（见各 app README）。
 - 本地覆盖（已 gitignore）：`**/secrets.local.json`、`**/config.local.json`。

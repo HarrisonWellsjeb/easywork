@@ -3,6 +3,10 @@ export interface ServerConfig {
   appSecret: string
   apiBase: string
   port: number
+  /** 对外可达地址（可选；/auth/config 下发的 brokerUrl，如 https://broker.example.com） */
+  publicUrl: string
+  /** 组织 ID（可选；/auth/config 下发，客户端 X-Tenant-Id 头用） */
+  orgId: string
   gitlab: {
     appId: string
     appSecret: string
@@ -21,7 +25,8 @@ export interface ServerConfig {
 /**
  * 从环境变量读取服务配置。
  * 必填：TB_APP_ID、TB_APP_SECRET；可选：TB_API_BASE（默认 open.teambition.com）、PORT（默认 3001）。
- * 可选：GITLAB_APP_ID、GITLAB_APP_SECRET、GITLAB_API_BASE（GitLab 实例地址，值见内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》）。
+ * 可选：PUBLIC_URL（/auth/config 下发的 broker 对外地址）、TB_ORG_ID、
+ *       GITLAB_APP_ID、GITLAB_APP_SECRET、GITLAB_API_BASE（GitLab 实例地址）。
  */
 export function loadConfig(): ServerConfig {
   const appId = process.env.TB_APP_ID
@@ -34,6 +39,8 @@ export function loadConfig(): ServerConfig {
     appSecret,
     apiBase: process.env.TB_API_BASE || 'https://open.teambition.com/api',
     port: Number(process.env.PORT) || 3001,
+    publicUrl: process.env.PUBLIC_URL || '',
+    orgId: process.env.TB_ORG_ID || '',
     gitlab: {
       appId: process.env.GITLAB_APP_ID || '',
       appSecret: process.env.GITLAB_APP_SECRET || '',

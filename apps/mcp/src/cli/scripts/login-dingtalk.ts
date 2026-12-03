@@ -2,12 +2,13 @@
 /**
  * login-dingtalk — 钉钉 OAuth 登录，获取 accessToken 并写入本地。
  *
- * 流程：起本地 HTTP server(17382) → 拼钉钉 authorize URL → 打开浏览器 → 收 authCode → 调 broker 换 token → 写本地。
+ * broker 地址来自 EASYWORK_BROKER_URL env（MCP client 配置时注入）或本地残留配置。
+ * 流程：向 broker 取 authorize URL → 起本地 HTTP server(17382) → 打开浏览器 → 收 authCode → 调 broker 换 token → 写本地。
  */
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, writeUserTokenFile, requireAppConfig } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
 
 const FIXED_PORT = 17382
 
@@ -33,10 +34,23 @@ function readExisting(): Record<string, unknown> {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  // 鉴权配置（appKey/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
-  const cfg = requireAppConfig()
-  const brokerUrl = cfg.brokerUrl
+  const brokerUrl = resolveBrokerUrl()
+  if (!brokerUrl) {
+    throw new Error(
+      '未配置 broker 地址：请在 MCP client 配置 easywork-mcp 时设置环境变量 EASYWORK_BROKER_URL（指向 oauth broker 服务地址）。',
+    )
+  }
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
+
+  // 0. 向 broker 取拼好的 authorize URL（appKey 由 broker 侧持有）
+  const authUrlRes = await fetch(
+    `${brokerUrl}/auth/dingtalk/authorize?redirect_uri=${encodeURIComponent(redirectUri)}`,
+  )
+  if (!authUrlRes.ok) {
+    const t = await authUrlRes.text()
+    throw new Error(`获取 authorize URL 失败：${authUrlRes.status} ${authUrlRes.statusText} - ${t}`)
+  }
+  const { authorizeUrl } = (await authUrlRes.json()) as { authorizeUrl: string }
 
   // 1. 起本地 server，收钉钉 OAuth 回调
   const authCode = await new Promise<string>((resolve, reject) => {
@@ -60,16 +74,8 @@ async function main(): Promise<void> {
     })
     server.on('error', reject)
     server.listen(FIXED_PORT, '127.0.0.1', () => {
-      const params = new URLSearchParams({
-        client_id: cfg.dingtalk.appKey,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-        scope: 'openid',
-        prompt: 'consent',
-      })
-      const authUrl = `https://login.dingtalk.com/oauth2/auth?${params.toString()}`
-      console.error(`钉钉 Authorize URL: ${authUrl}`)
-      openBrowser(authUrl)
+      console.error(`钉钉 Authorize URL: ${authorizeUrl}`)
+      openBrowser(authorizeUrl)
       console.error('浏览器已打开，请在浏览器中完成钉钉授权...')
     })
   })
@@ -110,7 +116,7 @@ async function main(): Promise<void> {
   // 4. 合并写入本地（保留 teambition/gitlab/figma 段）
   const existing = readExisting()
   if (!existing.brokerUrl) {
-    existing.brokerUrl = cfg.brokerUrl
+    existing.brokerUrl = brokerUrl
   }
   existing.dingtalk = {
     accessToken,

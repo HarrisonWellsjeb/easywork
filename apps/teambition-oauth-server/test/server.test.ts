@@ -7,6 +7,8 @@ const config = {
   appSecret: 'test-secret',
   apiBase: 'https://open.teambition.com/api',
   port: 0,
+  publicUrl: 'http://broker.example:3001',
+  orgId: 'test-org',
   gitlab: { appId: 'gl-app', appSecret: 'gl-secret', apiBase: 'http://10.0.0.110' },
   figma: { appId: 'fig-app', appSecret: 'fig-secret' },
   dingtalk: { appKey: 'dt-key', appSecret: 'dt-secret' },
@@ -260,4 +262,83 @@ test('GET /auth/dingtalk/corpToken 未配置凭证返回 500', async () => {
   const app = buildServer(cfgNoDt, mockDeps())
   const res = await app.inject({ method: 'GET', url: '/auth/dingtalk/corpToken' })
   assert.equal(res.statusCode, 500)
+})
+
+test('GET /auth/teambition/authorize 返回拼好的 SSO URL', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'GET',
+    url: '/auth/teambition/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A17380%2Fcallback',
+  })
+  assert.equal(res.statusCode, 200)
+  const url = new URL(res.json().authorizeUrl)
+  assert.equal(url.origin + url.pathname, 'https://open.teambition.com/api/oauth/sso')
+  assert.equal(url.searchParams.get('app_id'), 'test-app')
+  assert.equal(url.searchParams.get('redirect_uri'), 'http://127.0.0.1:17380/callback')
+  assert.ok(url.searchParams.get('state'))
+})
+
+test('GET /auth/teambition/authorize 缺 redirect_uri 返回 400', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({ method: 'GET', url: '/auth/teambition/authorize' })
+  assert.equal(res.statusCode, 400)
+})
+
+test('GET /auth/gitlab/authorize 返回拼好的 authorize URL', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'GET',
+    url: '/auth/gitlab/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A8765%2Fcallback',
+  })
+  assert.equal(res.statusCode, 200)
+  const url = new URL(res.json().authorizeUrl)
+  assert.equal(url.origin, 'http://10.0.0.110')
+  assert.equal(url.pathname, '/oauth/authorize')
+  assert.equal(url.searchParams.get('client_id'), 'gl-app')
+})
+
+test('GET /auth/figma/authorize 返回拼好的 authorize URL', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'GET',
+    url: '/auth/figma/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A17381%2Fcallback',
+  })
+  assert.equal(res.statusCode, 200)
+  const url = new URL(res.json().authorizeUrl)
+  assert.equal(url.origin + url.pathname, 'https://www.figma.com/oauth')
+  assert.equal(url.searchParams.get('client_id'), 'fig-app')
+  assert.equal(url.searchParams.get('scope'), 'file_content:read')
+})
+
+test('GET /auth/dingtalk/authorize 返回拼好的 authorize URL', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'GET',
+    url: '/auth/dingtalk/authorize?redirect_uri=http%3A%2F%2F127.0.0.1%3A17382%2Fcallback',
+  })
+  assert.equal(res.statusCode, 200)
+  const url = new URL(res.json().authorizeUrl)
+  assert.equal(url.origin + url.pathname, 'https://login.dingtalk.com/oauth2/auth')
+  assert.equal(url.searchParams.get('client_id'), 'dt-key')
+  assert.equal(url.searchParams.get('scope'), 'openid')
+})
+
+test('POST /auth/exchange 响应附带 orgId', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'POST',
+    url: '/auth/exchange',
+    payload: { code: 'test-code' },
+  })
+  assert.equal(res.json().orgId, 'test-org')
+})
+
+test('POST /auth/gitlab/exchange 响应附带 apiBase', async () => {
+  const app = buildServer(config, mockDeps())
+  const res = await app.inject({
+    method: 'POST',
+    url: '/auth/gitlab/exchange',
+    payload: { code: 'gl-code', redirectUri: 'http://127.0.0.1:8765/callback' },
+  })
+  assert.equal(res.json().apiBase, 'http://10.0.0.110')
 })

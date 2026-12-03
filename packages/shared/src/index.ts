@@ -5,6 +5,7 @@ export {
   appConfigFile,
   readAppConfig,
   requireAppConfig,
+  resolveBrokerUrl,
   sectionString,
   APP_CONFIG_GUIDE,
   type EasyworkAppConfig,

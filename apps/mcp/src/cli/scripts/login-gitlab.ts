@@ -2,12 +2,13 @@
 /**
  * login-gitlab — GitLab OAuth 登录，获取 access_token 并写入本地。
  *
- * 流程：起本地 HTTP server(8765) → 拼 GitLab authorize URL → 打开浏览器 → 收 code → 调 broker 换 token → 写本地。
+ * broker 地址来自 EASYWORK_BROKER_URL env（MCP client 配置时注入）或本地残留配置。
+ * 流程：向 broker 取 authorize URL → 起本地 HTTP server(8765) → 打开浏览器 → 收 code → 调 broker 换 token → 写本地。
  */
 
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
-import { readUserTokenFile, writeUserTokenFile, requireAppConfig } from '@easywork/shared'
+import { readUserTokenFile, writeUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
 
 const FIXED_PORT = 8765
 
@@ -33,10 +34,23 @@ function readExisting(): Record<string, unknown> {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  // 鉴权配置（appId/apiBase/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
-  const cfg = requireAppConfig()
-  const brokerUrl = cfg.brokerUrl
+  const brokerUrl = resolveBrokerUrl()
+  if (!brokerUrl) {
+    throw new Error(
+      '未配置 broker 地址：请在 MCP client 配置 easywork-mcp 时设置环境变量 EASYWORK_BROKER_URL（指向 oauth broker 服务地址）。',
+    )
+  }
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
+
+  // 0. 向 broker 取拼好的 authorize URL（appId/apiBase 由 broker 侧持有）
+  const authUrlRes = await fetch(
+    `${brokerUrl}/auth/gitlab/authorize?redirect_uri=${encodeURIComponent(redirectUri)}`,
+  )
+  if (!authUrlRes.ok) {
+    const t = await authUrlRes.text()
+    throw new Error(`获取 authorize URL 失败：${authUrlRes.status} ${authUrlRes.statusText} - ${t}`)
+  }
+  const { authorizeUrl } = (await authUrlRes.json()) as { authorizeUrl: string }
 
   // 1. 起本地 server，收 GitLab OAuth 回调
   const code = await new Promise<string>((resolve, reject) => {
@@ -60,14 +74,8 @@ async function main(): Promise<void> {
     })
     server.on('error', reject)
     server.listen(FIXED_PORT, '127.0.0.1', () => {
-      const params = new URLSearchParams({
-        client_id: cfg.gitlab.appId,
-        redirect_uri: redirectUri,
-        response_type: 'code',
-      })
-      const authUrl = `${cfg.gitlab.apiBase}/oauth/authorize?${params.toString()}`
-      console.error(`GitLab Authorize URL: ${authUrl}`)
-      openBrowser(authUrl)
+      console.error(`GitLab Authorize URL: ${authorizeUrl}`)
+      openBrowser(authorizeUrl)
       console.error('浏览器已打开，请在浏览器中完成 GitLab 登录...')
     })
   })
@@ -83,18 +91,22 @@ async function main(): Promise<void> {
     const text = await res.text()
     throw new Error(`换取 GitLab access_token 失败：${res.status} ${res.statusText} - ${text}`)
   }
-  const { accessToken, refreshToken, expiresIn } = (await res.json()) as {
+  const { accessToken, refreshToken, expiresIn, apiBase } = (await res.json()) as {
     accessToken: string
     refreshToken: string
     expiresIn: number
+    apiBase?: string
   }
 
   // 3. 合并写入本地（保留其他段）
   const existing = readExisting()
+  if (!existing.brokerUrl) {
+    existing.brokerUrl = brokerUrl
+  }
   existing.gitlab = {
     accessToken,
     refreshToken,
-    apiBase: cfg.gitlab.apiBase,
+    ...(apiBase ? { apiBase } : {}),
     expireAt: Date.now() + expiresIn * 1000,
   }
   writeUserTokenFile(existing)

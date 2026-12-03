@@ -26,5 +26,5 @@ easywork 研发工具集 monorepo（pnpm workspace，Node ≥20，全包 ESM）�
 
 ## 凭证
 
-- **用户侧（MCP）**：OAuth 免登，登录态存 `~/.easywork/user-token.json`（各宿主 agent 调 `tb_login` / `gl_login` / `figma_login` / `dingtalk_login` 工具触发浏览器授权）
+- **用户侧（MCP）**：配置 MCP server 时注入 `EASYWORK_BROKER_URL` env（唯一必配项）；各平台 OAuth 应用 ID 等由 broker 下发，无需本地配置文件。OAuth 免登，登录态存 `~/.easywork/user-token.json`（各宿主 agent 调 `tb_login` / `gl_login` / `figma_login` / `dingtalk_login` 工具触发浏览器授权）
 - **服务侧（webhook / oauth-server）**：`~/.easywork/secrets.json` 或 `EASYWORK_CONFIG` 环境变量（见各 app README）

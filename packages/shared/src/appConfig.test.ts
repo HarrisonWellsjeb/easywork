@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const { appConfigFile, readAppConfig, requireAppConfig, APP_CONFIG_GUIDE } =
+const { appConfigFile, readAppConfig, requireAppConfig, resolveBrokerUrl, APP_CONFIG_GUIDE } =
   await import('./appConfig')
 
 /** 建临时配置文件并设 EASYWORK_CONFIG，返回清理函数。 */
@@ -78,5 +78,58 @@ test('readAppConfig：损坏 JSON 返回 null', () => {
     assert.equal(readAppConfig(), null)
   } finally {
     cleanup()
+  }
+})
+
+test('resolveBrokerUrl：EASYWORK_BROKER_URL env 优先，尾斜杠归一化', () => {
+  const prev = process.env.EASYWORK_BROKER_URL
+  process.env.EASYWORK_BROKER_URL = 'http://broker.example:3001/'
+  try {
+    assert.equal(resolveBrokerUrl(), 'http://broker.example:3001')
+  } finally {
+    if (prev !== undefined) process.env.EASYWORK_BROKER_URL = prev
+    else delete process.env.EASYWORK_BROKER_URL
+  }
+})
+
+test('resolveBrokerUrl：无 env 时回退 config.json 的 brokerUrl', () => {
+  const { file, cleanup } = setupWithConfig(VALID_CONFIG)
+  const prev = process.env.EASYWORK_BROKER_URL
+  delete process.env.EASYWORK_BROKER_URL
+  const prevHome = process.env.EASYWORK_HOME
+  const dir = mkdtempSync(join(tmpdir(), 'easywork-broker-home-'))
+  process.env.EASYWORK_HOME = dir // 隔离 user-token.json
+  const prevCfg = process.env.EASYWORK_CONFIG
+  process.env.EASYWORK_CONFIG = file
+  try {
+    assert.equal(resolveBrokerUrl(), 'http://broker.internal:3001')
+  } finally {
+    if (prev !== undefined) process.env.EASYWORK_BROKER_URL = prev
+    if (prevHome !== undefined) process.env.EASYWORK_HOME = prevHome
+    else delete process.env.EASYWORK_HOME
+    if (prevCfg !== undefined) process.env.EASYWORK_CONFIG = prevCfg
+    else delete process.env.EASYWORK_CONFIG
+    rmSync(dir, { recursive: true, force: true })
+    cleanup()
+  }
+})
+
+test('resolveBrokerUrl：全部缺失返回空串', () => {
+  const prev = process.env.EASYWORK_BROKER_URL
+  delete process.env.EASYWORK_BROKER_URL
+  const prevHome = process.env.EASYWORK_HOME
+  const dir = mkdtempSync(join(tmpdir(), 'easywork-broker-empty-'))
+  process.env.EASYWORK_HOME = dir
+  const prevCfg = process.env.EASYWORK_CONFIG
+  process.env.EASYWORK_CONFIG = join(dir, 'no-such.json')
+  try {
+    assert.equal(resolveBrokerUrl(), '')
+  } finally {
+    if (prev !== undefined) process.env.EASYWORK_BROKER_URL = prev
+    if (prevHome !== undefined) process.env.EASYWORK_HOME = prevHome
+    else delete process.env.EASYWORK_HOME
+    if (prevCfg !== undefined) process.env.EASYWORK_CONFIG = prevCfg
+    else delete process.env.EASYWORK_CONFIG
+    rmSync(dir, { recursive: true, force: true })
   }
 })

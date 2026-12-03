@@ -218,7 +218,7 @@ export async function downloadFileByName(name: string): Promise<{ name: string; 
   const { resolveDentryId } = await import('./exportDoc')
 
   const { unionId } = await getDingtalkUserToken()
-  if (!unionId) throw new Error('缺少 unionId。请重新调 yunqudev_login_dingtalk 工具。')
+  if (!unionId) throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   const { accessToken: corpToken } = await getCorpAccessToken()
 
   const results = await searchDentries(name, corpToken, unionId)

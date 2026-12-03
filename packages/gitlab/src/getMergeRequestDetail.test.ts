@@ -4,7 +4,13 @@ import { getGitlabConfig } from './config'
 import { getMergeRequestDetail } from './getMergeRequestDetail'
 
 test('getMergeRequestDetail 返回完整 MR 详情', async (t) => {
-  const { TOKEN } = await getGitlabConfig()
+  let TOKEN: string
+  try {
+    TOKEN = (await getGitlabConfig()).TOKEN
+  } catch {
+    t.skip('无 GitLab 凭证（未配置 API 地址/token），跳过 smoke test')
+    return
+  }
   if (!TOKEN) {
     t.skip('无 GitLab 凭证，跳过 smoke test')
     return

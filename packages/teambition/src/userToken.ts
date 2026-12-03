@@ -1,9 +1,9 @@
 import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
-/** Teambition 段（appId/orgId 非机密，写死在配置文件里）。 */
+/** Teambition 段（appId/orgId 非机密，由 broker 下发写入）。 */
 export interface TeambitionToken {
-  /** 应用 ID（非机密，SSO URL 用） */
-  appId: string
+  /** 应用 ID（非机密，登录时由 broker 下发；请求时不需要） */
+  appId?: string
   /** 组织 ID（非机密，X-Tenant-Id 头用） */
   orgId: string
   /** 登录用户 ID（SSO 拿到，x-operator-id 头用） */

@@ -11,9 +11,7 @@ const REFRESH_LEAD_MS = 60 * 1000
 export const getToken = async (): Promise<string> => {
   const token = getUserToken()
   if (!token) {
-    throw new Error(
-      '未登录 Teambition。请在 opencode 中调 yunqudev_login 工具，或运行 devFlow login。',
-    )
+    throw new Error('未登录 Teambition。请先调用 tb_login 工具完成登录。')
   }
 
   const now = Date.now()

@@ -178,6 +178,80 @@ export const buildServer = (
 
   app.get('/healthz', async () => ({ status: 'ok' }))
 
+  /** GET /auth/config — 下发客户端鉴权配置（appId/apiBase 等公开值，不含任何 secret）。 */
+  app.get('/auth/config', async () => ({
+    brokerUrl: config.publicUrl || '',
+    teambition: { appId: config.appId, orgId: config.orgId || '' },
+    gitlab: { appId: config.gitlab.appId, apiBase: config.gitlab.apiBase },
+    figma: { appId: config.figma.appId },
+    dingtalk: { appKey: config.dingtalk.appKey },
+  }))
+
+  /** GET /auth/teambition/authorize?redirect_uri=... — 返回拼好的 Teambition SSO URL。 */
+  app.get('/auth/teambition/authorize', async (req, reply) => {
+    const redirectUri = (req.query as { redirect_uri?: string }).redirect_uri
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirect_uri' })
+    const state = Math.random().toString(36).slice(2)
+    const params = new URLSearchParams({
+      app_id: config.appId,
+      redirect_uri: redirectUri,
+      state,
+    })
+    return {
+      authorizeUrl: `https://open.teambition.com/api/oauth/sso?${params.toString()}`,
+    }
+  })
+
+  /** GET /auth/gitlab/authorize?redirect_uri=... — 返回拼好的 GitLab authorize URL。 */
+  app.get('/auth/gitlab/authorize', async (req, reply) => {
+    if (!config.gitlab.appId || !config.gitlab.apiBase) {
+      return reply.code(500).send({ error: 'GitLab OAuth 未配置（GITLAB_APP_ID/GITLAB_API_BASE）' })
+    }
+    const redirectUri = (req.query as { redirect_uri?: string }).redirect_uri
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirect_uri' })
+    const params = new URLSearchParams({
+      client_id: config.gitlab.appId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+    })
+    return { authorizeUrl: `${config.gitlab.apiBase}/oauth/authorize?${params.toString()}` }
+  })
+
+  /** GET /auth/figma/authorize?redirect_uri=... — 返回拼好的 Figma authorize URL。 */
+  app.get('/auth/figma/authorize', async (req, reply) => {
+    if (!config.figma.appId) {
+      return reply.code(500).send({ error: 'Figma OAuth 未配置（FIGMA_APP_ID）' })
+    }
+    const redirectUri = (req.query as { redirect_uri?: string }).redirect_uri
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirect_uri' })
+    const state = Math.random().toString(36).slice(2)
+    const params = new URLSearchParams({
+      client_id: config.figma.appId,
+      redirect_uri: redirectUri,
+      scope: 'file_content:read',
+      state,
+      response_type: 'code',
+    })
+    return { authorizeUrl: `https://www.figma.com/oauth?${params.toString()}` }
+  })
+
+  /** GET /auth/dingtalk/authorize?redirect_uri=... — 返回拼好的钉钉 authorize URL。 */
+  app.get('/auth/dingtalk/authorize', async (req, reply) => {
+    if (!config.dingtalk.appKey) {
+      return reply.code(500).send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY）' })
+    }
+    const redirectUri = (req.query as { redirect_uri?: string }).redirect_uri
+    if (!redirectUri) return reply.code(400).send({ error: '缺少 redirect_uri' })
+    const params = new URLSearchParams({
+      client_id: config.dingtalk.appKey,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid',
+      prompt: 'consent',
+    })
+    return { authorizeUrl: `https://login.dingtalk.com/oauth2/auth?${params.toString()}` }
+  })
+
   /** POST /auth/exchange — SSO code 换 userId（登录时用一次）。 */
   app.post('/auth/exchange', async (req, reply) => {
     const { code } = req.body as { code?: string }
@@ -185,7 +259,7 @@ export const buildServer = (
     try {
       const appToken = await deps.getAppToken(config.appId, config.appSecret, config.apiBase)
       const result = await deps.exchangeUserId(appToken.appToken, code, config.apiBase)
-      return result
+      return { ...result, orgId: config.orgId || '' }
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message })
     }
@@ -219,7 +293,7 @@ export const buildServer = (
         redirectUri,
         config.gitlab.apiBase,
       )
-      return result
+      return { ...result, apiBase: config.gitlab.apiBase }
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message })
     }

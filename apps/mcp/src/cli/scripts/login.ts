@@ -2,7 +2,8 @@
 /**
  * login — Teambition SSO 登录，获取 userId + appToken 并写入本地。
  *
- * 流程：起本地 HTTP server(17380) → 拼 SSO URL → 打开浏览器 → 收 code → 调 broker 换 userId → 调 broker 拿 appToken → 写本地。
+ * broker 地址来自 EASYWORK_BROKER_URL env（MCP client 配置时注入）或本地残留配置。
+ * 流程：向 broker 取 SSO URL → 起本地 HTTP server(17380) → 打开浏览器 → 收 code → 调 broker 换 userId/orgId → 调 broker 拿 appToken → 写本地。
  */
 
 import { createServer } from 'node:http'
@@ -11,10 +12,9 @@ import {
   readUserTokenFile,
   updateTokenSection,
   writeUserTokenFile,
-  requireAppConfig,
+  resolveBrokerUrl,
 } from '@easywork/shared'
 
-const API_BASE = 'https://open.teambition.com/api'
 const FIXED_PORT = 17380
 
 /** 平台无关打开浏览器。 */
@@ -34,9 +34,22 @@ function openBrowser(url: string): void {
 
 /** 主流程。 */
 async function main(): Promise<void> {
-  // 鉴权配置（appId/orgId/brokerUrl）从 ~/.easywork/config.json 读取，值维护在公司内部文档
-  const cfg = requireAppConfig()
-  const brokerUrl = cfg.brokerUrl
+  const brokerUrl = resolveBrokerUrl()
+  if (!brokerUrl) {
+    throw new Error(
+      '未配置 broker 地址：请在 MCP client 配置 easywork-mcp 时设置环境变量 EASYWORK_BROKER_URL（指向 oauth broker 服务地址），或运行一次旧版 login 后重试。',
+    )
+  }
+
+  // 0. 向 broker 取拼好的 SSO URL（appId 等配置由 broker 侧持有）
+  const authUrlRes = await fetch(
+    `${brokerUrl}/auth/teambition/authorize?redirect_uri=${encodeURIComponent(`http://127.0.0.1:${FIXED_PORT}/callback`)}`,
+  )
+  if (!authUrlRes.ok) {
+    const t = await authUrlRes.text()
+    throw new Error(`获取 SSO URL 失败：${authUrlRes.status} ${authUrlRes.statusText} - ${t}`)
+  }
+  const { authorizeUrl } = (await authUrlRes.json()) as { authorizeUrl: string }
 
   // 1. 起本地 server，收 SSO 回调
   const code = await new Promise<string>((resolve, reject) => {
@@ -60,16 +73,13 @@ async function main(): Promise<void> {
     })
     server.on('error', reject)
     server.listen(FIXED_PORT, '127.0.0.1', () => {
-      const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
-      const state = Math.random().toString(36).slice(2)
-      const ssoUrl = `${API_BASE}/oauth/sso?app_id=${encodeURIComponent(cfg.teambition.appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`
-      console.error(`SSO URL: ${ssoUrl}`)
-      openBrowser(ssoUrl)
+      console.error(`SSO URL: ${authorizeUrl}`)
+      openBrowser(authorizeUrl)
       console.error('浏览器已打开，请在浏览器中完成 Teambition 登录...')
     })
   })
 
-  // 2. 调 broker 换 userId
+  // 2. 调 broker 换 userId + orgId
   console.error('收到授权码，正在获取 userId...')
   const exchangeRes = await fetch(`${brokerUrl}/auth/exchange`, {
     method: 'POST',
@@ -80,7 +90,7 @@ async function main(): Promise<void> {
     const text = await exchangeRes.text()
     throw new Error(`获取 userId 失败：${exchangeRes.status} ${exchangeRes.statusText} - ${text}`)
   }
-  const { userId } = (await exchangeRes.json()) as { userId: string }
+  const { userId, orgId } = (await exchangeRes.json()) as { userId: string; orgId?: string }
 
   // 3. 调 broker 拿 appToken
   console.error('正在获取 appToken...')
@@ -94,8 +104,7 @@ async function main(): Promise<void> {
   // 4. 合并写本地（保留 gitlab/figma/dingtalk 段）
   const existing = readUserTokenFile() ?? {}
   updateTokenSection('teambition', {
-    appId: cfg.teambition.appId,
-    orgId: cfg.teambition.orgId,
+    orgId: orgId ?? '',
     userId,
     appToken,
     appTokenExpireAt: Date.now() + (expire ?? 7200) * 1000,

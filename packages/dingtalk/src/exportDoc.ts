@@ -175,7 +175,7 @@ export function cleanHtmlTags(md: string): string {
 export async function exportDocToMarkdown(dentryUuid: string): Promise<string> {
   const { unionId } = await getDingtalkUserToken()
   if (!unionId) {
-    throw new Error('缺少 unionId。请重新调 yunqudev_login_dingtalk 工具。')
+    throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   }
   const { accessToken: corpToken } = await getCorpAccessToken()
 
@@ -218,7 +218,7 @@ export async function exportDocToMarkdown(dentryUuid: string): Promise<string> {
 export async function exportDocByName(name: string): Promise<string> {
   const { unionId } = await getDingtalkUserToken()
   if (!unionId) {
-    throw new Error('缺少 unionId。请重新调 yunqudev_login_dingtalk 工具。')
+    throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   }
   const { accessToken: corpToken } = await getCorpAccessToken()
 

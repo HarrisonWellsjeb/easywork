@@ -76,13 +76,13 @@ export async function getGitlabConfig(): Promise<GitlabConfig> {
   const raw = secrets()
   const gl = (raw.gitlab ?? {}) as Record<string, unknown>
   const accessToken = String(gl.TOKEN ?? gl.token ?? gl.accessToken ?? '')
-  // 地址优先级：凭证文件（API_BASE/apiBase）→ 用户级 appConfig（~/.easywork/config.json）。
-  // 均缺失时报错（内网地址不再硬编码进代码，值维护在公司内部文档）
+  // 地址优先级：凭证文件（API_BASE/apiBase，登录时由 broker 下发落盘）→ 用户级 appConfig（旧配置兜底）。
+  // 均缺失时报错（内网地址不硬编码进代码）
   const rawApiBase = gl.API_BASE ? String(gl.API_BASE) : gl.apiBase ? String(gl.apiBase) : ''
   const fallbackApiBase = sectionString('gitlab', 'apiBase')
   if (!rawApiBase && !fallbackApiBase) {
     throw new Error(
-      '未配置 GitLab API 地址：请让凭证文件 gitlab 段带 API_BASE，或按内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》在 ~/.easywork/config.json 填写 gitlab.apiBase',
+      '未配置 GitLab API 地址：请先调 gl_login 工具完成登录（apiBase 会由 broker 下发落盘），或在 MCP client 配置 EASYWORK_BROKER_URL',
     )
   }
   const base = rawApiBase || fallbackApiBase

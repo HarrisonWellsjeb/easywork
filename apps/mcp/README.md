@@ -18,12 +18,12 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 安装与接入
 
-npm 包：`easywork-mcp`（Node ≥18），`npx easywork-mcp` 即可启动。各宿主配置示例：
+npm 包：`easywork-mcp`（Node ≥18），`npx easywork-mcp` 即可启动。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
 
 **Claude Code**
 
 ```bash
-claude mcp add easywork-mcp -- npx easywork-mcp
+claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- npx easywork-mcp
 ```
 
 **Cursor**（`~/.cursor/mcp.json`）
@@ -31,7 +31,11 @@ claude mcp add easywork-mcp -- npx easywork-mcp
 ```json
 {
   "mcpServers": {
-    "easywork-mcp": { "command": "npx", "args": ["easywork-mcp"] }
+    "easywork-mcp": {
+      "command": "npx",
+      "args": ["easywork-mcp"],
+      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
+    }
   }
 }
 ```
@@ -42,32 +46,39 @@ claude mcp add easywork-mcp -- npx easywork-mcp
 [mcp_servers.easywork-mcp]
 command = "npx"
 args = ["easywork-mcp"]
+env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
 ```
 
 **opencode**（`opencode.json`）
 
 ```json
 {
-  "mcp": { "easywork-mcp": { "type": "local", "command": ["npx", "easywork-mcp"] } }
+  "mcp": {
+    "easywork-mcp": {
+      "type": "local",
+      "command": ["npx", "easywork-mcp"],
+      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
+    }
+  }
 }
 ```
 
-**通用**：任何支持 stdio MCP server 的客户端，command = `npx easywork-mcp`。
+**通用**：任何支持 stdio MCP server 的客户端，command = `npx easywork-mcp`，env 注入 `EASYWORK_BROKER_URL`。
 
 > 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
 
 ## 首次使用
 
-登录所需的鉴权配置（broker 地址与各平台 OAuth 应用 ID）**不随代码分发**——按公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》创建 `~/.easywork/config.json`（一次即可，login 缺配置时会输出完整指引与 JSON 骨架）。
+唯一的必配项是 **broker 地址**——配置 MCP server 时通过环境变量 `EASYWORK_BROKER_URL` 注入（指向 oauth broker 服务地址，值见公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》）。各平台 OAuth 应用 ID / GitLab apiBase 等全部由 broker 下发，**无需任何本地配置文件**。
 
-各平台登录态全局共享于 `~/.easywork/user-token.json`（权限 600、自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动打开浏览器完成 OAuth）：
+各平台登录态全局共享于 `~/.easywork/user-token.json`（权限 600、自动刷新，登录一次长期有效）。对应工具返回鉴权失败时，让 agent 调对应 login 工具（会自动向 broker 取授权链接、打开浏览器完成 OAuth、token 自动落盘）：
 
 - Teambition：`tb_login`
 - GitLab：`gl_login`
 - Figma：`figma_login`
 - 钉钉：`dingtalk_login`
 
-存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离），鉴权配置文件路径可用 `EASYWORK_CONFIG` 覆盖。
+存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离）。
 
 ## commit 门禁机制
 
