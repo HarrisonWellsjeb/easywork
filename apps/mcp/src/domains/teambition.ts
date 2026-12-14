@@ -50,7 +50,12 @@ export function registerTeambitionTools(server: McpServer): void {
           .optional()
           .describe('任务长 id（tb_get_task 返回的 taskId，优先于 tbId）'),
         content: z.string().describe('评论正文（支持 markdown）'),
-        mentionUserIds: z.array(z.string()).optional().describe('被 @ 的用户 ID 列表（可选）'),
+        mentionUserIds: z
+          .array(z.string())
+          .optional()
+          .describe(
+            '被 @ 的用户 ID 列表（可选，Teambition userId）。@ 成员时默认同时钉钉私聊提醒对方（isDingtalkPM）',
+          ),
       },
     },
     async ({ tbId, taskId, content, mentionUserIds }) =>

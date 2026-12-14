@@ -13,6 +13,7 @@ export interface AddTaskCommentOptions {
   renderMode?: string
   fileTokens?: string[]
   mentionUserIds?: string[]
+  isDingtalkPM?: boolean
 }
 
 const MENTION_LIMIT = 30
@@ -49,10 +50,19 @@ async function resolveTaskId(taskIdArg: string | undefined, tbId: string | undef
  * @param options.renderMode 可选，评论渲染格式（默认 markdown）
  * @param options.fileTokens 可选，附件文件 token 列表
  * @param options.mentionUserIds 可选，需要 @ 的用户 id 列表
+ * @param options.isDingtalkPM 可选，是否钉钉私聊提醒被 @ 成员（默认 true）
  * @returns 评论发送结果对象（由 @easywork/teambition addTaskComment 返回）
  */
 export async function addTaskCommentTool(options: AddTaskCommentOptions): Promise<unknown> {
-  const { taskId: taskIdArg, tbId, content, renderMode, fileTokens, mentionUserIds } = options
+  const {
+    taskId: taskIdArg,
+    tbId,
+    content,
+    renderMode,
+    fileTokens,
+    mentionUserIds,
+    isDingtalkPM,
+  } = options
 
   if (!content) {
     throw new Error('缺少必填参数：--content（评论内容）')
@@ -68,12 +78,17 @@ export async function addTaskCommentTool(options: AddTaskCommentOptions): Promis
     renderMode: string
     fileTokens?: string[]
     mentionUserIds?: string[]
+    isDingtalkPM?: boolean
   } = {
     content,
     renderMode: renderMode !== undefined ? renderMode : 'markdown',
   }
   if (fileTokens !== undefined) payload.fileTokens = fileTokens
-  if (mentionUserIds !== undefined) payload.mentionUserIds = mentionUserIds
+  if (mentionUserIds !== undefined) {
+    payload.mentionUserIds = mentionUserIds
+    // @ 成员时显式开启钉钉私聊提醒（接口文档默认 true，但应用身份下实测可能不推送）
+    payload.isDingtalkPM = isDingtalkPM !== undefined ? isDingtalkPM : true
+  }
 
   return addTaskComment(taskId, payload)
 }
