@@ -21,7 +21,7 @@ easywork 研发工具集 monorepo（pnpm workspace，Node ≥20，全包 ESM）�
 
 ## 发布
 
-- `apps/mcp` → 公共 npm 包 `easywork-mcp`：`pnpm --filter @easywork/mcp build && cd apps/mcp/dist && npm publish`（dist 内含发布用 package.json）
+- `apps/mcp` → 公共 npm 包 `easywork-mcp`：bump `apps/mcp/package.json` 版本 → `git tag v<版本>` 并 push，由 GitHub Actions（`.github/workflows/publish-mcp.yml`，Trusted Publishing / OIDC）自动发布到 npmjs。本机 npm 默认源若指向 npmmirror（`~/.npmrc` 里 `registry=https://registry.npmmirror.com/`），需手动本地发布或验证时加 `--registry https://registry.npmjs.org/`
 - `apps/webhook` / `apps/teambition-oauth-server`：esbuild 单文件 bundle + 各自 deploy 目录部署
 
 ## 凭证
