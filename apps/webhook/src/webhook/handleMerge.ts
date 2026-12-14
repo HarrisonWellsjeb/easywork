@@ -1,4 +1,3 @@
-import { resolveTargetStatus } from '../service/resolveTargetStatus'
 import type { StatusNames } from '../config'
 import type { Logger } from '../util/log'
 
@@ -119,22 +118,47 @@ export const pickStatusNames = (
   return { ...statusNames, ...override }
 }
 
+/** 目标状态解析模式：按任务类型（合并场景）或固定 blocked 状态（提交 MR 场景）。 */
+type TargetMode = { kind: 'byType' } | { kind: 'blocked' }
+
+/**
+ * 按解析模式确定目标状态名（byType 还需任务 icon）。
+ * - blocked：固定用 effective.blocked（支持项目级覆盖）
+ * - byType：bug → defect，task → task
+ */
+const resolveTargetName = (
+  mode: TargetMode,
+  icon: string | null | undefined,
+  effective: StatusNames,
+): string | null => {
+  if (mode.kind === 'blocked') return effective.blocked || null
+  if (icon === 'bug') return effective.defect || null
+  if (icon === 'task') return effective.task || null
+  return null
+}
+
 /** 解析目标状态名和节点 ID；返回 null 表示无法确定目标状态。 */
 const resolveTarget = async (
   task: ExtractedTask,
   tb: TeambitionApi,
   statusNames: StatusNames,
-  statusNamesByProject?: Record<string, StatusNames>,
+  statusNamesByProject: Record<string, StatusNames> | undefined,
+  mode: TargetMode,
 ): Promise<{
   targetName: string
   nodeId: string
   nodes: Array<{ id: string; name: string }>
 } | null> => {
   const op = task.executorId ?? undefined
-  const configs = await tb.searchScenarioFieldConfig(task.projectId as string, op)
-  const icon = resolveIcon(task.sfcId as string, configs)
   const effective = pickStatusNames(task.projectId, statusNames, statusNamesByProject)
-  const targetName = resolveTargetStatus(icon, effective)
+  let targetName: string | null
+  if (mode.kind === 'blocked') {
+    targetName = effective.blocked || null
+  } else {
+    const configs = await tb.searchScenarioFieldConfig(task.projectId as string, op)
+    const icon = resolveIcon(task.sfcId as string, configs)
+    targetName = resolveTargetName(mode, icon, effective)
+  }
   if (!targetName) return null
 
   const nodes = await tb.listTaskTfs(task.taskId, op)
@@ -145,23 +169,23 @@ const resolveTarget = async (
 }
 
 /**
- * 处理单个短编号（自动流转模式）：不带 operator 查任务 → 从 executorId 取操作人 → 反查类型 → 流转 + 评论。
- * 如果任务已在目标状态，跳过。
+ * 处理单个短编号的自动流转 + 评论；已在目标状态则跳过。
  */
-const processFlow = async (
+const processOne = async (
   tbId: string,
   tb: TeambitionApi,
   statusNames: StatusNames,
   statusNamesByProject: Record<string, StatusNames> | undefined,
   note: string,
   mrLink: string,
+  mode: TargetMode,
 ): Promise<ProcessOneResult> => {
   try {
     const raw = await tb.getTaskDetail(tbId)
     const task = extractTask(raw)
     if (!task) return { tbId, ok: false, reason: '任务不存在或返回为空' }
 
-    const target = await resolveTarget(task, tb, statusNames, statusNamesByProject)
+    const target = await resolveTarget(task, tb, statusNames, statusNamesByProject, mode)
     if (!target) {
       return { tbId, ok: false, reason: `无法确定目标状态 sfcId=${task.sfcId}` }
     }
@@ -201,26 +225,51 @@ const processFlow = async (
 }
 
 /**
- * MR 合并事件主流程：对所有 ticket 统一自动流转状态 + 留评论（带 MR 链接）。
- * - 任务已在目标状态：跳过（不流转、不评论）
+ * MR 合并事件主流程：对所有 ticket 按任务类型流转（bug→已修复未打包 / task→开发完成）+ 留评论。
+ * 任务已在目标状态时跳过。
  * @param tbIds 从 commit title 解析出的 Teambition 短编号数组
  * @param deps teambition 接口 + 状态名映射（含可选项目级覆盖） + 流转说明 + MR 链接 + 日志器
  */
 export const handleMerge = async (tbIds: string[], deps: HandleMergeDeps): Promise<MergeResult> => {
+  return processTickets(tbIds, deps, { kind: 'byType' })
+}
+
+/**
+ * MR 提交（open/reopen）事件主流程：把关联任务流转到「阻塞」状态 + 留评论。
+ * 目标状态名取 statusNames.blocked（支持 statusNamesByProject 按项目覆盖）。
+ * @param tbIds 从 MR 标题解析出的 Teambition 短编号数组
+ * @param deps 同 handleMerge
+ */
+export const handleMrOpened = async (
+  tbIds: string[],
+  deps: HandleMergeDeps,
+): Promise<MergeResult> => {
+  return processTickets(tbIds, deps, { kind: 'blocked' })
+}
+
+/**
+ * 通用批量流转：并发 processOne + 汇总结果。
+ */
+const processTickets = async (
+  tbIds: string[],
+  deps: HandleMergeDeps,
+  mode: TargetMode,
+): Promise<MergeResult> => {
   const { teambition, statusNames, statusNamesByProject, tfsUpdateNote, mrLink, log } = deps
 
   if (tbIds.length === 0) {
     return { total: 0, success: 0, skipped: 0, failed: [] }
   }
 
-  log?.info?.('开始处理合并事件', {
+  log?.info?.('开始处理事件', {
     count: tbIds.length,
     tbIds,
+    mode: mode.kind,
   })
 
   const results = await Promise.all(
     tbIds.map((id) =>
-      processFlow(id, teambition, statusNames, statusNamesByProject, tfsUpdateNote, mrLink),
+      processOne(id, teambition, statusNames, statusNamesByProject, tfsUpdateNote, mrLink, mode),
     ),
   )
 

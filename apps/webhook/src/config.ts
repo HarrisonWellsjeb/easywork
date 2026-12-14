@@ -6,12 +6,14 @@ import type { MailerConfig } from './service/mailer'
 export interface StatusNames {
   defect?: string
   task?: string
+  /** 提交 MR 后任务流转到的状态名（如「阻塞」） */
+  blocked?: string
 }
 
 export interface WebhookConfig {
   port: number
   requireToken: boolean
-  statusNames: Required<StatusNames>
+  statusNames: Required<Omit<StatusNames, 'blocked'>> & StatusNames
   /** 按 projectId 覆盖状态名映射（键为 Teambition projectId），缺省字段回退全局 statusNames */
   statusNamesByProject?: Record<string, StatusNames>
   tfsUpdateNote: string
@@ -29,7 +31,7 @@ export interface WebhookConfig {
 const DEFAULTS = {
   port: 3000,
   requireToken: true,
-  statusNames: { defect: '已修复未打包', task: '开发完成' },
+  statusNames: { defect: '已修复未打包', task: '开发完成', blocked: '阻塞' },
   tfsUpdateNote: 'MR 已合并，自动流转',
   processedFile: fileURLToPath(new URL('../data/processed.json', import.meta.url)),
   pollerIntervalMs: 120000,
