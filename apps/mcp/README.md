@@ -1,20 +1,20 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **20 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **22 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 
 ## 工具总览
 
-| 域         | 工具                                                                                                                     | 说明                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| teambition | `tb_login` / `tb_get_task` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason`                 | 登录、任务查询、评论、状态流转、缺陷原因回写                       |
-| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread` | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复    |
-| review     | `review_save_report` / `review_check_gate`                                                                               | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检 |
-| commit     | `commit_create`                                                                                                          | 按公司规范组装 commit message 并提交已暂存改动                     |
-| figma      | `figma_login` / `figma_to_code`                                                                                          | 登录、设计稿确定性转 React 代码                                    |
-| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                        | 登录、钉钉文档导出 Markdown                                        |
-| ops        | `deploy_queryx`                                                                                                          | SSH 到指定服务器重建 queryx 服务                                   |
+| 域         | 工具                                                                                                                     | 说明                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| teambition | `tb_login` / `tb_get_task` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason`                 | 登录、任务查询、评论、状态流转、缺陷原因回写                                          |
+| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread` | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
+| review     | `review_save_report` / `review_check_gate`                                                                               | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检                    |
+| commit     | `commit_create`                                                                                                          | 按公司规范组装 commit message 并提交已暂存改动                                        |
+| figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                 | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
+| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                        | 登录、钉钉文档导出 Markdown                                                           |
+| ops        | `deploy_queryx`                                                                                                          | SSH 到指定服务器重建 queryx 服务                                                      |
 
 ## 安装与接入
 
@@ -92,6 +92,16 @@ env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
 `review_check_gate` 可在提交前预检同一套门禁（只查询不拦截）。
 
 典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → `review_save_report` → `commit_create` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
+
+## Figma 设计稿还原
+
+三个 figma 内容工具配合使用（agent 自主编排）：
+
+- `figma_to_code`：确定性转 React 代码。传入节点是画布（CANVAS/SECTION）或含多个画板时按画板拆分，每个画板独立输出 .tsx + meta；黑盒组件附 childrenSummary（内部文本/子组件/节点总数）供判断是否误收大块内容。
+- `figma_inspect`：读取视觉规格——画板清单 + 逐节点文本（相对坐标、尺寸、填充/描边色、圆角、间距、内边距、文字字号/字重/颜色），落盘 `.yunqudev/figma/<fileKey>/<nodeId>.spec.txt`。用于核对样式数值、排查设计稿笔误。
+- `figma_export_image`：把节点渲染成图片下载到本地（`.yunqudev/figma/<fileKey>/<nodeId>.png`），直接查看整体布局与页面状态。
+
+节点树缓存按 `fileKey` 共享落盘于项目 `.yunqudev/figma/<fileKey>/`（gitignore），避免重复拉取大文件。
 
 ## 开发
 
