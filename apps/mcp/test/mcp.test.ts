@@ -3,10 +3,11 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { execSync } from 'node:child_process'
+import { join, dirname } from 'node:path'
+import { execSync, spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
@@ -203,5 +204,46 @@ test('review 报告带 P0 未解决问题 → 门禁阻断', async () => {
     if (prevRoot !== undefined) process.env.YQ_PROJECT_ROOT = prevRoot
     else delete process.env.YQ_PROJECT_ROOT
     rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+/** 经指向入口文件的软链启动子进程，发 initialize，断言有响应（模拟 npx / 全局 bin 软链场景）。 */
+test('软链方式启动入口仍能连上 stdio', async () => {
+  const entryPath = fileURLToPath(new URL('../src/index.ts', import.meta.url))
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-symlink-'))
+  const linkPath = join(dir, 'easywork-mcp-link')
+  symlinkSync(entryPath, linkPath)
+  try {
+    const child = spawn(process.execPath, ['--import', 'tsx', linkPath], {
+      stdio: ['pipe', 'pipe', 'inherit'],
+      cwd: dirname(fileURLToPath(import.meta.url)) + '/..',
+    })
+    const initReq =
+      '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}\n'
+    const result = await new Promise<string>((resolve, reject) => {
+      let out = ''
+      const timer = setTimeout(() => reject(new Error(`超时未响应 out=${out}`)), 10000)
+      child.stdout.on('data', (chunk: Buffer) => {
+        out += chunk.toString()
+        if (out.includes('"id":1')) {
+          clearTimeout(timer)
+          resolve(out)
+        }
+      })
+      child.on('error', (err) => {
+        clearTimeout(timer)
+        reject(err)
+      })
+      child.on('exit', (code) => {
+        clearTimeout(timer)
+        reject(new Error(`进程提前退出 code=${code} out=${out}`))
+      })
+      child.stdin.on('error', () => {})
+      child.stdin.write(initReq)
+    })
+    assert.ok(result.includes('"serverInfo"'))
+    child.kill()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })

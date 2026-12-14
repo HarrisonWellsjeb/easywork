@@ -18,12 +18,12 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 安装与接入
 
-npm 包：`easywork-mcp`（Node ≥20），`npx easywork-mcp` 即可启动。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
+npm 包：`easywork-mcp`（Node ≥20），`npx -y easywork-mcp` 即可启动（`-y` 跳过 npx 的安装确认，stdio 下缺失会卡住；可加版本号如 `easywork-mcp@0.2.1` 锁定行为）。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
 
 **Claude Code**
 
 ```bash
-claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- npx easywork-mcp
+claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- npx -y easywork-mcp
 ```
 
 **Cursor**（`~/.cursor/mcp.json`）
@@ -33,7 +33,7 @@ claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 
   "mcpServers": {
     "easywork-mcp": {
       "command": "npx",
-      "args": ["easywork-mcp"],
+      "args": ["-y", "easywork-mcp"],
       "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
     }
   }
@@ -45,7 +45,7 @@ claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 
 ```toml
 [mcp_servers.easywork-mcp]
 command = "npx"
-args = ["easywork-mcp"]
+args = ["-y", "easywork-mcp"]
 env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
 ```
 
@@ -56,14 +56,14 @@ env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
   "mcp": {
     "easywork-mcp": {
       "type": "local",
-      "command": ["npx", "easywork-mcp"],
+      "command": ["npx", "-y", "easywork-mcp"],
       "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
     }
   }
 }
 ```
 
-**通用**：任何支持 stdio MCP server 的客户端，command = `npx easywork-mcp`，env 注入 `EASYWORK_BROKER_URL`。
+**通用**：任何支持 stdio MCP server 的客户端，command = `npx -y easywork-mcp`，env 注入 `EASYWORK_BROKER_URL`。
 
 > 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
 
