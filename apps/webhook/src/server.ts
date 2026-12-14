@@ -5,7 +5,7 @@ import { loadConfig, type WebhookConfig } from './config'
 import { verifyToken } from './webhook/verifyToken'
 import { isMergeEvent } from './webhook/isMergeEvent'
 import { parseTbIds } from './webhook/parseTbIds'
-import { handleMerge, handleMrOpened } from './webhook/handleMerge'
+import { handleMerge } from './webhook/handleMerge'
 import { startPollLoop } from './poller/pollLoop'
 import { pollMrStatus } from './poller/pollMrStatus'
 import { listAllOpenMrs } from './poller/listAllOpenMrs'
@@ -77,39 +77,9 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
     }
 
     const mrPayload = payload as GitlabMergePayload
-    const a = mrPayload.object_attributes
-
-    // MR 提交/重开：关联任务流转到「阻塞」
-    const isMrOpened =
-      mrPayload.object_kind === 'merge_request' &&
-      (action === 'open' || action === 'reopen') &&
-      state === 'opened'
-    if (isMrOpened) {
-      const mrTitle = a?.title || ''
-      const tbIds = parseTbIds(mrTitle)
-      const mrUrl = a?.url || `${mrPayload.project?.web_url || ''}/-/merge_requests/${a?.iid ?? ''}`
-      const mrIid = a?.iid ?? ''
-      const mrLink = mrUrl ? `[MR!${mrIid}](${mrUrl})` : ''
-      const note = mrIid ? `[MR!${mrIid}]已提交，任务自动流转到阻塞` : config.tfsUpdateNote
-
-      const result = await handleMrOpened(tbIds, {
-        teambition: tb,
-        statusNames: config.statusNames,
-        statusNamesByProject: config.statusNamesByProject,
-        tfsUpdateNote: note,
-        mrLink,
-        log,
-      })
-      log.info('MR 提交处理完成', {
-        mrKey: `${mrPayload.project?.id}:${mrIid}`,
-        success: result.success,
-        skipped: result.skipped,
-        failed: result.failed.length,
-      })
-      return { processed: true, event: 'mr-opened', ...result }
-    }
 
     if (isMergeEvent(mrPayload)) {
+      const a = mrPayload.object_attributes
       const key = `${mrPayload.project?.id}:${a?.iid}:${a?.merge_commit_sha}`
       if (store.has(key)) {
         return { skipped: 'already processed' }

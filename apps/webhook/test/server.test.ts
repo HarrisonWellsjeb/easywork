@@ -7,39 +7,20 @@ import type { WebhookConfig } from '../src/config'
 import type { TeambitionApi } from '../src/webhook/handleMerge'
 import type { ProcessedStore } from '../src/util/processedStore'
 
-const names = { defect: '已修复未打包', task: '开发完成', blocked: '阻塞' }
+const names = { defect: '已修复未打包', task: '开发完成' }
 const note = 'MR 已合并，自动流转'
 
-const mockTb = (
-  nodes: Array<{ id: string; name: string }> = [{ id: 'nid', name: '已修复未打包' }],
-): TeambitionApi => {
-  const calls: { update: Array<{ taskId: string; payload: unknown }> } = { update: [] }
-  const tb: TeambitionApi = {
-    getTaskDetail: async () => ({
-      result: [
-        {
-          id: 'tid',
-          taskId: 'tid',
-          sfcId: 'sfc',
-          projectId: 'pid',
-          executorId: 'exec',
-          tfsId: null,
-        },
-      ],
-    }),
-    searchScenarioFieldConfig: async () => ({
-      result: [{ _id: 'sfc', name: '缺陷', icon: 'bug' }],
-    }),
-    listTaskTfs: async () => nodes,
-    updateTaskTfs: async (taskId, payload) => {
-      calls.update.push({ taskId, payload })
-      return { ok: true }
-    },
-    addTaskComment: async () => ({ ok: true }),
-  }
-  ;(tb as TeambitionApi & { calls: typeof calls }).calls = calls
-  return tb
-}
+const mockTb = (): TeambitionApi => ({
+  getTaskDetail: async () => ({
+    result: [
+      { id: 'tid', taskId: 'tid', sfcId: 'sfc', projectId: 'pid', executorId: 'exec', tfsId: null },
+    ],
+  }),
+  searchScenarioFieldConfig: async () => ({ result: [{ _id: 'sfc', name: '缺陷', icon: 'bug' }] }),
+  listTaskTfs: async () => [{ id: 'nid', name: '已修复未打包' }],
+  updateTaskTfs: async () => ({ ok: true }),
+  addTaskComment: async () => ({ ok: true }),
+})
 
 const memStore = (): ProcessedStore => {
   const m = new Map<string, unknown>()
@@ -82,18 +63,6 @@ const mergeEvent = (
   project: { id: 42, web_url: 'http://gitlab.example.com/project' },
 })
 
-const openedEvent = (mrTitle = 'feat: LTNQ-1 新功能') => ({
-  object_kind: 'merge_request',
-  object_attributes: {
-    iid: 1,
-    action: 'open',
-    state: 'opened',
-    title: mrTitle,
-    url: 'http://gitlab.example.com/project/-/merge_requests/1',
-  },
-  project: { id: 42, web_url: 'http://gitlab.example.com/project' },
-})
-
 const app = async (overrides: Partial<ServerDeps> = {}) =>
   buildServer(baseConfig(), {
     teambition: mockTb(),
@@ -125,48 +94,10 @@ test('非合并事件返回 skipped', async () => {
     headers: { 'x-gitlab-token': 'sec' },
     body: {
       object_kind: 'merge_request',
-      object_attributes: { action: 'update', state: 'opened' },
+      object_attributes: { action: 'open', state: 'opened' },
     },
   })
   assert.match(res.json().skipped, /not a merge event/)
-  await s.close()
-})
-
-test('MR 提交流转到阻塞', async () => {
-  const tb = mockTb([
-    { id: 'nid', name: '已修复未打包' },
-    { id: 'nid-blocked', name: '阻塞' },
-  ])
-  const s = await app({ teambition: tb })
-  const res = await s.inject({
-    method: 'POST',
-    url: '/webhook',
-    headers: { 'x-gitlab-token': 'sec' },
-    body: openedEvent('feat: LTNQ-1 新功能'),
-  })
-  const body = res.json()
-  assert.equal(body.processed, true)
-  assert.equal(body.event, 'mr-opened')
-  assert.equal(body.success, 1)
-  const calls = (tb as TeambitionApi & { calls: { update: Array<{ payload: unknown }> } }).calls
-  assert.equal(calls.update.length, 1)
-  assert.equal(
-    (calls.update[0].payload as { taskflowstatusId: string }).taskflowstatusId,
-    'nid-blocked',
-  )
-  assert.equal((calls.update[0].payload as { tfsName: string }).tfsName, '阻塞')
-  await s.close()
-})
-
-test('MR 提交无 ticket 时 total=0', async () => {
-  const s = await app()
-  const res = await s.inject({
-    method: 'POST',
-    url: '/webhook',
-    headers: { 'x-gitlab-token': 'sec' },
-    body: openedEvent('feat: 无 ticket'),
-  })
-  assert.equal(res.json().total, 0)
   await s.close()
 })
 

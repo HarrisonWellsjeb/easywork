@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import {
   handleMerge,
-  handleMrOpened,
   extractTask,
   resolveIcon,
   resolveNodeId,
@@ -355,60 +354,4 @@ test('executorId 从任务详情提取后透传给后续 API 调用', async () =
     observed.slice(1).every((o) => o.endsWith('exec-789')),
     '后续调用传递 executorId',
   )
-})
-
-// ── MR 提交流转到阻塞 ───────────────────────────────────────
-
-test('handleMrOpened 流转到 blocked 状态', async () => {
-  const { calls, teambition } = mockTb({
-    icon: 'bug',
-    nodes: [
-      { id: 'nid', name: '已修复未打包' },
-      { id: 'nid-blocked', name: '阻塞' },
-    ],
-  })
-  const r = await handleMrOpened(['LTNQ-1'], {
-    teambition,
-    statusNames: { defect: '已修复未打包', task: '开发完成', blocked: '阻塞' },
-    tfsUpdateNote: note,
-    mrLink,
-    log: noopLog,
-  })
-  assert.equal(r.success, 1)
-  assert.equal(calls.update.length, 1)
-  assert.equal((calls.update[0].payload as { tfsName: string }).tfsName, '阻塞')
-  assert.equal(
-    (calls.update[0].payload as { taskflowstatusId: string }).taskflowstatusId,
-    'nid-blocked',
-  )
-})
-
-test('handleMrOpened 项目级覆盖 blocked', async () => {
-  const { calls, teambition } = mockTb({
-    icon: 'bug',
-    nodes: [{ id: 'nid-b2', name: '待评审' }],
-  })
-  const r = await handleMrOpened(['LTNQ-1'], {
-    teambition,
-    statusNames: { defect: '已修复未打包', task: '开发完成', blocked: '阻塞' },
-    statusNamesByProject: { 'pid-1': { blocked: '待评审' } },
-    tfsUpdateNote: note,
-    mrLink,
-    log: noopLog,
-  })
-  assert.equal(r.success, 1)
-  assert.equal((calls.update[0].payload as { tfsName: string }).tfsName, '待评审')
-})
-
-test('handleMrOpened 未配置 blocked 计入 failed', async () => {
-  const { teambition } = mockTb({ icon: 'bug' })
-  const r = await handleMrOpened(['LTNQ-1'], {
-    teambition,
-    statusNames: { defect: '已修复未打包', task: '开发完成' },
-    tfsUpdateNote: note,
-    mrLink,
-    log: noopLog,
-  })
-  assert.equal(r.success, 0)
-  assert.equal(r.failed.length, 1)
 })
