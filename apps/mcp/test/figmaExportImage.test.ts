@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { figmaExportImage } from '../src/cli/scripts/figmaExportImage'
-import { readFileMetaCache, writeFileMetaCache } from '../src/cli/utils/figmaCache'
+import { readFileMetaCache, writeFileMetaCache, META_TTL_MS } from '../src/cli/utils/figmaCache'
 
 type FigmaRequestFn = (typeof import('@easywork/figma'))['request']
 
@@ -83,6 +83,45 @@ test('figmaExportImage 缓存命中：file-meta 有 version + 图片与 .src 都
     assert.equal(counts().downloads, 1) // 未再下载
     assert.equal(r2.images[0]!.file, r1.images[0]!.file) // 复用同一文件
     assert.equal(r2.images[0]!.error, undefined)
+  } finally {
+    restore()
+  }
+})
+
+test('figmaExportImage TTL 过期：file-meta 版本自洽但超信任窗口 → 强制重拉 API', async () => {
+  const restore = withProjectRoot()
+  try {
+    const { fetcher, download, counts } = makeMocks()
+    // 预置过期缓存（fetchedAt 早于 TTL 窗口）
+    writeFileMetaCache('fileK', {
+      folderName: '设计稿',
+      version: 'v1',
+      lastModified: 't1',
+      fetchedAt: Date.now() - META_TTL_MS - 1000,
+    })
+    // 预置旧图片 + .src（版本自洽但已过期）
+    const imgDir = join(
+      process.env.YQ_PROJECT_ROOT!,
+      '.yunqudev',
+      'figma',
+      'fileK',
+      '10-20',
+      'image',
+    )
+    mkdirSync(imgDir, { recursive: true })
+    const imgFile = join(imgDir, '10-20.png')
+    writeFileSync(imgFile, Buffer.from([0x00]))
+    writeFileSync(`${imgFile}.src`, '{"link":"old"}')
+
+    const r = await figmaExportImage(
+      { url: 'https://www.figma.com/design/fileK/P?node-id=10-20', nodeIds: ['10:20'] },
+      fetcher,
+      download,
+    )
+    assert.equal(counts().apiCalls, 1) // 过期即强制重拉
+    assert.equal(counts().downloads, 1)
+    assert.equal(r.images[0]!.file, imgFile) // 落盘同路径（覆盖旧图）
+    assert.notEqual(readFileSync(imgFile), Buffer.from([0x00])) // 内容已更新
   } finally {
     restore()
   }

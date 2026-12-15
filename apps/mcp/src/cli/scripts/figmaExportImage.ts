@@ -3,9 +3,9 @@
  * figmaExportImage — 把 Figma 节点（通常是画板）渲染成图片下载到本地。
  *
  * GET /v1/images/:key（ids 逗号分隔批量）→ 逐个下载 S3 链接落盘。
- * 图片缓存走版本感知（figmaCache）：文件 version 未变时复用已下载文件，不重调 API。
- * 落盘目录：有 url（含 node-id）时 `<fileKey>/<nodeId>/image/`，否则 `<fileKey>/`。
- * 缓存文件名含 scale/format（`<nodeId>@2x.png`），同节点不同参数互不覆盖。
+ * 图片缓存走版本感知（figmaCache）：file-meta 在 TTL 信任窗口内且图片与 .src 凭证齐全时
+ * 复用已下载文件，不重调 API。落盘目录：有 url（含 node-id）时 `<fileKey>/<nodeId>/image/`，
+ * 否则 `<fileKey>/`。缓存文件名含 scale/format（`<nodeId>@2x.png`），同节点不同参数互不覆盖。
  * 单个节点导出失败（images[id] === null）在结果里标注原因，不整体失败。
  */
 import { existsSync, mkdirSync, writeFile } from 'node:fs'
@@ -14,7 +14,7 @@ import { resolve } from 'node:path'
 import { request } from '@easywork/figma'
 import { parseFigmaUrl } from './figmaToCode'
 import { resolveProjectRoot } from '../utils/projectRoot'
-import { normalizeNodeIdDash, readFileMetaCache } from '../utils/figmaCache'
+import { isMetaFresh, normalizeNodeIdDash, readFileMetaCache } from '../utils/figmaCache'
 
 /** 单节点导出结果。 */
 export interface ExportedImage {
@@ -66,13 +66,13 @@ export async function figmaExportImage(
     : resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey)
   mkdirSync(baseDir, { recursive: true })
 
-  // 版本感知缓存命中判定：file-meta 缓存的 version 存在（说明此前拉过该文件数据），
-  // 且目标图片文件已存在 → 视为同版本产物，直接复用，不调 API 不重下载。
+  // 版本感知缓存命中判定：file-meta 缓存存在（有 version）且在 TTL 信任窗口内，
+  // 且目标图片文件与 .src 下载凭证齐全 → 视为同版本产物，直接复用，不调 API 不重下载。
   const cachedMeta = readFileMetaCache(fileKey)
   const cacheSuffix = scale === 1 ? '' : `@${scale}x`
   const cachedFileFor = (id: string): string =>
     resolve(baseDir, `${normalizeNodeIdDash(id)}${cacheSuffix}.${format}`)
-  if (cachedMeta) {
+  if (cachedMeta && isMetaFresh(cachedMeta)) {
     const allCached = opts.nodeIds.every((rawId) => {
       const f = cachedFileFor(rawId.replace(/-/g, ':'))
       return existsSync(f) && existsSync(`${f}.src`)

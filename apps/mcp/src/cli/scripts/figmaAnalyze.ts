@@ -52,6 +52,8 @@ export interface AnalyzeResult {
   type: 'prototype' | 'design'
   /** 根节点名（画布/页面名）。 */
   rootName: string
+  /** 本次数据对应的文件版本号（缓存快照，TTL 内可信）。 */
+  version: string
   /** 原型形态：注释清单；设计稿形态为空数组。 */
   annotations: AnnotationEntry[]
   /** 设计稿形态：画板摘要；原型形态为空数组。 */
@@ -140,7 +142,7 @@ export async function figmaAnalyze(
   if (!opts.url) throw new Error('缺少参数：必须传入 Figma URL')
   const { parseFigmaUrl } = await import('./figmaToCode')
   const { fileKey, nodeId } = parseFigmaUrl(opts.url)
-  const { tree, folderName } = await loadNodeTree(fileKey, nodeId, fetcher)
+  const { tree, folderName, version } = await loadNodeTree(fileKey, nodeId, fetcher)
   if (!tree.document) throw new Error('未找到目标节点')
 
   const rootName = String(tree.document.name ?? '')
@@ -185,6 +187,7 @@ export async function figmaAnalyze(
       folderName,
       type: 'prototype',
       rootName,
+      version,
       annotations,
       frames: [],
       artifacts: [annotationsFile, summaryFile],
@@ -207,6 +210,7 @@ export async function figmaAnalyze(
     folderName,
     type: 'design',
     rootName,
+    version,
     annotations: [],
     frames,
     artifacts: [summaryFile],

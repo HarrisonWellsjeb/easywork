@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 /**
- * figmaCache — figma 工具共享缓存层（版本感知）。
+ * figmaCache — figma 工具共享缓存层（版本感知 + TTL 护栏）。
  *
  * 目录约定（.yunqudev/figma/ 下）：
- *   <fileKey>/file-meta.json            文件级元信息缓存（folder_name + version + last_touched_at）
+ *   <fileKey>/file-meta.json            文件级元信息缓存（folder_name + version + lastModified + fetchedAt）
  *   <fileKey>/<nodeId>/tree.json        节点树缓存（nodeId 横线格式）
  *
- * 失效策略：file-meta 缓存带 version + last_touched_at，与最新节点树响应头字段比对，
- * 任一变化即失效重查 /meta（文件被移动文件夹会 touch，version 随之变化）。
- * 节点树缓存同理：缓存命中时校验其记录的 version 是否与 file-meta 一致，
- * 不一致（文件已更新）则重新拉取，保证所有数据读取都基于同一文件版本。
+ * 失效策略（两层）：
+ * 1. 版本比对（事后失效）：拉取 API 后将响应 version/lastModified 回写，本地树缓存与
+ *    file-meta 的版本不一致时视为过期重拉；文件被移动文件夹会 touch，version 随之变化。
+ * 2. TTL 护栏（事前自愈，META_TTL_MS）：Figma 无条件请求/轻量版本探测端点（OpenAPI spec
+ *    无 ETag/304），快路径命中的「本地版本自洽」无法证明与远端一致，故限定缓存的
+ *    信任窗口——TTL 过期后即使本地版本一致也强制拉 API 核实，文件改动最迟 TTL 后自愈。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -19,6 +21,9 @@ import { resolveProjectRoot } from './projectRoot'
 /** Figma 文件下载类请求超时：大文件实测 2 分钟以上，60s 会误报超时。 */
 export const FILE_REQUEST_TIMEOUT = 180000
 
+/** file-meta 缓存 TTL：快路径版本自洽的信任窗口，过期强制拉 API 核实（自愈上限）。 */
+export const META_TTL_MS = 60 * 60 * 1000
+
 /** file-meta.json 结构（含缓存校验字段）。 */
 export interface FigmaFileMetaCache {
   /** 文件所在文件夹名（原型/设计稿判定依据）。 */
@@ -27,6 +32,8 @@ export interface FigmaFileMetaCache {
   version: string
   /** 文件最后触碰时间（取自节点树响应 lastModified）。 */
   lastModified: string
+  /** 本条缓存写入时刻（epoch ms），TTL 判定用。 */
+  fetchedAt: number
 }
 
 /** 节点树缓存文件外层结构（含校验字段 + 原始响应）。 */
@@ -66,24 +73,41 @@ export function normalizeNodeIdDash(nodeId: string): string {
   return nodeId.replace(/:/g, '-')
 }
 
-/** 读 file-meta 缓存；不存在返回 null。 */
+/** 读 file-meta 缓存；不存在或结构非法返回 null。 */
 export function readFileMetaCache(fileKey: string): FigmaFileMetaCache | null {
   const file = fileMetaCachePath(fileKey)
   if (!existsSync(file)) return null
   try {
-    const raw = JSON.parse(readFileSync(file, 'utf8')) as FigmaFileMetaCache
+    const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FigmaFileMetaCache>
     if (!raw.folderName || !raw.version) return null
-    return raw
+    return {
+      folderName: raw.folderName,
+      version: raw.version,
+      lastModified: raw.lastModified ?? '',
+      fetchedAt: Number(raw.fetchedAt ?? 0),
+    }
   } catch {
     return null
   }
 }
 
-/** 写 file-meta 缓存。 */
-export function writeFileMetaCache(fileKey: string, meta: FigmaFileMetaCache): void {
+/** 写 file-meta 缓存（fetchedAt 自动取当前时刻）。 */
+export function writeFileMetaCache(
+  fileKey: string,
+  meta: Omit<FigmaFileMetaCache, 'fetchedAt'> & { fetchedAt?: number },
+): void {
   const file = fileMetaCachePath(fileKey)
   mkdirSync(resolve(file, '..'), { recursive: true })
-  writeFileSync(file, JSON.stringify(meta, null, 2) + '\n', 'utf8')
+  writeFileSync(
+    file,
+    JSON.stringify({ ...meta, fetchedAt: meta.fetchedAt ?? Date.now() }, null, 2) + '\n',
+    'utf8',
+  )
+}
+
+/** file-meta 缓存是否在 TTL 信任窗口内（窗口内版本自洽即可信）。 */
+export function isMetaFresh(meta: FigmaFileMetaCache | null): boolean {
+  return !!meta && Date.now() - meta.fetchedAt < META_TTL_MS
 }
 
 /**
@@ -130,7 +154,7 @@ export async function loadNodeTree(
   fileKey: string,
   nodeId: string,
   fetcher: typeof request = request,
-): Promise<{ tree: FigmaNodeTree; folderName: string }> {
+): Promise<{ tree: FigmaNodeTree; folderName: string; version: string }> {
   const nodeIdDash = normalizeNodeIdDash(nodeId)
   const cacheFile = treeCachePath(fileKey, nodeIdDash)
 
@@ -139,15 +163,21 @@ export async function loadNodeTree(
   const cachedMeta = readFileMetaCache(fileKey)
   const cachedTreeRaw = existsSync(cacheFile) ? safeReadJson<TreeCacheFile>(cacheFile) : null
 
-  // 快路径：树缓存 + meta 缓存同时存在且 version/lastModified 互相一致 → 全命中
+  // 快路径：树缓存 + meta 缓存同时存在，版本互相一致，且 meta 在 TTL 信任窗口内 → 全命中。
+  // TTL 过期即失去「版本自洽=与远端一致」的信任，必须拉 API 核实（自愈护栏）。
   if (
     cachedTreeRaw &&
     cachedMeta &&
+    isMetaFresh(cachedMeta) &&
     cachedTreeRaw.version === cachedMeta.version &&
     cachedTreeRaw.lastModified === cachedMeta.lastModified
   ) {
     process.stderr.write(`从缓存读取：${cacheFile}\n`)
-    return { tree: extractTree(cachedTreeRaw.data), folderName: cachedMeta.folderName }
+    return {
+      tree: extractTree(cachedTreeRaw.data),
+      folderName: cachedMeta.folderName,
+      version: cachedMeta.version,
+    }
   }
 
   // 慢路径：请求 API（大树超时放宽到 3 分钟）
@@ -195,6 +225,7 @@ export async function loadNodeTree(
       ...(node?.componentSets ? { componentSets: node.componentSets } : {}),
     },
     folderName,
+    version,
   }
 }
 

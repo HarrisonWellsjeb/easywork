@@ -204,7 +204,12 @@ test('loadFigmaNodeTree 缓存命中（tree + file-meta 版本一致）不请求
     const metaFile = join(root, '.yunqudev', 'figma', 'fileA', 'file-meta.json')
     writeFileSync(
       metaFile,
-      JSON.stringify({ folderName: '设计稿', version: 'v1', lastModified: '2026-01-01T00:00:00Z' }),
+      JSON.stringify({
+        folderName: '设计稿',
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        fetchedAt: Date.now(),
+      }),
     )
 
     const failFetcher = (() => {
@@ -292,6 +297,49 @@ test('loadFigmaNodeTree 无缓存时兜底 API 并返回 document', async () => 
   }
 })
 
+test('loadFigmaNodeTree TTL 过期：版本自洽但 meta 超信任窗口 → 拉核 API', async () => {
+  const [root, restore] = withProjectRoot()
+  try {
+    const treeFile = join(root, '.yunqudev', 'figma', 'fileA', '10-20', 'tree.json')
+    mkdirSync(join(treeFile, '..'), { recursive: true })
+    writeFileSync(
+      treeFile,
+      JSON.stringify({
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        data: NODE_TREE,
+      }),
+    )
+    // 版本互相一致但 fetchedAt 已过 TTL 窗口
+    writeFileSync(
+      join(root, '.yunqudev', 'figma', 'fileA', 'file-meta.json'),
+      JSON.stringify({
+        folderName: '设计稿',
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        fetchedAt: Date.now() - 60 * 60 * 1000 - 1000,
+      }),
+    )
+
+    let called = 0
+    const fetcher = (async (path: string) => {
+      called++
+      if (path.includes('/meta')) return { file: { folder_name: '设计稿' } }
+      return NODE_TREE
+    }) as unknown as FigmaRequestFn
+    const r = await loadFigmaNodeTree(
+      'https://www.figma.com/design/fileA/P?node-id=10-20',
+      'fileA',
+      '10:20',
+      fetcher,
+    )
+    assert.equal(called > 0, true) // 必须核过 API
+    assert.equal((r.document as { name?: string })?.name, 'n')
+  } finally {
+    restore()
+  }
+})
+
 test('shouldSplitFrames：CANVAS/SECTION 或 ≥2 个 FRAME 时拆分，单 FRAME 不拆', () => {
   assert.equal(shouldSplitFrames({ type: 'CANVAS' }), true)
   assert.equal(shouldSplitFrames({ type: 'SECTION' }), true)
@@ -361,7 +409,12 @@ test('figmaToCode 画板拆分：CANVAS 拆成逐画板 tsx + meta，RECTANGLE �
     const metaFile = join(root, '.yunqudev', 'figma', 'fileA', 'file-meta.json')
     writeFileSync(
       metaFile,
-      JSON.stringify({ folderName: '设计稿', version: 'v1', lastModified: '2026-01-01T00:00:00Z' }),
+      JSON.stringify({
+        folderName: '设计稿',
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        fetchedAt: Date.now(),
+      }),
     )
 
     const failFetcher = (() => {

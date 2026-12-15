@@ -26,7 +26,7 @@ export function registerFigmaTools(server: McpServer): void {
     'figma_analyze',
     {
       description:
-        '分析 Figma 链接（自动识别原型/设计稿，返回 type 字段区分）：原型（文件夹名含「原型」）提取链接节点子树内全部 Dev Mode 注释（annotations）及关联节点位置（id/坐标/父链），产出需求变更说明，返回 annotations 数组；设计稿输出链接节点的画板清单与结构摘要（类型统计与文本预览），返回 frames 数组。产物落盘 .yunqudev/figma/<fileKey>/<nodeId>/（prototype/ 或 design/），路径在 artifacts 返回。原型仅用于需求澄清，不转代码——需要还原 UI 时向用户索要设计稿链接后用 figma_to_code；设计稿的视觉数值核对用 figma_inspect。',
+        '分析 Figma 链接（自动识别原型/设计稿，返回 type 字段区分）：原型（文件夹名含「原型」）提取链接节点子树内全部 Dev Mode 注释（annotations）及关联节点位置（id/坐标/父链），产出需求变更说明，返回 annotations 数组；设计稿输出链接节点的画板清单与结构摘要（类型统计与文本预览），返回 frames 数组。产物落盘 .yunqudev/figma/<fileKey>/<nodeId>/（prototype/ 或 design/），路径在 artifacts 返回；version 为本次数据的文件版本（缓存快照，1 小时信任窗口内不重查，怀疑设计稿已更新可再次调用强制刷新）。原型仅用于需求澄清，不转代码——需要还原 UI 时向用户索要设计稿链接后用 figma_to_code；设计稿的视觉数值核对用 figma_inspect。',
       inputSchema: {
         url: z.string().describe('Figma 链接（含 fileKey 和 node-id），原型或设计稿均可'),
       },
