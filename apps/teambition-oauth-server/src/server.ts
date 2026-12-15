@@ -11,10 +11,15 @@ import {
 } from './oauth'
 
 /**
- * Figma OAuth 授权 scope（空格分隔）。
+ * Figma OAuth 授权 scope（空格分隔，名称以 figma/rest-api-spec OpenAPI 为准）：
+ * - file_content:read        读文件/节点树（转代码、annotations）
+ * - file_comments:read       读评论
+ * - file_dev_resources:read  读 Dev resources
+ * - file_metadata:read       读文件元数据（GET /files/:key/meta，原型/设计稿文件夹判定）
  * 升级 scope 后旧授权 token 不自动升级，客户端遇 403 Invalid scope 需引导重新 login。
  */
-export const FIGMA_OAUTH_SCOPES = 'file_content:read file_comments:read file_dev_resources:read'
+export const FIGMA_OAUTH_SCOPES =
+  'file_content:read file_comments:read file_dev_resources:read file_metadata:read'
 
 /** OAuth 依赖接口（便于测试注入 mock）。 */
 export interface OauthDeps {
