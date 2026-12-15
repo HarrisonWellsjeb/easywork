@@ -16,6 +16,7 @@ import {
   type FrameSummary,
 } from '../utils/figmaSpec'
 import { resolveProjectRoot } from '../utils/projectRoot'
+import { normalizeNodeIdDash } from '../utils/figmaCache'
 
 /** 画板清单条目。 */
 export interface FrameInfo {
@@ -95,7 +96,14 @@ export async function figmaInspect(
     ? frames.filter((f) => opts.frameIds!.some((id) => id.replace(/-/g, ':') === f.id))
     : frames
 
-  const baseDir = resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey)
+  const baseDir = resolve(
+    resolveProjectRoot(),
+    '.yunqudev',
+    'figma',
+    fileKey,
+    normalizeNodeIdDash(nodeId),
+    'design',
+  )
   mkdirSync(baseDir, { recursive: true })
 
   const specFiles: InspectResult['specFiles'] = []
@@ -110,7 +118,7 @@ export async function figmaInspect(
       ...(opts.maxDepth != null ? { maxDepth: opts.maxDepth } : {}),
       ...(opts.textOnly != null ? { textOnly: opts.textOnly } : {}),
     })
-    const file = resolve(baseDir, `${f.id.replace(/:/g, '-')}.spec.txt`)
+    const file = resolve(baseDir, `${normalizeNodeIdDash(f.id)}.spec.txt`)
     writeFileSync(file, lines.join('\n') + '\n', 'utf8')
     specFiles.push({ frameId: f.id, file })
     summary[f.id] = summarizeSpecLines(lines)

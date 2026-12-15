@@ -11,6 +11,7 @@ import { resolve } from 'node:path'
 import { request } from '@easywork/figma'
 import { parseFigmaUrl } from './figmaToCode'
 import { resolveProjectRoot } from '../utils/projectRoot'
+import { normalizeNodeIdDash } from '../utils/figmaCache'
 
 /** 单节点导出结果。 */
 export interface ExportedImage {
@@ -62,7 +63,11 @@ export async function figmaExportImage(
   })) as { images?: Record<string, string | null> }
   const imageMap = data.images ?? {}
 
-  const baseDir = resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey)
+  // 落盘目录：有 url（含 node-id）时归入 <fileKey>/<nodeId>/image/，否则按 fileKey 根目录
+  const entryNodeId = opts.url ? safeNodeIdFromUrl(opts.url) : null
+  const baseDir = entryNodeId
+    ? resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey, entryNodeId, 'image')
+    : resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey)
   mkdirSync(baseDir, { recursive: true })
 
   const images: ExportedImage[] = []
@@ -76,7 +81,7 @@ export async function figmaExportImage(
       })
       continue
     }
-    const file = resolve(baseDir, `${id.replace(/:/g, '-')}.${format}`)
+    const file = resolve(baseDir, `${normalizeNodeIdDash(id)}.${format}`)
     try {
       const res = await download(link)
       if (!res.ok) {
@@ -91,4 +96,14 @@ export async function figmaExportImage(
     }
   }
   return { images }
+}
+
+/** 从 url 安全提取 node-id（横线格式），解析失败返回 null。 */
+function safeNodeIdFromUrl(url: string): string | null {
+  try {
+    const { nodeId } = parseFigmaUrl(url)
+    return normalizeNodeIdDash(nodeId)
+  } catch {
+    return null
+  }
 }

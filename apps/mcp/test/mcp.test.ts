@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 22 个原子工具全名单。 */
+/** 预期的 24 个原子工具全名单。 */
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_get_task',
@@ -30,6 +30,8 @@ const EXPECTED_TOOLS = [
   'review_check_gate',
   'commit_create',
   'figma_login',
+  'figma_prototype_analyze',
+  'figma_design_analyze',
   'figma_to_code',
   'figma_inspect',
   'figma_export_image',
@@ -59,7 +61,7 @@ function makeTempRepo(): string {
   return dir
 }
 
-test('全部 22 个原子工具注册', async () => {
+test('全部 24 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()

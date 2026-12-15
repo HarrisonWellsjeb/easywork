@@ -9,6 +9,7 @@ import { loginFigma } from '../cli/scripts/login-figma'
 import { figmaToCode } from '../cli/scripts/figmaToCode'
 import { figmaInspect } from '../cli/scripts/figmaInspect'
 import { figmaExportImage } from '../cli/scripts/figmaExportImage'
+import { figmaPrototypeAnalyze, figmaDesignAnalyze } from '../cli/scripts/figmaAnalyze'
 
 export function registerFigmaTools(server: McpServer): void {
   server.registerTool(
@@ -22,10 +23,34 @@ export function registerFigmaTools(server: McpServer): void {
   )
 
   server.registerTool(
+    'figma_prototype_analyze',
+    {
+      description:
+        '分析 Figma 原型链接：提取链接节点子树内全部 Dev Mode 注释（annotations）及关联节点位置（id/坐标/父链），产出需求变更说明（annotations.json + summary.md 落盘并返回路径）。仅接受「原型」文件夹下的文件，传入设计稿链接会报错——设计稿请用 figma_design_analyze。原型不用于转代码；需要还原 UI 时向用户索要设计稿链接后用 figma_to_code。',
+      inputSchema: {
+        url: z.string().describe('Figma 原型链接（含 fileKey 和 node-id）'),
+      },
+    },
+    async ({ url }) => call(() => figmaPrototypeAnalyze({ url })),
+  )
+
+  server.registerTool(
+    'figma_design_analyze',
+    {
+      description:
+        '分析 Figma 设计稿链接：输出链接节点的画板清单与结构摘要（每个画板的类型统计与文本预览，summary.json 落盘并返回路径），用于转码前确认结构与选择画板。仅接受非原型文件夹的文件，传入原型链接会报错——原型需求请用 figma_prototype_analyze。视觉数值核对用 figma_inspect，代码生成用 figma_to_code。',
+      inputSchema: {
+        url: z.string().describe('Figma 设计稿链接（含 fileKey 和 node-id）'),
+      },
+    },
+    async ({ url }) => call(() => figmaDesignAnalyze({ url })),
+  )
+
+  server.registerTool(
     'figma_to_code',
     {
       description:
-        'Figma 设计稿转 React 代码（确定性脚本转换，非 AI 生成）：命中的组件转成黑盒 TSX、散装节点转 Flex/原生元素，直接生成完整可运行的 .tsx 文件（import + export default function）。同时产出 IR（中间表示）落盘 irFile——IR 只含设计事实（几何/尺寸模式/组件身份/重复结构/文本保真），组件选型应以 IR + 项目组件库清单为准做语义决策（产出语义树后再渲染，勿凭 Figma 图层名手写组件）。传入节点为画布（CANVAS/SECTION）或含多个画板时按画板拆分，每个画板独立输出 .tsx + meta 并附画板清单；非 FRAME 的顶层子节点（如参考截图）跳过并在结果中列出。返回 { tsx, metaFile, meta, irFile } 或拆分时 { frames, outputs, skipped }——meta 内含黑盒节点 childrenSummary（内部文本/子组件/节点总数）；unresolved 列出未映射的组件实例（带主组件名），需逐项处理或说明。样式数值请用 figma_inspect 核对，整体效果用 figma_export_image 查看。仅用于设计稿（还原 UI）；Figma 原型文档不适用本工具。',
+        'Figma 设计稿转 React 代码（确定性脚本转换，非 AI 生成）：命中的组件转成黑盒 TSX、散装节点转 Flex/原生元素，直接生成完整可运行的 .tsx 文件（import + export default function）。同时产出 IR（中间表示）落盘 irFile——IR 只含设计事实（几何/尺寸模式/组件身份/重复结构/文本保真），组件选型应以 IR + 项目组件库清单为准做语义决策（产出语义树后再渲染，勿凭 Figma 图层名手写组件）。传入节点为画布（CANVAS/SECTION）或含多个画板时按画板拆分，每个画板独立输出 .tsx + meta 并附画板清单；非 FRAME 的顶层子节点（如参考截图）跳过并在结果中列出。返回 { tsx, metaFile, meta, irFile } 或拆分时 { frames, outputs, skipped }——meta 内含黑盒节点 childrenSummary（内部文本/子组件/节点总数）；unresolved 列出未映射的组件实例（带主组件名），需逐项处理或说明。样式数值请用 figma_inspect 核对，整体效果用 figma_export_image 查看。仅用于设计稿（还原 UI）；传入原型文件会报错，原型需求用 figma_prototype_analyze。',
       inputSchema: {
         url: z.string().describe('Figma 设计稿链接（含 fileKey 和 node-id）'),
       },
