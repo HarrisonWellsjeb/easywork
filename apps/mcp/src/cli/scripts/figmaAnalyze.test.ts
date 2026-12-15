@@ -3,12 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  collectAnnotations,
-  figmaPrototypeAnalyze,
-  figmaDesignAnalyze,
-  listFrameSummaries,
-} from './figmaAnalyze'
+import { collectAnnotations, figmaAnalyze, listFrameSummaries } from './figmaAnalyze'
 import { readFileMetaCache } from '../utils/figmaCache'
 
 type FigmaRequestFn = (typeof import('@easywork/figma'))['request']
@@ -71,62 +66,31 @@ test('collectAnnotations 提取子树全部非空注释，附父链与坐标', (
   assert.equal(out[1]!.nodeName, 'Table Row')
 })
 
-test('figmaPrototypeAnalyze 原型文件夹通过，annotations + summary 落盘', async () => {
+test('figmaAnalyze 原型链接：type=prototype，annotations + summary 落盘 prototype/', async () => {
   const restore = withProjectRoot()
   try {
     const fetcher = makeFetcher('QueryX-原型', PROTO_CANVAS)
-    const r = await figmaPrototypeAnalyze(
+    const r = await figmaAnalyze(
       { url: 'https://www.figma.com/design/fileP/P?node-id=10-20' },
       fetcher,
     )
+    assert.equal(r.type, 'prototype')
     assert.equal(r.folderName, 'QueryX-原型')
     assert.equal(r.annotations.length, 2)
-    assert.ok(existsSync(r.annotationsFile))
-    assert.ok(existsSync(r.summaryFile))
-    const summary = readFileSync(r.summaryFile, 'utf8')
+    assert.deepEqual(r.frames, [])
+    assert.ok(existsSync(r.artifacts[0]!))
+    assert.ok(existsSync(r.artifacts[1]!))
+    const summary = readFileSync(r.artifacts[1]!, 'utf8')
     assert.match(summary, /# 原型需求说明 — 原型画布/)
     assert.match(summary, /删除数据库账号的筛选框/)
     assert.match(summary, /权限配置承担/)
-    // 落盘目录：figma/<fileKey>/<nodeId>/prototype/
-    assert.ok(r.annotationsFile.includes(join('figma', 'fileP', '10-20', 'prototype')))
+    assert.ok(r.artifacts[0]!.includes(join('figma', 'fileP', '10-20', 'prototype')))
   } finally {
     restore()
   }
 })
 
-test('figmaPrototypeAnalyze 设计稿文件夹硬拦截，指向 figma_design_analyze', async () => {
-  const restore = withProjectRoot()
-  try {
-    await assert.rejects(
-      () =>
-        figmaPrototypeAnalyze(
-          { url: 'https://www.figma.com/design/fileP/P?node-id=10-20' },
-          makeFetcher('QueryX-设计稿', PROTO_CANVAS),
-        ),
-      /不是原型文件夹.*figma_design_analyze/,
-    )
-  } finally {
-    restore()
-  }
-})
-
-test('figmaDesignAnalyze 原型文件夹硬拦截，指向 figma_prototype_analyze', async () => {
-  const restore = withProjectRoot()
-  try {
-    await assert.rejects(
-      () =>
-        figmaDesignAnalyze(
-          { url: 'https://www.figma.com/design/fileP/P?node-id=10-20' },
-          makeFetcher('QueryX 数据库管控系统-原型', PROTO_CANVAS),
-        ),
-      /属于原型.*figma_prototype_analyze/,
-    )
-  } finally {
-    restore()
-  }
-})
-
-test('figmaDesignAnalyze 设计稿通过，画板摘要落盘 design/', async () => {
+test('figmaAnalyze 设计稿链接：type=design，画板摘要落盘 design/', async () => {
   const restore = withProjectRoot()
   try {
     const canvas = {
@@ -147,18 +111,19 @@ test('figmaDesignAnalyze 设计稿通过，画板摘要落盘 design/', async ()
         { id: 'shot', name: '截图', type: 'RECTANGLE', visible: false },
       ],
     }
-    const fetcher = makeFetcher('QueryX-设计稿', canvas)
-    const r = await figmaDesignAnalyze(
+    const r = await figmaAnalyze(
       { url: 'https://www.figma.com/design/fileD/P?node-id=10-20' },
-      fetcher,
+      makeFetcher('QueryX-设计稿', canvas),
     )
+    assert.equal(r.type, 'design')
     assert.equal(r.folderName, 'QueryX-设计稿')
     assert.equal(r.frames.length, 1) // 不可见 RECTANGLE 被过滤
+    assert.deepEqual(r.annotations, [])
     assert.equal(r.frames[0]!.name, 'List View')
     assert.equal(r.frames[0]!.childTypes['TEXT'], 1)
     assert.deepEqual(r.frames[0]!.texts, ['数据治理概览'])
-    assert.ok(existsSync(r.summaryFile))
-    assert.ok(r.summaryFile.includes(join('figma', 'fileD', '10-20', 'design')))
+    assert.ok(existsSync(r.artifacts[0]!))
+    assert.ok(r.artifacts[0]!.includes(join('figma', 'fileD', '10-20', 'design')))
     assert.equal(readFileMetaCache('fileD')?.folderName, 'QueryX-设计稿')
   } finally {
     restore()

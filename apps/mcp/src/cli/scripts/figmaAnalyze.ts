@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 /**
- * figmaAnalyze — Figma 链接分析（原型 / 设计稿两个入口，硬校验互斥）。
+ * figmaAnalyze — Figma 链接分析（单入口，按文件夹自动路由）。
  *
- * figmaPrototypeAnalyze：原型链接专用 — 提取链接节点子树内全部 Dev Mode 注释
- *   （annotations[].label）及关联节点位置（id / 绝对坐标 / 父链），产出需求说明素材。
- * figmaDesignAnalyze：设计稿链接专用 — 提取链接节点的画板清单与结构摘要，
- *   用于转码前的结构确认。
- *
- * 两者共用缓存层（figmaCache）并硬校验 folder_name：原型工具只接受「原型」文件夹，
- * 设计稿工具只接受非原型文件夹，用错直接报错并指向另一个工具。
+ * figmaAnalyze：解析链接 → 缓存层拿节点树 + folder_name →
+ *   - 原型（folder_name 含「原型」）：提取子树内全部 Dev Mode 注释（annotations）
+ *     及关联节点位置（id / 坐标 / 父链），产出需求变更说明 → type: 'prototype'
+ *   - 设计稿：画板清单 + 结构摘要（类型统计 / 文本预览）→ type: 'design'
+ * 结构化返回两种形态，落盘分别进 prototype/ 与 design/。
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -32,64 +30,39 @@ export interface AnnotationEntry {
   parentChain: string[]
 }
 
-/** 原型分析出参。 */
-export interface PrototypeAnalyzeResult {
-  fileKey: string
-  nodeId: string
-  /** 文件所在文件夹名。 */
-  folderName: string
-  /** 根节点名（画布/页面名）。 */
-  rootName: string
-  /** 注释清单（子树内全部）。 */
-  annotations: AnnotationEntry[]
-  /** 注释文件落盘路径。 */
-  annotationsFile: string
-  /** 需求说明（人可读）落盘路径。 */
-  summaryFile: string
-}
-
 /** 设计稿结构摘要条目。 */
 export interface FrameSummaryEntry {
   id: string
   name: string
   type: string
   box?: { x: number; y: number; width: number; height: number }
-  /** 直接子节点类型统计。 */
+  /** 子树内节点类型统计。 */
   childTypes: Record<string, number>
   /** 子树内文本节点内容（前 20 条，快速预览文案）。 */
   texts: string[]
 }
 
-/** 设计稿分析出参。 */
-export interface DesignAnalyzeResult {
+/** 分析出参（按 type 区分两种形态）。 */
+export interface AnalyzeResult {
   fileKey: string
   nodeId: string
+  /** 文件所在文件夹名。 */
   folderName: string
+  /** 判定结果：原型 | 设计稿。 */
+  type: 'prototype' | 'design'
+  /** 根节点名（画布/页面名）。 */
   rootName: string
-  /** 顶层画板/子节点摘要。 */
+  /** 原型形态：注释清单；设计稿形态为空数组。 */
+  annotations: AnnotationEntry[]
+  /** 设计稿形态：画板摘要；原型形态为空数组。 */
   frames: FrameSummaryEntry[]
-  /** 摘要落盘路径。 */
-  summaryFile: string
+  /** 产物落盘路径（原型为 annotations.json + summary.md；设计稿为 summary.json）。 */
+  artifacts: string[]
 }
 
-/** 分析工具入参。 */
+/** 分析入参。 */
 export interface AnalyzeOptions {
   url: string
-}
-
-/** 校验并统一抛错指引。 */
-function ensureFolderMatch(folderName: string, expect: 'prototype' | 'design'): void {
-  const proto = isPrototypeFolder(folderName)
-  if (expect === 'prototype' && !proto) {
-    throw new Error(
-      `该文件所在文件夹为「${folderName}」，不是原型文件夹。请改用 figma_design_analyze 分析设计稿链接。`,
-    )
-  }
-  if (expect === 'design' && proto) {
-    throw new Error(
-      `该文件所在文件夹为「${folderName}」，属于原型。请改用 figma_prototype_analyze 提取需求注释；转代码请提供设计稿链接后用 figma_to_code。`,
-    )
-  }
 }
 
 /** 从根节点开始收集子树内全部 annotations（含父链与坐标；父链含根节点名，不重复）。 */
@@ -156,104 +129,86 @@ export function listFrameSummaries(root: Record<string, unknown>): FrameSummaryE
 }
 
 /**
- * 原型分析：提取链接节点子树内全部 Dev Mode 注释，落盘 prototype/。
+ * 分析 Figma 链接：按 folder_name 自动路由原型/设计稿两种产出。
  * @param opts url
  * @param fetcher 请求函数（默认真实 Figma API，测试注入用）
- * @throws folder_name 非原型时抛错（指向 figma_design_analyze）
  */
-export async function figmaPrototypeAnalyze(
+export async function figmaAnalyze(
   opts: AnalyzeOptions,
   fetcher: typeof request = request,
-): Promise<PrototypeAnalyzeResult> {
+): Promise<AnalyzeResult> {
   if (!opts.url) throw new Error('缺少参数：必须传入 Figma URL')
   const { parseFigmaUrl } = await import('./figmaToCode')
   const { fileKey, nodeId } = parseFigmaUrl(opts.url)
   const { tree, folderName } = await loadNodeTree(fileKey, nodeId, fetcher)
   if (!tree.document) throw new Error('未找到目标节点')
-  ensureFolderMatch(folderName, 'prototype')
 
-  const annotations = collectAnnotations(tree.document)
   const rootName = String(tree.document.name ?? '')
-
   const baseDir = resolve(
     resolveProjectRoot(),
     '.yunqudev',
     'figma',
     fileKey,
     normalizeNodeIdDash(nodeId),
-    'prototype',
-  )
-  mkdirSync(baseDir, { recursive: true })
-  const annotationsFile = resolve(baseDir, 'annotations.json')
-  writeFileSync(
-    annotationsFile,
-    JSON.stringify({ folderName, rootName, annotations }, null, 2) + '\n',
-    'utf8',
   )
 
-  const summaryLines = [
-    `# 原型需求说明 — ${rootName}`,
-    '',
-    `来源：${opts.url}`,
-    `文件夹：${folderName}`,
-    '',
-    ...annotations.flatMap((a, i) => [
-      `## ${i + 1}. ${a.parentChain.join(' / ')}`,
-      `- 节点：${a.nodeName}（${a.nodeType}，id=${a.nodeId}${a.box ? `，@(${Math.round(a.box.x)},${Math.round(a.box.y)}) ${Math.round(a.box.width)}×${Math.round(a.box.height)}` : ''}）`,
+  if (isPrototypeFolder(folderName)) {
+    // ── 原型：annotations + 需求说明 ──
+    const annotations = collectAnnotations(tree.document)
+    const dir = resolve(baseDir, 'prototype')
+    mkdirSync(dir, { recursive: true })
+    const annotationsFile = resolve(dir, 'annotations.json')
+    writeFileSync(
+      annotationsFile,
+      JSON.stringify({ folderName, rootName, annotations }, null, 2) + '\n',
+      'utf8',
+    )
+    const summaryLines = [
+      `# 原型需求说明 — ${rootName}`,
       '',
-      a.label,
+      `来源：${opts.url}`,
+      `文件夹：${folderName}`,
       '',
-    ]),
-  ]
-  const summaryFile = resolve(baseDir, 'summary.md')
-  writeFileSync(summaryFile, summaryLines.join('\n'), 'utf8')
-
-  return {
-    fileKey,
-    nodeId,
-    folderName,
-    rootName,
-    annotations,
-    annotationsFile,
-    summaryFile,
+      ...annotations.flatMap((a, i) => [
+        `## ${i + 1}. ${a.parentChain.join(' / ')}`,
+        `- 节点：${a.nodeName}（${a.nodeType}，id=${a.nodeId}${a.box ? `，@(${Math.round(a.box.x)},${Math.round(a.box.y)}) ${Math.round(a.box.width)}×${Math.round(a.box.height)}` : ''}）`,
+        '',
+        a.label,
+        '',
+      ]),
+    ]
+    const summaryFile = resolve(dir, 'summary.md')
+    writeFileSync(summaryFile, summaryLines.join('\n'), 'utf8')
+    return {
+      fileKey,
+      nodeId,
+      folderName,
+      type: 'prototype',
+      rootName,
+      annotations,
+      frames: [],
+      artifacts: [annotationsFile, summaryFile],
+    }
   }
-}
 
-/**
- * 设计稿分析：画板清单 + 结构摘要，落盘 design/。
- * @param opts url
- * @param fetcher 请求函数（默认真实 Figma API，测试注入用）
- * @throws folder_name 为原型时抛错（指向 figma_prototype_analyze）
- */
-export async function figmaDesignAnalyze(
-  opts: AnalyzeOptions,
-  fetcher: typeof request = request,
-): Promise<DesignAnalyzeResult> {
-  if (!opts.url) throw new Error('缺少参数：必须传入 Figma URL')
-  const { parseFigmaUrl } = await import('./figmaToCode')
-  const { fileKey, nodeId } = parseFigmaUrl(opts.url)
-  const { tree, folderName } = await loadNodeTree(fileKey, nodeId, fetcher)
-  if (!tree.document) throw new Error('未找到目标节点')
-  ensureFolderMatch(folderName, 'design')
-
+  // ── 设计稿：画板清单 + 结构摘要 ──
   const frames = listFrameSummaries(tree.document)
-  const rootName = String(tree.document.name ?? '')
-
-  const baseDir = resolve(
-    resolveProjectRoot(),
-    '.yunqudev',
-    'figma',
-    fileKey,
-    normalizeNodeIdDash(nodeId),
-    'design',
-  )
-  mkdirSync(baseDir, { recursive: true })
-  const summaryFile = resolve(baseDir, 'summary.json')
+  const dir = resolve(baseDir, 'design')
+  mkdirSync(dir, { recursive: true })
+  const summaryFile = resolve(dir, 'summary.json')
   writeFileSync(
     summaryFile,
     JSON.stringify({ folderName, rootName, frames }, null, 2) + '\n',
     'utf8',
   )
-
-  return { fileKey, nodeId, folderName, rootName, frames, summaryFile }
+  return {
+    fileKey,
+    nodeId,
+    folderName,
+    type: 'design',
+    rootName,
+    annotations: [],
+    frames,
+    artifacts: [summaryFile],
+  }
 }
