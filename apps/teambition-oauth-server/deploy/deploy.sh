@@ -36,8 +36,8 @@ TARBALL="dist/teambition-oauth-server-image-${VERSION}.tar.gz"
 if [[ "$FORCE_BUILD" == "true" ]] || ! docker image inspect "$IMAGE" &>/dev/null; then
   echo ">> 构建产物..."
   pnpm --filter @easywork/teambition-oauth-server build
-  echo ">> 构建镜像..."
-  docker build -t "$IMAGE" .
+  echo ">> 构建镜像（linux/amd64）..."
+  docker buildx build --platform linux/amd64 --load -t "$IMAGE" .
   echo ">> 打包镜像..."
   mkdir -p dist
   docker save "$IMAGE" | gzip > "$TARBALL"
