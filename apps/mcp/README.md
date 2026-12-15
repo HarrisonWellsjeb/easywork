@@ -1,6 +1,6 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **22 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **23 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 
@@ -8,7 +8,7 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 | 域         | 工具                                                                                                                     | 说明                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| teambition | `tb_login` / `tb_get_task` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason`                 | 登录、任务查询、评论、状态流转、缺陷原因回写                                          |
+| teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论、状态流转、缺陷原因回写                         |
 | gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread` | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
 | review     | `review_save_report` / `review_check_gate`                                                                               | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检                    |
 | commit     | `commit_create`                                                                                                          | 按公司规范组装 commit message 并提交已暂存改动                                        |

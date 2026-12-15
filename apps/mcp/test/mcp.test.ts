@@ -16,6 +16,7 @@ import { createMcpServer } from '../src/index.js'
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_get_task',
+  'tb_download_task_files',
   'tb_add_task_comment',
   'tb_update_task_status',
   'tb_update_defect_reason',

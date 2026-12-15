@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { call } from '../toolResult'
 import { loginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
+import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
 import { updateTaskStatus } from '../cli/scripts/updateTaskTfs'
 import { updateDefectReasonTool } from '../cli/scripts/updateDefectReason'
@@ -37,6 +38,27 @@ export function registerTeambitionTools(server: McpServer): void {
       },
     },
     async ({ shortIds }) => call(() => getTbTasks({ shortIds })),
+  )
+
+  server.registerTool(
+    'tb_download_task_files',
+    {
+      description: `下载 Teambition 任务富文本里的附件与图片到本地目录，返回落盘文件路径与失败清单。数据源为富文本渲染接口的 OSS 签名链接（内网地址已转公网），覆盖任务描述（note）与 rtf 类型自定义字段（需求描述/缺陷原因等）。默认拉取全部富文本字段，可用 fields 指定。需要任务里的附件/图片原件（读设计稿、需求附件等）时调用；字段清单可先用 tb_get_task 查 customfields。${LOGIN_HINT}`,
+      inputSchema: {
+        task: z.string().describe('任务短编号（形如 LTNQ-19995）'),
+        fields: z
+          .string()
+          .optional()
+          .describe(
+            '可选，逗号分隔的富文本字段（note 或 cf:<cfId>，裸 cfId 自动补前缀）；缺省拉取 note + 全部 rtf 自定义字段',
+          ),
+        dir: z
+          .string()
+          .optional()
+          .describe('可选，落盘目录；缺省 <项目根>/.yunqudev/workflow/<task>/files'),
+      },
+    },
+    async ({ task, fields, dir }) => call(() => downloadTbFiles({ task, fields, dir })),
   )
 
   server.registerTool(

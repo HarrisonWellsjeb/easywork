@@ -29,6 +29,14 @@ export {
 export { updateTaskCustomfield, type CustomFieldValue } from './updateTaskCustomfield'
 export { getRtfRender, getDefectReason, getTaskNote, DEFECT_REASON_CFID } from './getRtfRender'
 export { createRtfToken } from './createRtfToken'
+export {
+  parseRtfValueToken,
+  extractRtfAttachments,
+  downloadRtfAttachments,
+  type ParsedRtfValueToken,
+  type RtfDownloadItem,
+  type RtfDownloadReport,
+} from './rtfAttachments'
 export { getUserToken, saveUserToken, type UserTokenFile } from './userToken'
 export type { TbTaskTfsNode, TbTaskTfsListItem, TbRtfRenderEntry } from './types'
 export type { TbTestStep, TbTestcase, TbTestplan } from './testcaseTypes'
