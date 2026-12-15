@@ -14,7 +14,7 @@ import {
  * Figma OAuth 授权 scope（空格分隔）。
  * 升级 scope 后旧授权 token 不自动升级，客户端遇 403 Invalid scope 需引导重新 login。
  */
-export const FIGMA_OAUTH_SCOPES = 'file_content:read file_comments:read file_dev_resource:read'
+export const FIGMA_OAUTH_SCOPES = 'file_content:read file_comments:read file_dev_resources:read'
 
 /** OAuth 依赖接口（便于测试注入 mock）。 */
 export interface OauthDeps {

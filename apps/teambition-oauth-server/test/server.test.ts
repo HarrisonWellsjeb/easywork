@@ -29,12 +29,12 @@ function mockDeps(overrides?: Partial<OauthDeps>): OauthDeps {
       accessToken: 'fig-access-token',
       refreshToken: 'fig-refresh-token',
       expiresIn: 86400,
-      scope: 'file_content:read file_comments:read file_dev_resource:read',
+      scope: 'file_content:read file_comments:read file_dev_resources:read',
     }),
     refreshFigmaToken: async () => ({
       accessToken: 'fig-new-access',
       expiresIn: 86400,
-      scope: 'file_content:read file_comments:read file_dev_resource:read',
+      scope: 'file_content:read file_comments:read file_dev_resources:read',
       needsReauth: false,
     }),
     exchangeDingtalkToken: async () => ({
@@ -186,7 +186,7 @@ test('POST /auth/figma/exchange — code 换 Figma token', async () => {
     accessToken: 'fig-access-token',
     refreshToken: 'fig-refresh-token',
     expiresIn: 86400,
-    scope: 'file_content:read file_comments:read file_dev_resource:read',
+    scope: 'file_content:read file_comments:read file_dev_resources:read',
   })
 })
 
@@ -212,7 +212,7 @@ test('POST /auth/figma/refresh — refresh_token 刷新', async () => {
   assert.deepEqual(JSON.parse(res.body), {
     accessToken: 'fig-new-access',
     expiresIn: 86400,
-    scope: 'file_content:read file_comments:read file_dev_resource:read',
+    scope: 'file_content:read file_comments:read file_dev_resources:read',
     needsReauth: false,
   })
 })
@@ -347,7 +347,7 @@ test('GET /auth/figma/authorize 返回拼好的 authorize URL', async () => {
   assert.equal(url.searchParams.get('client_id'), 'fig-app')
   assert.equal(
     url.searchParams.get('scope'),
-    'file_content:read file_comments:read file_dev_resource:read',
+    'file_content:read file_comments:read file_dev_resources:read',
   )
 })
 
