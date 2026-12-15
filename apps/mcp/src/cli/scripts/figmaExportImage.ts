@@ -2,16 +2,19 @@
 /**
  * figmaExportImage — 把 Figma 节点（通常是画板）渲染成图片下载到本地。
  *
- * GET /v1/images/:key（ids 逗号分隔批量）→ 逐个下载 S3 链接落盘 `.yunqudev/figma/<fileKey>/`。
+ * GET /v1/images/:key（ids 逗号分隔批量）→ 逐个下载 S3 链接落盘。
+ * 图片缓存走版本感知（figmaCache）：文件 version 未变时复用已下载文件，不重调 API。
+ * 落盘目录：有 url（含 node-id）时 `<fileKey>/<nodeId>/image/`，否则 `<fileKey>/`。
+ * 缓存文件名含 scale/format（`<nodeId>@2x.png`），同节点不同参数互不覆盖。
  * 单个节点导出失败（images[id] === null）在结果里标注原因，不整体失败。
  */
-import { mkdirSync, writeFile } from 'node:fs'
+import { existsSync, mkdirSync, writeFile } from 'node:fs'
 import { promisify } from 'node:util'
 import { resolve } from 'node:path'
 import { request } from '@easywork/figma'
 import { parseFigmaUrl } from './figmaToCode'
 import { resolveProjectRoot } from '../utils/projectRoot'
-import { normalizeNodeIdDash } from '../utils/figmaCache'
+import { normalizeNodeIdDash, readFileMetaCache } from '../utils/figmaCache'
 
 /** 单节点导出结果。 */
 export interface ExportedImage {
@@ -56,19 +59,41 @@ export async function figmaExportImage(
   const format = opts.format ?? 'png'
   const ids = opts.nodeIds.map((id) => id.replace(/-/g, ':')).join(',')
 
-  process.stderr.write(`正在导出图片：fileKey=${fileKey}, nodes=${opts.nodeIds.length}...\n`)
-  const data = (await fetcher(`/images/${fileKey}`, {
-    query: { ids, format, scale },
-    timeout: 60000,
-  })) as { images?: Record<string, string | null> }
-  const imageMap = data.images ?? {}
-
   // 落盘目录：有 url（含 node-id）时归入 <fileKey>/<nodeId>/image/，否则按 fileKey 根目录
   const entryNodeId = opts.url ? safeNodeIdFromUrl(opts.url) : null
   const baseDir = entryNodeId
     ? resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey, entryNodeId, 'image')
     : resolve(resolveProjectRoot(), '.yunqudev', 'figma', fileKey)
   mkdirSync(baseDir, { recursive: true })
+
+  // 版本感知缓存命中判定：file-meta 缓存的 version 存在（说明此前拉过该文件数据），
+  // 且目标图片文件已存在 → 视为同版本产物，直接复用，不调 API 不重下载。
+  const cachedMeta = readFileMetaCache(fileKey)
+  const cacheSuffix = scale === 1 ? '' : `@${scale}x`
+  const cachedFileFor = (id: string): string =>
+    resolve(baseDir, `${normalizeNodeIdDash(id)}${cacheSuffix}.${format}`)
+  if (cachedMeta) {
+    const allCached = opts.nodeIds.every((rawId) => {
+      const f = cachedFileFor(rawId.replace(/-/g, ':'))
+      return existsSync(f) && existsSync(`${f}.src`)
+    })
+    if (allCached) {
+      process.stderr.write(`图片缓存命中（version=${cachedMeta.version}），跳过 API 调用\n`)
+      return {
+        images: opts.nodeIds.map((rawId) => ({
+          nodeId: rawId.replace(/-/g, ':'),
+          file: cachedFileFor(rawId.replace(/-/g, ':')),
+        })),
+      }
+    }
+  }
+
+  process.stderr.write(`正在导出图片：fileKey=${fileKey}, nodes=${opts.nodeIds.length}...\n`)
+  const data = (await fetcher(`/images/${fileKey}`, {
+    query: { ids, format, scale },
+    timeout: 60000,
+  })) as { images?: Record<string, string | null> }
+  const imageMap = data.images ?? {}
 
   const images: ExportedImage[] = []
   for (const rawId of opts.nodeIds) {
@@ -81,7 +106,7 @@ export async function figmaExportImage(
       })
       continue
     }
-    const file = resolve(baseDir, `${normalizeNodeIdDash(id)}.${format}`)
+    const file = cachedFileFor(id)
     try {
       const res = await download(link)
       if (!res.ok) {
@@ -90,6 +115,8 @@ export async function figmaExportImage(
       }
       const buf = Buffer.from(await res.arrayBuffer())
       await promisify(writeFile)(file, buf)
+      // 写 .src 标记（记录下载时的 S3 链接），作为「该图来自成功下载」的凭证参与缓存判定
+      await promisify(writeFile)(`${file}.src`, JSON.stringify({ link, at: Date.now() }), 'utf8')
       images.push({ nodeId: id, file })
     } catch (err) {
       images.push({ nodeId: id, error: `图片下载失败：${(err as Error).message}` })
