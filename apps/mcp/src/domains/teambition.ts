@@ -42,7 +42,7 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_add_task_comment',
     {
-      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步等场景。留痕评论格式建议：**MR**: [!iid](web_url)、**分支**： <branch>、**合并人**： <name>（信息从 gl_create_mr 返回的 web_url/iid/source_branch/assignee.name 取）。常与 tb_update_task_status 组合完成 MR 提交/合并留痕。tbId 与 taskId 至少提供一个。${LOGIN_HINT}`,
+      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步等场景。MR 留痕格式建议：**MR**: [!iid](web_url)、**分支**： <branch>、**合并人**： @<name>（信息从 gl_create_mr 返回的 web_url/iid/source_branch/assignee.name 取）。注意：需要提醒合并人评审时，直接在「合并人」行用 @ 提及（配合 mentionUserIds 触发钉钉私信），不要在正文开头重复 at；仅当被 at 人不是合并人时才在正文相应位置 at。tbId 与 taskId 至少提供一个。${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe(`任务短编号（形如 LTNQ-19995）`),
         taskId: z
