@@ -95,10 +95,11 @@ export async function loginFigma(): Promise<{ success: true }> {
     const text = await res.text()
     throw new Error(`换取 Figma access_token 失败：${res.status} ${res.statusText} - ${text}`)
   }
-  const { accessToken, refreshToken, expiresIn } = (await res.json()) as {
+  const { accessToken, refreshToken, expiresIn, scope } = (await res.json()) as {
     accessToken: string
     refreshToken: string
     expiresIn: number
+    scope?: string
   }
 
   // 3. 合并写入本地（保留 teambition/gitlab/dingtalk 段）
@@ -118,5 +119,6 @@ export async function loginFigma(): Promise<{ success: true }> {
   resetSecretsCache()
 
   console.error('Figma 登录成功！')
+  if (scope) console.error(`授权 scope: ${scope}`)
   return { success: true }
 }

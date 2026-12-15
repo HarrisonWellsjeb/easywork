@@ -15,7 +15,7 @@ export function registerFigmaTools(server: McpServer): void {
     'figma_login',
     {
       description:
-        '登录 Figma（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新）。figma_to_code / figma_inspect / figma_export_image 返回鉴权失败时调用本工具。',
+        '登录 Figma（OAuth）：自动打开浏览器完成授权，登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新）。figma_to_code / figma_inspect / figma_export_image 返回鉴权失败或权限不足（FigmaScopeError，scope 无法随 token 刷新升级）时调用本工具重新授权。',
       inputSchema: {},
     },
     async () => call(() => loginFigma()),

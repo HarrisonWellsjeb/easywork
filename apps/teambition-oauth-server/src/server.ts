@@ -10,6 +10,12 @@ import {
   getCorpAccessToken,
 } from './oauth'
 
+/**
+ * Figma OAuth 授权 scope（空格分隔）。
+ * 升级 scope 后旧授权 token 不自动升级，客户端遇 403 Invalid scope 需引导重新 login。
+ */
+export const FIGMA_OAUTH_SCOPES = 'file_content:read file_comments:read file_dev_resource:read'
+
 /** OAuth 依赖接口（便于测试注入 mock）。 */
 export interface OauthDeps {
   getAppToken: typeof getAppToken
@@ -95,7 +101,7 @@ export async function exchangeFigmaToken(
   appSecret: string,
   code: string,
   redirectUri: string,
-): Promise<{ accessToken: string; refreshToken: string; expiresIn: number }> {
+): Promise<{ accessToken: string; refreshToken: string; expiresIn: number; scope: string }> {
   const params = new URLSearchParams({
     client_id: appId,
     client_secret: appSecret,
@@ -116,22 +122,33 @@ export async function exchangeFigmaToken(
     access_token?: string
     refresh_token?: string
     expires_in?: number
+    scope?: string
   }
   if (!data.access_token) throw new Error('换取 Figma access_token 失败：响应缺少 access_token')
   return {
     accessToken: data.access_token,
     refreshToken: data.refresh_token ?? '',
     expiresIn: data.expires_in ?? 86400,
+    scope: data.scope ?? '',
   }
 }
 
-/** 用 refresh_token 刷新 Figma access_token（POST /api/oauth/token, grant_type=refresh_token）。 */
+/**
+ * 用 refresh_token 刷新 Figma access_token（POST /api/oauth/token, grant_type=refresh_token）。
+ * Figma 刷新响应含 scope；与 FIGMA_OAUTH_SCOPES 对比，缺少任一期望 scope 时标记 needsReauth
+ * （OAuth scope 无法经 refresh 升级，客户端需引导用户重新授权）。
+ */
 export async function refreshFigmaToken(
   appId: string,
   appSecret: string,
   refreshToken: string,
   redirectUri: string,
-): Promise<{ accessToken: string; expiresIn: number }> {
+): Promise<{
+  accessToken: string
+  expiresIn: number
+  scope: string
+  needsReauth: boolean
+}> {
   const params = new URLSearchParams({
     client_id: appId,
     client_secret: appSecret,
@@ -148,9 +165,12 @@ export async function refreshFigmaToken(
     const text = await res.text()
     throw new Error(`刷新 Figma access_token 失败：${res.status} ${res.statusText} - ${text}`)
   }
-  const data = (await res.json()) as { access_token?: string; expires_in?: number }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number; scope?: string }
   if (!data.access_token) throw new Error('刷新 Figma access_token 失败：响应缺少 access_token')
-  return { accessToken: data.access_token, expiresIn: data.expires_in ?? 86400 }
+  const scope = data.scope ?? ''
+  const granted = new Set(scope.split(/\s+/).filter(Boolean))
+  const needsReauth = FIGMA_OAUTH_SCOPES.split(' ').some((s) => !granted.has(s))
+  return { accessToken: data.access_token, expiresIn: data.expires_in ?? 86400, scope, needsReauth }
 }
 
 const defaultDeps: OauthDeps = {
@@ -228,7 +248,7 @@ export const buildServer = (
     const params = new URLSearchParams({
       client_id: config.figma.appId,
       redirect_uri: redirectUri,
-      scope: 'file_content:read',
+      scope: FIGMA_OAUTH_SCOPES,
       state,
       response_type: 'code',
     })
