@@ -2,19 +2,28 @@
  * HTTP 传输入口（EASYWORK_TRANSPORT=http）：Streamable HTTP + 登录回调路由。
  *
  * - POST/GET/DELETE /mcp：MCP Streamable HTTP，每个 session 独立 McpServer + transport；
+ * - GET /.well-known/oauth-protected-resource：RFC 9728 RS metadata（oauth 模式配套，
+ *   公开端点，告知宿主去哪个 AS 授权、访问什么 resource）；
  * - GET /callback/<loginId>：各平台 OAuth 回调（remote login 的授权 code 送达通道），
  *   浏览器在内网可直接访问本服务端口，broker 无需任何改造。
  *
  * 每个 session 的工具执行都包在 runWithSessionTokens 作用域内：login 写入、packages
  * 读 token 全部走会话内存，磁盘零凭据；进程重启/会话关闭即失效，需重新 login。
- * 鉴权：当前定位为公司内网部署（与 broker 同信任域），暂未启用请求级认证。
+ * 鉴权按 EASYWORK_AUTH_MODE（personal/oauth/static/none，见 auth.ts）；oauth 模式下
+ * /mcp 401 带 WWW-Authenticate resource_metadata 指向 RS metadata。
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { createMcpServer } from './server'
-import { authorize, authMode, withAuthorizedTokens, type AuthorizeResult as AuthResult } from './auth'
+import {
+  authorize,
+  authMode,
+  withAuthorizedTokens,
+  type AuthorizeResult as AuthResult,
+  type AuthMode,
+} from './auth'
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024
 const LOGIN_TIMEOUT_MS = 5 * 60_000
@@ -26,7 +35,6 @@ interface SessionEntry {
 
 const sessions = new Map<string, SessionEntry>()
 const loginWaiters = new Map<string, (code: string) => void>()
-
 
 /** 是否以 HTTP 传输启动（缺省 stdio）。 */
 export function isHttpMode(): boolean {
@@ -93,7 +101,11 @@ function isInitializeBody(raw: string): boolean {
   }
 }
 
-async function handleMcp(req: IncomingMessage, res: ServerResponse, auth: AuthResult): Promise<void> {
+async function handleMcp(
+  req: IncomingMessage,
+  res: ServerResponse,
+  auth: AuthResult,
+): Promise<void> {
   const sidHeader = req.headers['mcp-session-id']
   const sid = Array.isArray(sidHeader) ? sidHeader[0] : sidHeader
   const raw = req.method === 'POST' ? await readBody(req) : ''
@@ -130,6 +142,28 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse, auth: AuthRe
   )
 }
 
+/** RFC 9728 RS metadata：公开端点，告知宿主本资源的授权服务器与 scope（oauth 模式配套）。 */
+function handleProtectedResourceMetadata(res: ServerResponse): void {
+  const brokerUrl = (process.env.EASYWORK_BROKER_URL ?? '').replace(/\/+$/, '')
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(
+    JSON.stringify({
+      resource: `${httpPublicBaseUrl().replace(/\/+$/, '')}/mcp`,
+      authorization_servers: [`${brokerUrl}/.well-known/oauth-authorization-server`],
+      scopes_supported: ['easywork:all'],
+    }),
+  )
+}
+
+/** 启动日志里的鉴权模式说明。 */
+function authModeLabel(mode: AuthMode): string {
+  if (mode === 'personal') return 'personal 模式（broker 校验、按人隔离）'
+  if (mode === 'oauth')
+    return 'oauth 模式（OAuth 2.1 资源服务器：Bearer access token 经 broker JWKS 验签、按人隔离；RS metadata 见 /.well-known/oauth-protected-resource）'
+  if (mode === 'static') return 'static 模式（共享口令，全部请求同一 token 池）'
+  return '⚠ 未配置鉴权（EASYWORK_AUTH_MODE=personal/oauth 或 EASYWORK_HTTP_TOKEN），任意内网请求可访问'
+}
+
 function handleLoginCallback(res: ServerResponse, url: URL): void {
   const loginId = decodeURIComponent(url.pathname.slice('/callback/'.length))
   const code = url.searchParams.get('code')
@@ -152,7 +186,14 @@ export async function startHttpServer(): Promise<void> {
       authorize(req, url)
         .then((auth) => {
           if (!auth.ok) {
-            res.writeHead(auth.status ?? 401, { 'Content-Type': 'text/plain; charset=utf-8' })
+            const headers: Record<string, string> = { 'Content-Type': 'text/plain; charset=utf-8' }
+            // oauth 模式 401 必带 RFC 9728 resource_metadata：宿主据此发现 RS metadata 并发起授权。
+            if (authMode() === 'oauth') {
+              const metadataUrl = `${httpPublicBaseUrl().replace(/\/+$/, '')}/.well-known/oauth-protected-resource`
+              headers['WWW-Authenticate'] =
+                `Bearer realm="easywork-mcp", resource_metadata="${metadataUrl}"`
+            }
+            res.writeHead(auth.status ?? 401, headers)
             res.end('unauthorized')
             return
           }
@@ -165,6 +206,11 @@ export async function startHttpServer(): Promise<void> {
         })
       return
     }
+    if (req.method === 'GET' && url.pathname === '/.well-known/oauth-protected-resource') {
+      // 不鉴权：发现端点本身必须公开，宿主未持 token 时也要能读到。
+      handleProtectedResourceMetadata(res)
+      return
+    }
     if (url.pathname.startsWith('/callback/')) {
       // 不鉴权：loginId 是随机一次性能力凭证，仅用于送达 OAuth code，无 code 时无意义。
       handleLoginCallback(res, url)
@@ -174,13 +220,8 @@ export async function startHttpServer(): Promise<void> {
     res.end('not found')
   })
   httpServer.listen(httpPort(), '0.0.0.0', () => {
-    const mode = authMode()
-    const auth =
-      mode === 'personal'
-        ? `personal 模式（broker 校验、按人隔离）`
-        : mode === 'static'
-          ? 'static 模式（共享口令，全部请求同一 token 池）'
-          : '⚠ 未配置鉴权（EASYWORK_AUTH_MODE=personal 或 EASYWORK_HTTP_TOKEN），任意内网请求可访问'
-    console.error(`easywork-mcp http 传输已启动：http://0.0.0.0:${httpPort()}/mcp（${auth}）`)
+    console.error(
+      `easywork-mcp http 传输已启动：http://0.0.0.0:${httpPort()}/mcp（${authModeLabel(authMode())}）`,
+    )
   })
 }

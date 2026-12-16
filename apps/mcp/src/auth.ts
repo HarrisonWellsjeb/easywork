@@ -1,25 +1,30 @@
 /**
- * 请求级鉴权（http 模式）。两种模式（env EASYWORK_AUTH_MODE）：
+ * 请求级鉴权（http 模式）。三种模式（env EASYWORK_AUTH_MODE）：
  *
- * - personal（推荐）：每人独立 ewp_ token，逐请求经 broker /auth/personal-token/verify
+ * - personal：每人独立 ewp_ token，逐请求经 broker /auth/personal-token/verify
  *   校验（结果缓存 60s，吊销 ≤60s 生效；broker 不可达时 fail-closed 拒绝），通过后得到
  *   用户身份，token 池按用户隔离——同人多宿主共享，跨人互不可见。
+ * - oauth（OAuth 2.1 资源服务器，MCP 授权规范）：宿主持 Bearer access token（broker 签发
+ *   的 ES256 JWT）访问，本地 JWKS 验签 + exp/iss/aud 校验（见 authOauth.ts），sub 即用户，
+ *   池按人隔离。需 EASYWORK_BROKER_URL 与 EASYWORK_PUBLIC_URL。
  * - static（缺省兼容）：EASYWORK_HTTP_TOKEN 字符串比对，全部请求共享同一 token 池。
- * - 两者都未配置：放行（仅限完全可信内网），启动日志打 ⚠。
+ * - 三者都未配置：放行（仅限完全可信内网），启动日志打 ⚠。
  *
- * token 携带方式：header `x-easywork-token` 或 query `?token=`。
+ * token 携带方式：header `x-easywork-token` 或 query `?token=`（oauth 模式常规 Bearer）。
  */
 import { runWithSessionTokens } from '@easywork/shared'
+import { verifyAccessToken } from './authOauth'
 
 const VERIFY_CACHE_TTL_MS = 60_000
 const VERIFY_TIMEOUT_MS = 5_000
 
 const verifyCache = new Map<string, { user: string; verifiedAt: number }>()
 
-export type AuthMode = 'personal' | 'static' | 'none'
+export type AuthMode = 'oauth' | 'personal' | 'static' | 'none'
 
 export function authMode(): AuthMode {
-  if (process.env.EASYWORK_AUTH_MODE === 'personal') return 'personal'
+  const mode = process.env.EASYWORK_AUTH_MODE
+  if (mode === 'oauth' || mode === 'personal') return mode
   if (process.env.EASYWORK_HTTP_TOKEN) return 'static'
   return 'none'
 }
@@ -102,6 +107,19 @@ export async function authorize(
     return token === process.env.EASYWORK_HTTP_TOKEN
       ? { ok: true, tokens: sharedTokens }
       : { ok: false, status: 401 }
+  }
+
+  if (mode === 'oauth') {
+    const brokerUrl = process.env.EASYWORK_BROKER_URL
+    const publicUrl = process.env.EASYWORK_PUBLIC_URL
+    if (!brokerUrl || !publicUrl) return { ok: false, status: 500 }
+    const verified = await verifyAccessToken(token, {
+      jwksUrl: `${brokerUrl.replace(/\/+$/, '')}/.well-known/jwks.json`,
+      issuer: brokerUrl.replace(/\/+$/, ''),
+      audience: `${publicUrl.replace(/\/+$/, '')}/mcp`,
+    })
+    if (!verified) return { ok: false, status: 401 }
+    return { ok: true, tokens: getOrCreateUserPool(verified.user), user: verified.user }
   }
 
   const brokerUrl = process.env.EASYWORK_BROKER_URL

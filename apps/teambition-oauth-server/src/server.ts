@@ -10,6 +10,7 @@ import {
   refreshDingtalkToken,
   getCorpAccessToken,
 } from './oauth'
+import { buildOauthRoutes } from './oauthAs'
 
 /**
  * Figma OAuth 授权 scope（空格分隔，名称以 figma/rest-api-spec OpenAPI 为准）：
@@ -201,6 +202,7 @@ export const buildServer = (
   deps: OauthDeps = defaultDeps,
 ): FastifyInstance => {
   const app = Fastify({ logger: false })
+  buildOauthRoutes(app)
 
   app.get('/healthz', async () => ({ status: 'ok' }))
 
