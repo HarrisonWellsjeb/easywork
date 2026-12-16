@@ -99,15 +99,12 @@ const pickLocalName = (base: string, usedNames: Set<string>): string => {
 
 /**
  * 从 attachments 提取全部下载项：OSS 内网地址替换为公网、
- * 文件名优先取 response-content-disposition（其次 attachment 路径 key 的 basename）、重名去重。
+ * 文件名优先取 response-content-disposition（其次 attachment 路径 key 的 basename）。
+ * 重名不去重（保持期望名），落盘时由 downloadTo 经 usedNames 统一改写。
  * @param attachments { 路径key: 签名下载地址 }
- * @param usedNames 跨调用共享的已占用文件名集合（多字段写同一目录时防覆盖）；缺省本次调用内去重
  * @returns 下载项列表（保持 attachments 键序）
  */
-export const extractRtfAttachments = (
-  attachments: Record<string, string>,
-  usedNames: Set<string> = new Set(),
-): RtfDownloadItem[] => {
+export const extractRtfAttachments = (attachments: Record<string, string>): RtfDownloadItem[] => {
   const result: RtfDownloadItem[] = []
   for (const [key, rawUrl] of Object.entries(attachments)) {
     // OSS 签名地址可能是内网 endpoint（本机不可达），替换为公网域名
@@ -115,9 +112,47 @@ export const extractRtfAttachments = (
     const basename = (key.split('/').pop() || '').split('?')[0] || ''
     const localName =
       pickDispositionName(downloadUrl) || basename || `attachment-${result.length + 1}`
-    result.push({ localName: pickLocalName(localName, usedNames), downloadUrl })
+    result.push({ localName, downloadUrl })
   }
   return result
+}
+
+/**
+ * 按 URL 下载文件到 dir。并发执行，单个失败只记录不阻断；localName 经 usedNames 去重。
+ * @param dir 落盘目录（不存在则递归创建）
+ * @param items 下载项列表
+ * @param fetchFn 下载用 fetch（默认全局 fetch，测试注入）
+ * @param usedNames 跨调用共享的已占用文件名集合（多批次写同一目录时防覆盖）
+ * @returns 逐项下载报告；列表为空时报告为空
+ */
+export const downloadTo = async (
+  dir: string,
+  items: RtfDownloadItem[],
+  fetchFn: typeof fetch = fetch,
+  usedNames: Set<string> = new Set(),
+): Promise<RtfDownloadReport> => {
+  const report: RtfDownloadReport = { downloaded: [], failed: [] }
+  if (items.length === 0) return report
+
+  mkdirSync(dir, { recursive: true })
+  await Promise.all(
+    items.map(async (item) => {
+      try {
+        const res = await fetchFn(item.downloadUrl)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const body = Buffer.from(await res.arrayBuffer())
+        const file = resolve(dir, pickLocalName(item.localName, usedNames))
+        writeFileSync(file, body)
+        report.downloaded.push({ file, bytes: body.byteLength })
+      } catch (err) {
+        report.failed.push({
+          file: item.localName,
+          reason: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }),
+  )
+  return report
 }
 
 /**
@@ -134,28 +169,7 @@ export const downloadRtfAttachments = async (
   fetchFn: typeof fetch = fetch,
   usedNames: Set<string> = new Set(),
 ): Promise<RtfDownloadReport> => {
-  const report: RtfDownloadReport = { downloaded: [], failed: [] }
   const parsed = parseRtfValueToken(entry?.rtfValueToken)
-  const items = parsed ? extractRtfAttachments(parsed.attachments, usedNames) : []
-  if (items.length === 0) return report
-
-  mkdirSync(dir, { recursive: true })
-  await Promise.all(
-    items.map(async (item) => {
-      try {
-        const res = await fetchFn(item.downloadUrl)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const body = Buffer.from(await res.arrayBuffer())
-        const file = resolve(dir, item.localName)
-        writeFileSync(file, body)
-        report.downloaded.push({ file, bytes: body.byteLength })
-      } catch (err) {
-        report.failed.push({
-          file: item.localName,
-          reason: err instanceof Error ? err.message : String(err),
-        })
-      }
-    }),
-  )
-  return report
+  const items = parsed ? extractRtfAttachments(parsed.attachments) : []
+  return downloadTo(dir, items, fetchFn, usedNames)
 }

@@ -9,6 +9,7 @@ import { call } from '../toolResult'
 import { loginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
 import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
+import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
 import { updateTaskStatus } from '../cli/scripts/updateTaskTfs'
 import { updateDefectReasonTool } from '../cli/scripts/updateDefectReason'
@@ -59,6 +60,21 @@ export function registerTeambitionTools(server: McpServer): void {
       },
     },
     async ({ task, fields, dir }) => call(() => downloadTbFiles({ task, fields, dir })),
+  )
+
+  server.registerTool(
+    'tb_get_task_comments',
+    {
+      description: `拉取 Teambition 任务的评论列表：正文（markdown/富文本，renderMode 区分）、创建人、时间、评论文件附件 fileToken 与富文本内联附件信息。给定 downloadDir 时同时下载评论附件（评论文件 + 富文本内联附件）到该目录并返回落盘路径；评论文件下载需应用开通 tb-core:teambition:work:get 权限，未开通时附件以 skipped 返回（含原因），评论列表不受影响。需要读任务评论区内容/附件时调用；发评论用 tb_add_task_comment。${LOGIN_HINT}`,
+      inputSchema: {
+        task: z.string().describe('任务短编号（形如 LTNQ-19995）'),
+        downloadDir: z
+          .string()
+          .optional()
+          .describe('可选，附件落盘目录；给定时下载评论附件，缺省只拉评论列表'),
+      },
+    },
+    async ({ task, downloadDir }) => call(() => getTaskCommentsForTask({ task, downloadDir })),
   )
 
   server.registerTool(

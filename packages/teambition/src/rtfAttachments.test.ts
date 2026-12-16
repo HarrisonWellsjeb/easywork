@@ -55,7 +55,7 @@ test('extractRtfAttachments：内网地址转公网、fileName* 提取原始文�
   assert.ok(!items[0]!.downloadUrl.includes('-internal.aliyuncs.com'))
 })
 
-test('extractRtfAttachments：无 fileName* 时取 key basename，无名兜底序号，重名去重', () => {
+test('extractRtfAttachments：无 fileName* 时取 key basename，无名兜底序号，重名保留期望名', () => {
   const items = extractRtfAttachments({
     '/d1/设计稿.png': 'https://oss.example.com/d1/设计稿.png?sig=1',
     '/d2/设计稿.png': 'https://oss.example.com/d2/设计稿.png?sig=2',
@@ -63,7 +63,7 @@ test('extractRtfAttachments：无 fileName* 时取 key basename，无名兜底�
   })
   assert.deepEqual(
     items.map((i) => i.localName),
-    ['设计稿.png', '设计稿-1.png', 'attachment-3'],
+    ['设计稿.png', '设计稿.png', 'attachment-3'],
   )
 })
 

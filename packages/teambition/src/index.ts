@@ -33,10 +33,19 @@ export {
   parseRtfValueToken,
   extractRtfAttachments,
   downloadRtfAttachments,
+  downloadTo,
   type ParsedRtfValueToken,
   type RtfDownloadItem,
   type RtfDownloadReport,
 } from './rtfAttachments'
+export {
+  getTaskComments,
+  getCommentFileDownloadInfos,
+  downloadCommentAttachments,
+  parseCommentContent,
+  type TbTaskComment,
+  type CommentFileDownloadItem,
+} from './comments'
 export { getUserToken, saveUserToken, type UserTokenFile } from './userToken'
 export type { TbTaskTfsNode, TbTaskTfsListItem, TbRtfRenderEntry } from './types'
 export type { TbTestStep, TbTestcase, TbTestplan } from './testcaseTypes'
