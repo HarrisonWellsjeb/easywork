@@ -17,9 +17,49 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 安装与接入
 
-npm 包：`easywork-mcp`（Node ≥20）。MCP 协议只定义传输（stdio / Streamable HTTP），不定义安装；stdio server 的标准形态是**包管理器一次性安装为本地命令、宿主配置直接指向该命令**，`npx` 只是「免安装即跑」的便利层。接入（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
+### 远程接入（推荐）：一条 URL，零安装
 
-### 方式一（推荐）：全局安装 + bin 直启
+前提：管理员已部署 remote server（见下文「remote 部署（管理员）」），并向你发放了个人 token（`ewp_` 开头）。宿主只需配置一条 URL：
+
+**Codex**（写入 `~/.codex/config.toml`）
+
+```bash
+codex mcp add easywork --url http://<host>:3002/mcp
+```
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http easywork http://<host>:3002/mcp
+```
+
+**Cursor**（`~/.cursor/mcp.json`）
+
+```json
+{
+  "mcpServers": {
+    "easywork": { "type": "http", "url": "http://<host>:3002/mcp" }
+  }
+}
+```
+
+**opencode**（`opencode.json`）
+
+```json
+{
+  "mcp": {
+    "easywork": { "type": "remote", "url": "http://<host>:3002/mcp" }
+  }
+}
+```
+
+**首次使用**：宿主会自动弹出授权页，把个人 token 粘贴进去即完成登录，之后长期免管（凭据自动续期）。无需本地安装 Node、无需任何本地配置文件。
+
+> 若宿主的 OAuth 接入有问题，可改用带 token 的 URL：`http://<host>:3002/mcp?token=<个人token>`（需管理员把 server 切到 `personal` 档），或退回本地安装（下节）。
+
+### 本地安装（stdio，备用）
+
+适合无法访问部署服务器、或偏好完全本地运行的场景。npm 包：`easywork-mcp`（Node ≥20），**`EASYWORK_BROKER_URL` 为唯一必配 env**（见下文「首次使用」）。
 
 ```bash
 npm i -g easywork-mcp   # 一次性联网安装；升级/锁版本用 npm i -g easywork-mcp@<version>
@@ -70,19 +110,19 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
 
 > 新版提示：启动后后台检查一次 npm registry（带超时、失败静默、绝不阻塞连接），有新版时在 stderr 打印升级命令；每 6 小时至多真实请求一次（状态存 `<easyworkHome>/update-check.json`）。CI 环境或 `EASYWORK_SKIP_UPDATE_CHECK=1` 时跳过。
 
-### 方式二（快速试用）：npx 免安装
+### 快速试用：npx 免安装（本地 stdio）
 
 ```bash
 npx -y easywork-mcp     # -y 跳过安装确认；建议锁版本如 easywork-mcp@1.0.0
 ```
 
-仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用方式一。
+仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用远程接入或本地安装。
 
-### 方式三（remote）：HTTP 传输（1.0.0 起）
+### remote 部署（管理员）
 
-适合把 MCP server 部署在共享服务器上、多个宿主 agent 远程接入的场景（Streamable HTTP，端点 `/mcp`）。
+把 MCP server 部署在共享服务器上（与 broker 同机，Streamable HTTP，端点 `/mcp`），团队成员按上节「远程接入」使用。
 
-**部署**（与 broker 同机）：
+**部署**：
 
 ```bash
 EASYWORK_TRANSPORT=http \
@@ -101,14 +141,7 @@ node dist/index.js
 - `EASYWORK_AUTH_MODE=static`：全员共享口令（`EASYWORK_HTTP_TOKEN`）。
 - 缺省：无鉴权，仅限完全可信内网。
 
-宿主 OAuth 不兼容时按 `oauth` → `personal` → 方式一（本地安装）逐级回退，均为纯配置切换。浏览器类宿主接入需把其页面 Origin 加入 `EASYWORK_ALLOWED_ORIGINS`（逗号分隔；命令行宿主无此限制）。
-
-**oauth 模式宿主接入**（推荐；无需在 URL 配 token，宿主自动弹窗授权，用户在授权页粘贴个人 ewp_ token 完成登录）：
-
-```bash
-codex mcp add easywork --url http://<host>:3002/mcp
-claude mcp add --transport http easywork http://<host>:3002/mcp
-```
+宿主 OAuth 不兼容时按 `oauth` → `personal` → 本地安装逐级回退，均为纯配置切换。浏览器类宿主接入需把其页面 Origin 加入 `EASYWORK_ALLOWED_ORIGINS`（逗号分隔；命令行宿主无此限制）。
 
 broker 侧需配 `OAUTH_PUBLIC_URL=http://<broker-host>:3001`（必须与 MCP server 的 `EASYWORK_BROKER_URL` 一致），密钥首启自动生成。部署后自检：在 `apps/teambition-oauth-server` 下执行 `tsx scripts/oauth-e2e.ts <broker> <mcp> <ewp_token>` 跑通全流程。
 
