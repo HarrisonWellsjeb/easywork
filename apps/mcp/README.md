@@ -96,12 +96,12 @@ node dist/index.js
 - `EASYWORK_PORT`：监听端口，缺省 3002。
 - `EASYWORK_PUBLIC_URL`：浏览器可达的公网/内网地址，用于 login 回调 redirect_uri。
 - `EASYWORK_BROKER_URL`：照旧，指向 broker。
-- `EASYWORK_AUTH_MODE=oauth`：**推荐**——MCP 规范完整 OAuth 2.1，宿主原生授权弹窗（PKCE + DCR/CIMD 双注册 + RFC 9728 发现），短时效 access token（10min）+ refresh 自动轮换，按人隔离、吊销即断。
-- `EASYWORK_AUTH_MODE=personal`：每人独立接入 token（`?token=` 携带）；宿主 OAuth 实现不标准时的兼容档。
-- `EASYWORK_AUTH_MODE=static`：共享口令（`EASYWORK_HTTP_TOKEN`），全部请求同一 token 池。
-- 缺省无鉴权：任意内网请求可访问，仅限完全可信网络。
+- `EASYWORK_AUTH_MODE=oauth`（推荐）：标准 OAuth 授权——宿主自动弹窗，用户粘贴一次个人 token 即长期免管；凭据按人隔离，管理员吊销即断。
+- `EASYWORK_AUTH_MODE=personal`：每人独立接入 token，URL 以 `?token=` 携带（宿主 OAuth 不兼容时的备选）。
+- `EASYWORK_AUTH_MODE=static`：全员共享口令（`EASYWORK_HTTP_TOKEN`）。
+- 缺省：无鉴权，仅限完全可信内网。
 
-鉴权回退链（均为纯配置切换，代码零改动）：`oauth`（remote）→ `personal`（remote，`?token=`）→ stdio 本地安装（方式一）。协议层由 SDK 协商（MCP 2.0 即 2025-11-25 + 全部历史版本自动降级）；2.0 传输安全要求已内建——无效 `Origin` 回 403（防 DNS rebinding），web 宿主接入需将其 Origin 加入 `EASYWORK_ALLOWED_ORIGINS`（逗号分隔；CLI 宿主无 Origin 不受限）。
+宿主 OAuth 不兼容时按 `oauth` → `personal` → 方式一（本地安装）逐级回退，均为纯配置切换。浏览器类宿主接入需把其页面 Origin 加入 `EASYWORK_ALLOWED_ORIGINS`（逗号分隔；命令行宿主无此限制）。
 
 **oauth 模式宿主接入**（推荐；无需在 URL 配 token，宿主自动弹窗授权，用户在授权页粘贴个人 ewp_ token 完成登录）：
 
@@ -110,7 +110,7 @@ codex mcp add easywork --url http://<host>:3002/mcp
 claude mcp add --transport http easywork http://<host>:3002/mcp
 ```
 
-broker 侧需配 `OAUTH_PUBLIC_URL=http://<broker-host>:3001`（须与 MCP server 的 `EASYWORK_BROKER_URL` 一致，iss 校验依赖）；授权服务器密钥首启自动生成于 broker 机器 `<EASYWORK_HOME>/.as-keys.json`（权限 600）。联调工具：`tsx scripts/oauth-e2e.ts <broker> <mcp> <ewp_token>`（在 apps/teambition-oauth-server 下，20 项断言覆盖 DCR/CIMD→PKCE→token→Bearer→refresh 全流程）。
+broker 侧需配 `OAUTH_PUBLIC_URL=http://<broker-host>:3001`（必须与 MCP server 的 `EASYWORK_BROKER_URL` 一致），密钥首启自动生成。部署后自检：在 `apps/teambition-oauth-server` 下执行 `tsx scripts/oauth-e2e.ts <broker> <mcp> <ewp_token>` 跑通全流程。
 
 **接入 token 发放/吊销**（在 broker 机器本地执行，管理动作不上网）：
 
@@ -129,11 +129,11 @@ codex mcp add easywork --url 'http://<host>:3002/mcp?token=<个人token>'
 claude mcp add --transport http easywork 'http://<host>:3002/mcp?token=<个人token>'
 ```
 
-**会话语义**：
+**使用语义**：
 
-- 上游平台凭据仅存内存（按用户隔离，同人多宿主共享、跨人互不可见），磁盘零凭据；server 重启后需重新 login。
-- login 为两步式：首次调用返回 `authorizeUrl`，交用户在浏览器打开完成授权；完成后携带返回的 `loginId` 再次调用同一工具确认。stdio 模式仍是单步自动完成。
-- 接入鉴权与上游凭据分层：ewp_ 个人 token 只标识「谁在接入」（oauth 模式下作为授权页登录凭证），吊销即失去访问权与刷新能力，不影响他人。
+- 各平台的登录态（Teambition / GitLab / Figma / 钉钉）由用户 `*_login` 自行授权，凭据只存内存、不落盘；server 重启后需重新 login。
+- remote 模式 login 为两步式：首次调用返回 `authorizeUrl` 交给用户在浏览器完成授权，然后携带返回的 `loginId` 再次调用确认；stdio 模式仍是单步自动完成。
+- 个人 token（ewp_）只用于标识接入身份，吊销后该用户立即失去访问权，不影响他人。
 
 **编排指南**：宿主 agent 读取 MCP resource `orchestration://guide`（name `agent-orchestration`，text/markdown），获取 MR 流程 / commit 门禁 / Figma 路由等跨工具编排指引（内容同 `docs/agent-orchestration.md`）。
 
