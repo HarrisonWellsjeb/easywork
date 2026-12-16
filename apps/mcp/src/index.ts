@@ -17,6 +17,7 @@ import { registerCommitTools } from './domains/commit'
 import { registerFigmaTools } from './domains/figma'
 import { registerDingtalkTools } from './domains/dingtalk'
 import { registerOpsTools } from './domains/ops'
+import { checkForUpdate } from './cli/utils/versionCheck'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -45,6 +46,10 @@ export function createMcpServer(): McpServer {
 async function main(): Promise<void> {
   const server = createMcpServer()
   await server.connect(new StdioServerTransport())
+  // 新版本自检：异步 best-effort（带超时、失败静默），不阻塞、不影响 MCP 通信；提示走 stderr。
+  void checkForUpdate({ currentVersion: readVersion() }).then((r) => {
+    if (r.notice) console.error(r.notice)
+  })
 }
 
 /** 判断当前模块是否作为可执行入口运行（兼容 npx / 全局 bin 软链） */

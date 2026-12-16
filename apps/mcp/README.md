@@ -6,24 +6,38 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 工具总览
 
-| 域         | 工具                                                                                                                     | 说明                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写 |
-| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread` | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
-| review     | `review_save_report` / `review_check_gate`                                                                               | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检                    |
-| commit     | `commit_create`                                                                                                          | 按公司规范组装 commit message 并提交已暂存改动                                        |
-| figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                 | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
-| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                        | 登录、钉钉文档导出 Markdown                                                           |
-| ops        | `deploy_queryx`                                                                                                          | SSH 到指定服务器重建 queryx 服务                                                      |
+| 域         | 工具                                                                                                                                                         | 说明                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写  |
+| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                     | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
+| review     | `review_save_report` / `review_check_gate`                                                                                                                   | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检                    |
+| commit     | `commit_create`                                                                                                                                              | 按公司规范组装 commit message 并提交已暂存改动                                        |
+| figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                     | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
+| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                            | 登录、钉钉文档导出 Markdown                                                           |
+| ops        | `deploy_queryx`                                                                                                                                              | SSH 到指定服务器重建 queryx 服务                                                      |
 
 ## 安装与接入
 
-npm 包：`easywork-mcp`（Node ≥20），`npx -y easywork-mcp` 即可启动（`-y` 跳过 npx 的安装确认，stdio 下缺失会卡住；可加版本号如 `easywork-mcp@0.2.1` 锁定行为）。各宿主配置示例（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
+npm 包：`easywork-mcp`（Node ≥20）。MCP 协议只定义传输（stdio / Streamable HTTP），不定义安装；stdio server 的标准形态是**包管理器一次性安装为本地命令、宿主配置直接指向该命令**，`npx` 只是「免安装即跑」的便利层。接入（**`EASYWORK_BROKER_URL` 为唯一必配 env**，见下文「首次使用」）：
+
+### 方式一（推荐）：全局安装 + bin 直启
+
+```bash
+npm i -g easywork-mcp   # 一次性联网安装；升级/锁版本用 npm i -g easywork-mcp@<version>
+```
+
+优先用各宿主的标准 CLI 注册（`"$(which easywork-mcp)"` 会把绝对路径写进宿主配置，规避 nvm 等版本管理器的 bin 目录不在 GUI 宿主进程 PATH 里的问题）：
 
 **Claude Code**
 
 ```bash
-claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- npx -y easywork-mcp
+claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- "$(which easywork-mcp)"
+```
+
+**Codex**（写入 `~/.codex/config.toml`）
+
+```bash
+codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -- "$(which easywork-mcp)"
 ```
 
 **Cursor**（`~/.cursor/mcp.json`）
@@ -32,21 +46,11 @@ claude mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 
 {
   "mcpServers": {
     "easywork-mcp": {
-      "command": "npx",
-      "args": ["-y", "easywork-mcp"],
+      "command": "/absolute/path/to/bin/easywork-mcp",
       "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
     }
   }
 }
-```
-
-**Codex**（`~/.codex/config.toml`）
-
-```toml
-[mcp_servers.easywork-mcp]
-command = "npx"
-args = ["-y", "easywork-mcp"]
-env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
 ```
 
 **opencode**（`opencode.json`）
@@ -56,14 +60,24 @@ env = { EASYWORK_BROKER_URL = "http://<broker-host>:3001" }
   "mcp": {
     "easywork-mcp": {
       "type": "local",
-      "command": ["npx", "-y", "easywork-mcp"],
+      "command": ["/absolute/path/to/bin/easywork-mcp"],
       "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
     }
   }
 }
 ```
 
-**通用**：任何支持 stdio MCP server 的客户端，command = `npx -y easywork-mcp`，env 注入 `EASYWORK_BROKER_URL`。
+**通用**：任何支持 stdio MCP server 的客户端，command = 本机 `easywork-mcp` bin 绝对路径，env 注入 `EASYWORK_BROKER_URL`。
+
+> 新版提示：启动后后台检查一次 npm registry（带超时、失败静默、绝不阻塞连接），有新版时在 stderr 打印升级命令；每 6 小时至多真实请求一次（状态存 `<easyworkHome>/update-check.json`）。CI 环境或 `EASYWORK_SKIP_UPDATE_CHECK=1` 时跳过。
+
+### 方式二（快速试用）：npx 免安装
+
+```bash
+npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建议锁版本如 easywork-mcp@0.9.1
+```
+
+仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用方式一。
 
 > 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
 
