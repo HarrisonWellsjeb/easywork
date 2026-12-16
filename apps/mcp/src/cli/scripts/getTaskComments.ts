@@ -1,39 +1,28 @@
 /**
- * getTaskComments — 拉取 Teambition 任务评论（正文 markdown/html、创建人、时间、附件信息），
- * 可选下载评论附件（评论文件 + 富文本内联附件）到本地目录。
+ * getTaskComments — 拉取 Teambition 任务评论（正文 markdown/html、创建人、时间、附件信息）。
  *
- * 评论文件下载走 /v3/work/query 换签名链接，需应用开通 tb-core:teambition:work:get；
- * 未开通时附件以 skipped 返回（含原因），评论列表不受影响。
+ * 原子工具：只拉评论列表，附件信息（fileToken 等）作为评论字段直接返回，不落盘；
+ * 附件下载由调用方按 fileToken 自行处理。
  */
-import { getTaskDetail, getTaskComments, downloadCommentAttachments } from '@easywork/teambition'
-import type { TbTaskComment, RtfDownloadReport } from '@easywork/teambition'
-import { resolve } from 'node:path'
+import { getTaskDetail, getTaskComments } from '@easywork/teambition'
+import type { TbTaskComment } from '@easywork/teambition'
 
 /** getTaskComments options。 */
 export interface GetTaskCommentsOptions {
   /** 必填。任务短编号（形如 LTNQ-19995） */
   task: string
-  /** 可选。附件落盘目录；给定时下载评论文件与富文本附件，缺省只拉评论列表 */
-  downloadDir?: string
 }
 
-/** getTaskComments 返回（评论列表 + 附件下载报告）。 */
+/** getTaskComments 返回（评论列表）。 */
 export interface GetTaskCommentsResult {
   taskId: string
   /** 评论数 */
   count: number
   comments: TbTaskComment[]
-  dir?: string
-  /** 评论文件附件下载报告（仅 downloadDir 给定时） */
-  files?: RtfDownloadReport
-  /** 富文本内联附件下载报告（仅 downloadDir 给定时） */
-  inline?: RtfDownloadReport
-  /** 未能下载的附件与原因（如应用未开通 work:get 权限） */
-  skipped?: Array<{ file: string; reason: string }>
 }
 
 /**
- * 拉取任务评论：短编号换 taskId → 活动流拉全部评论 →（可选）下载附件。
+ * 拉取任务评论：短编号换 taskId → 活动流拉全部评论。
  * 过程信息走 stderr；结果以返回值交给域层。
  * @param options 见 GetTaskCommentsOptions
  */
@@ -56,17 +45,5 @@ export async function getTaskCommentsForTask(
   const comments = await getTaskComments(taskId)
   console.error(`评论数 : ${comments.length}`)
 
-  const result: GetTaskCommentsResult = { taskId, count: comments.length, comments }
-  if (options.downloadDir !== undefined && String(options.downloadDir).trim() !== '') {
-    const dir = resolve(String(options.downloadDir))
-    result.dir = dir
-    const report = await downloadCommentAttachments(comments, dir)
-    result.files = report.files
-    result.inline = report.inline
-    result.skipped = report.skipped
-    console.error(
-      `附件   : 文件 ${report.files.downloaded.length} / 内联 ${report.inline.downloaded.length} / 跳过 ${report.skipped.length}`,
-    )
-  }
-  return result
+  return { taskId, count: comments.length, comments }
 }

@@ -1,9 +1,5 @@
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { getTaskDetail, searchScenarioFieldConfig } from '@easywork/teambition'
 import { buildTaskUrl } from '../utils/buildTaskUrl'
-import { resolveWorkflowRoot } from '../utils/projectRoot'
-import { taskFilePath, ensureMetaDir } from '../utils/taskMeta'
 
 /** 只保留需要的字段，其余丢弃，避免上下文浪费 */
 interface PickedTask {
@@ -37,18 +33,16 @@ const pickFields = (task: Record<string, unknown>): PickedTask => {
 export interface GetTbTasksOptions {
   /** 必填。逗号分隔的任务短编号列表（如 LTNQ-19995,LTNQ-19996） */
   shortIds: string
-  /** 可选。为 true 时按短编号写入 workflow/<shortId>/task.json（一任务一目录），否则返回结果对象 */
-  out?: boolean
 }
 
 /**
  * 查询 Teambition 任务详情：提取白名单字段、映射任务类型名（sfcName）并拼接前台链接。
+ * 原子工具：查询后直接返回数据，不落盘。
  * @param options.shortIds 必填，逗号分隔的短编号
- * @param options.out 可选，写入文件模式开关
- * @returns 不带 out：单任务返回对象、多任务返回数组；带 out：{ written: string[] }（写入的文件路径）或 { skipped: string[] }（未命中的短编号）
+ * @returns 单任务返回对象、多任务返回数组
  */
 export async function getTbTasks(options: GetTbTasksOptions): Promise<unknown> {
-  const { shortIds: shortIdsRaw, out } = options
+  const { shortIds: shortIdsRaw } = options
 
   // 1. 必填校验
   if (shortIdsRaw === undefined || shortIdsRaw === null) {
@@ -106,36 +100,6 @@ export async function getTbTasks(options: GetTbTasksOptions): Promise<unknown> {
     console.error(`未匹配到任务类型的 sfcId：${[...missing].join(', ')}`)
   }
 
-  // 7. 输出
-  //    带 out 时：一个 shortId 一个文件，文件内容为该任务对象（不套数组）；
-  //               未命中该 shortId 的文件不生成，并在 stderr 提示。
-  //    不带 out 时：返回结果，单任务输出对象、多任务输出数组。
-  if (out) {
-    // 固定写入插件根目录下的 workflow/<shortId>/，一个 shortId 一个子目录（流程实例）
-    const outDir = resolveWorkflowRoot()
-    // shortId（如 LTNQ-19995）的数字部分等于任务的 uniqueId（如 19995），
-    // 按数字对齐，不依赖后端是否返回 shortId/前缀，也不受返回顺序影响
-    const byNumber = new Map<string, (typeof result)[number]>(
-      tasks.map((raw, i) => [String(raw.uniqueId), result[i]]),
-    )
-    const written: string[] = []
-    for (const shortId of shortIds) {
-      const num = shortId.split('-').pop()!
-      const item = byNumber.get(num)
-      if (!item) {
-        console.error(`未命中 ${shortId}，跳过写文件`)
-        continue
-      }
-      const taskDir = resolve(outDir, shortId)
-      mkdirSync(taskDir, { recursive: true })
-      ensureMetaDir(taskDir)
-      const file = taskFilePath(taskDir, 'task.json')
-      writeFileSync(file, JSON.stringify(item, null, 2) + '\n', 'utf8')
-      written.push(file)
-      console.error(`已写入：${file}`)
-    }
-    return { written }
-  }
-
+  // 7. 返回结果（单任务输出对象、多任务输出数组）
   return result.length === 1 ? result[0] : result
 }

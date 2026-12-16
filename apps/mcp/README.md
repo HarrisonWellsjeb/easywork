@@ -10,8 +10,8 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
 | teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写  |
 | gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                     | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
-| review     | `review_save_report` / `review_check_gate`                                                                                                                   | code review 报告落盘（项目 `.yunqudev/reviews/`）+ commit 门禁预检                    |
-| commit     | `commit_create`                                                                                                                                              | 按公司规范组装 commit message 并提交已暂存改动                                        |
+| review     | `review_check_report`                                                                                                                                        | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）               |
+| commit     | `commit_compose`                                                                                                                                             | 按公司规范组装 commit message 文本（纯组装，不执行 git）                              |
 | figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                     | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
 | dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                            | 登录、钉钉文档导出 Markdown                                                           |
 | ops        | `deploy_queryx`                                                                                                                                              | SSH 到指定服务器重建 queryx 服务                                                      |
@@ -79,6 +79,40 @@ npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建
 
 仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用方式一。
 
+### 方式三（remote）：HTTP 传输
+
+适合把 MCP server 部署在共享服务器上、多个宿主 agent 远程接入的场景（Streamable HTTP，端点 `/mcp`）。
+
+**部署**（与 broker 同机）：
+
+```bash
+EASYWORK_TRANSPORT=http \
+EASYWORK_PUBLIC_URL=http://<host>:3002 \
+EASYWORK_BROKER_URL=http://<broker-host>:3001 \
+node dist/index.js
+```
+
+- `EASYWORK_TRANSPORT=http`：启用 HTTP 传输（缺省 stdio）。
+- `EASYWORK_PORT`：监听端口，缺省 3002。
+- `EASYWORK_PUBLIC_URL`：浏览器可达的公网/内网地址，用于 login 回调 redirect_uri。
+- `EASYWORK_BROKER_URL`：照旧，指向 broker。
+
+**宿主接入**：
+
+```bash
+# codex
+codex mcp add easywork --url http://<host>:3002/mcp
+# claude
+claude mcp add --transport http easywork http://<host>:3002/mcp
+```
+
+**会话语义**：
+
+- token 仅存当前 HTTP 会话内存，磁盘零凭据；server 重启或会话结束后需重新 login。
+- login 为两步式：首次调用返回 `authorizeUrl`，交用户在浏览器打开完成授权；完成后携带返回的 `loginId` 再次调用同一工具确认。stdio 模式仍是单步自动完成。
+
+**编排指南**：宿主 agent 读取 MCP resource `orchestration://guide`（name `agent-orchestration`，text/markdown），获取 MR 流程 / commit 门禁 / Figma 路由等跨工具编排指引（内容同 `docs/agent-orchestration.md`）。
+
 > 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
 
 ## 首次使用
@@ -94,18 +128,18 @@ npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建
 
 存储位置可用 `EASYWORK_HOME` 环境变量覆盖（CI/多环境隔离）。
 
-## commit 门禁机制
+## commit 门禁
 
-`commit_create` 提交前强制校验最新 review 报告（`review_save_report` 落盘于项目 `.yunqudev/reviews/`）：
+提交前须满足（用 `review_check_report` 校验，工具只校验入参报告）：
 
-1. 报告存在（对 `git diff --cached` 做过 review）
+1. review 报告已由调用方写入项目 `.yunqudev/reviews/`（对 staged 改动做过 review）
 2. `reviewedFiles` 覆盖全部 staged 文件
 3. 无未解决的 P0/P1 问题
 4. 前端项目需含 TDD 证据（`tdd.applied=true` + evidence）或豁免（`applied=false` + exemptReason）
 
-`review_check_gate` 可在提交前预检同一套门禁（只查询不拦截）。
+git 提交（git commit）由调用方执行；message 用 `commit_compose` 组装。
 
-典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → `review_save_report` → `commit_create` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
+典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → 报告写入 `.yunqudev/reviews/` → `review_check_report` 校验 → `commit_compose` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
 
 ## Figma 设计稿还原
 

@@ -2,7 +2,6 @@
 // 拉取指定 MR 的所有评审 threads（过滤系统消息，默认只返回 unresolved）。原子工具：MR iid 显式传参。
 // CLI 调试用法: node getMrThreads.js --mr-iid <iid> [--include-resolved]
 import { getMergeRequestDiscussions, getMergeRequest } from '@easywork/gitlab'
-import { resolveGitlabProjectId } from '../utils/getGitlabProjectId'
 import { filterUnresolvedThreads } from '../utils/filterThreads'
 
 /** MR thread 概要条目（来自 filterUnresolvedThreads）。 */
@@ -11,11 +10,13 @@ type Thread = { resolved?: boolean }
 /**
  * 拉取指定 MR 的评审 threads 核心函数。
  * @param args 入参对象
+ * @param args.projectId GitLab 项目 ID（URL 编码的项目全路径）
  * @param args.mrIid MR 的 iid
  * @param args.includeResolved 是否包含已 resolve 的 threads（默认 false）
  * @returns { mr, threads, total, unresolved }
  */
 export async function getMrThreads(args: {
+  projectId: string
   mrIid: number
   includeResolved?: boolean
 }): Promise<unknown> {
@@ -24,7 +25,7 @@ export async function getMrThreads(args: {
   }
   const mrIid = Number(args.mrIid)
   const includeResolved = args.includeResolved === true
-  const projectId = resolveGitlabProjectId()
+  const projectId = args.projectId
 
   console.error(`projectId : ${projectId}`)
   console.error(`mrIid    : ${mrIid}`)

@@ -4,20 +4,17 @@
  *
  * 用法：node figmaToCode.js <figmaUrl>
  *
- * 管道：request 拿完整节点树 → loadRegistry → simplifyTree → serializeTree → stdout JSON。
- * 确定性部分（映射/黑盒/散装转换/序列化）全在此完成，不调 LLM。
+ * 管道：request 拿完整节点树 → loadRegistry → simplifyTree → serializeTree → 返回 { tsx, meta, ir }。
+ * 确定性部分（映射/黑盒/散装转换/序列化）全在此完成，不调 LLM；全部产物以内容形式返回，不落盘。
  */
 import { request } from '@easywork/figma'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { loadRegistry, loadLayoutConfig, loadTextConfig } from '../utils/figmaRegistry'
-import { simplifyTree, type SimplifiedNode } from '../utils/figmaSimplify'
+import { simplifyTree } from '../utils/figmaSimplify'
 import { serializeTree, type SerializeResult } from '../utils/figmaJsxSerializer'
-import { detectRepeatGroups } from '../utils/figmaRepeatDetect'
+import { detectRepeatGroups, type RepeatGroup } from '../utils/figmaRepeatDetect'
 import { extractIrFrame } from '../utils/figmaIrExtract'
 import type { FigmaComponentsMap, FigmaComponentSetsMap } from '../utils/figmaIr'
-import { resolveProjectRoot } from '../utils/projectRoot'
-import { isPrototypeFolder, loadNodeTree, normalizeNodeIdDash } from '../utils/figmaCache'
+import { isPrototypeFolder, loadNodeTree } from '../utils/figmaCache'
 
 /** 解析 Figma URL → { fileKey, nodeId }。 */
 export function parseFigmaUrl(input: string): { fileKey: string; nodeId: string } {
@@ -68,7 +65,7 @@ export async function loadFigmaNodeTree(
   if (isPrototypeFolder(folderName)) {
     throw new Error(
       `该文件所在文件夹为「${folderName}」，属于原型，不做代码转换。` +
-        `请用 figma_prototype_analyze 提取需求注释，并提供设计稿链接后用 figma_to_code。`,
+        `请用 figma_analyze 提取需求注释，并提供设计稿链接后用 figma_to_code。`,
     )
   }
   return {
@@ -90,13 +87,25 @@ export function shouldSplitFrames(root: Record<string, unknown>): boolean {
   return children.filter((c) => String(c.type ?? '') === 'FRAME').length >= 2
 }
 
+/** 单画板的伴随元信息（统计 + 组件名 + imports + 未解析节点）。 */
+interface FrameMeta {
+  componentName: string
+  imports: string[]
+  unresolved: SerializeResult['unresolved']
+  figmaName: string
+  resolvedNodes: number
+  unresolvedNodes: number
+  repeatGroups?: RepeatGroup[]
+  /** 画板不可见等生成失败原因。 */
+  error?: string
+}
+
 /**
- * 核心入口：解析 Figma URL 并生成 React JSX 代码。
+ * 核心入口：解析 Figma URL 并生成 React JSX 代码（确定性脚本转换，非 AI 生成）。
  * 画板感知：传入节点是 CANVAS / SECTION 或直接子节点含多个 FRAME 时按画板拆分，
- * 每个画板生成独立 .tsx + meta；非 FRAME 顶层子节点（如参考截图）跳过并列入 meta.skipped。
+ * 每个画板独立输出 tsx + meta；非 FRAME 顶层子节点（如参考截图）跳过并列入 skipped。
  * @param input Figma 设计稿 URL（须含 /design/<fileKey>/ 与 node-id）
- * @returns 单画板（未拆分）时 { tsx, metaFile, meta } 或 fallback { tsxSource, ... }；
- *          拆分时 { frames, outputs: [{ frameId, frameName, tsx, metaFile }], skipped }
+ * @returns 单画板（未拆分）时 { tsx, meta, ir? }；拆分时 { frames, outputs: [{ frameId, frameName, tsx, meta }], skipped? }
  */
 export async function figmaToCode(input: string): Promise<unknown> {
   if (!input) throw new Error('缺少参数：必须传入 Figma URL')
@@ -120,14 +129,6 @@ export async function figmaToCode(input: string): Promise<unknown> {
   // 3. 画板拆分判定
   const rootRaw = root as Record<string, unknown>
   const split = shouldSplitFrames(rootRaw)
-  const outDir = resolve(
-    resolveProjectRoot(),
-    '.yunqudev',
-    'figma',
-    fileKey,
-    normalizeNodeIdDash(nodeId),
-    'code',
-  )
 
   if (split) {
     const children = ((rootRaw.children as Record<string, unknown>[] | undefined) ?? []).filter(
@@ -137,7 +138,6 @@ export async function figmaToCode(input: string): Promise<unknown> {
     const skipped = children
       .filter((c) => String(c.type ?? '') !== 'FRAME')
       .map((c) => ({ id: String(c.id), name: String(c.name ?? ''), type: String(c.type ?? '') }))
-    mkdirSync(outDir, { recursive: true })
     const outputs = frameNodes.map((frame) => {
       const frameId = String(frame.id)
       const simplified = simplifyTree(frame, registry, layout)
@@ -145,16 +145,22 @@ export async function figmaToCode(input: string): Promise<unknown> {
         simplified === null
           ? ({ tsx: '', imports: [], unresolved: [] } as SerializeResult)
           : serializeTree(simplified, textComponent)
-      const meta = {
+      const componentName = toComponentName(String(frame.name ?? ''), frameId.replace(/:/g, '-'))
+      const meta: FrameMeta = {
+        componentName,
+        imports: result.imports,
+        unresolved: result.unresolved,
         figmaName: String(frame.name ?? ''),
         resolvedNodes: simplified ? countResolved(simplified) : 0,
         unresolvedNodes: result.unresolved.length,
         ...(simplified ? {} : { error: '画板不可见' }),
       }
-      const componentName = toComponentName(String(frame.name ?? ''), frameId.replace(/:/g, '-'))
-      const frameDir = resolve(outDir, normalizeNodeIdDash(frameId))
-      const paths = writeArtifacts(frameDir, frameId, simplified, result, meta, componentName)
-      return { frameId, frameName: String(frame.name ?? ''), tsx: paths.tsx, metaFile: paths.meta }
+      return {
+        frameId,
+        frameName: String(frame.name ?? ''),
+        tsx: buildTsxSource(result.imports, result.tsx, componentName),
+        meta,
+      }
     })
     return {
       frames: frameNodes.map((f) => ({
@@ -170,119 +176,35 @@ export async function figmaToCode(input: string): Promise<unknown> {
   // 4. 单画板（未拆分）路径：瘦身为根节点本身
   const simplified = simplifyTree(rootRaw, registry, layout)
   if (!simplified) {
-    return { tsx: '', imports: [], unresolved: [], meta: { error: '根节点不可见' } }
+    return { tsx: '', meta: { error: '根节点不可见' } }
   }
   const result = serializeTree(simplified, textComponent)
 
-  // 5. IR 产物落盘（确定性事实提取，供宿主 agent 做语义选型）：
-  //    `ir-<nodeId>.json`（IR 树）— LLM 结合组件库清单与 _conventions 决策出
-  //    `semantic-<nodeId>.json`（语义树）后，可用 figmaIrRender 渲染回 TSX。
-  let irFile: string | null = null
+  // 5. IR 产物（确定性事实提取，供宿主 agent 做语义选型）：LLM 结合组件库清单与
+  //    _conventions 决策出语义树后，可用 figmaIrRender 渲染回 TSX。
+  let ir: unknown = null
   try {
-    const irFrame = extractIrFrame(rootRaw, components, componentSets)
-    if (irFrame) {
-      mkdirSync(outDir, { recursive: true })
-      irFile = resolve(outDir, 'ir.json')
-      writeFileSync(irFile, JSON.stringify(irFrame, null, 2) + '\n', 'utf8')
-    }
+    ir = extractIrFrame(rootRaw, components, componentSets)
   } catch (err) {
-    process.stderr.write(`IR 落盘失败（非阻断）：${(err as Error).message}\n`)
+    process.stderr.write(`IR 提取失败（非阻断）：${(err as Error).message}\n`)
   }
 
-  // 6. 中间产物落盘——stdout 不稳定可能被截断，通过文件交接给 AI
   const repeatGroups = detectRepeatGroups(simplified)
-  const meta = {
-    figmaName: rootRaw.name,
+  const componentName = toComponentName(String(rootRaw.name ?? ''), nodeId.replace(/:/g, '-'))
+  const meta: FrameMeta = {
+    componentName,
+    imports: result.imports,
+    unresolved: result.unresolved,
+    figmaName: String(rootRaw.name ?? ''),
     resolvedNodes: countResolved(simplified),
     unresolvedNodes: result.unresolved.length,
     ...(repeatGroups.length > 0 ? { repeatGroups } : {}),
   }
-  const componentName = toComponentName(String(rootRaw.name ?? ''), normalizeNodeIdDash(nodeId))
-  let paths: { tsx: string; meta: string } | null = null
-  try {
-    mkdirSync(outDir, { recursive: true })
-    paths = writeArtifacts(outDir, nodeId, simplified, result, meta, componentName)
-    process.stderr.write(`中间产物已落盘到：${outDir}\n`)
-  } catch (err) {
-    process.stderr.write(`中间产物落盘失败（非阻断）：${(err as Error).message}\n`)
-  }
-
-  // 7. 输出：落盘成功则返回 .tsx 路径 + 伴随 meta JSON 路径；落盘失败则 fallback 全量返回源码
-  if (paths) {
-    return {
-      tsx: paths.tsx,
-      metaFile: paths.meta,
-      meta,
-      ...(irFile ? { irFile } : {}),
-    }
-  }
   return {
-    tsxSource: buildTsxSource(result.imports, result.tsx, componentName),
-    componentName,
-    imports: result.imports,
-    unresolved: result.unresolved,
+    tsx: buildTsxSource(result.imports, result.tsx, componentName),
     meta,
-    ...(irFile ? { irFile } : {}),
+    ...(ir ? { ir } : {}),
   }
-}
-
-/**
- * 写单个节点的三份产物（tree JSON / code tsx / meta JSON）到指定目录。
- * 文件名不带 id 前缀——目录已按 <fileKey>/<nodeId>/（拆分时按画板 id）锚定。
- * @param outDir 输出目录
- * @param _nodeId 冒号格式 nodeId（保留签名兼容，文件名不再使用）
- * @returns { tree, tsx, meta } 文件绝对路径
- */
-function writeArtifacts(
-  outDir: string,
-  _nodeId: string,
-  simplified: SimplifiedNode | null,
-  code: SerializeResult,
-  meta: Record<string, unknown>,
-  componentName: string,
-): { tree: string; tsx: string; meta: string } {
-  mkdirSync(outDir, { recursive: true })
-  const treeArtifact = resolve(outDir, 'figma-tree.json')
-  const tsxArtifact = resolve(outDir, 'figma-code.tsx')
-  const metaArtifact = resolve(outDir, 'figma-meta.json')
-  if (simplified) {
-    writeFileSync(treeArtifact, JSON.stringify(simplified, null, 2) + '\n', 'utf8')
-  }
-  writeFileSync(tsxArtifact, buildTsxSource(code.imports, code.tsx, componentName), 'utf8')
-  writeFileSync(
-    metaArtifact,
-    JSON.stringify(
-      { componentName, imports: code.imports, unresolved: code.unresolved, meta },
-      null,
-      2,
-    ) + '\n',
-    'utf8',
-  )
-  return { tree: treeArtifact, tsx: tsxArtifact, meta: metaArtifact }
-}
-
-/**
- * 把 figma-to-react 中间产物落盘到指定目录（dumpFigmaArtifacts，保留旧签名供外部调用）。
- * - `figma-tree.json`：simplifyTree 产出的 SimplifiedNode 树
- * - `figma-code.tsx`：**完整可运行的组件文件**（import 块 + export default function + 序列化 jsx）
- * - `figma-meta.json`：伴随元信息（componentName / imports / unresolved / meta），供 AI 处理未解析节点
- * @param taskDir 输出目录（直接使用，不再加 figma-out 子目录）
- * @param nodeId 冒号格式 nodeId（如 781:21071，保留签名兼容）
- * @param simplified simplifyTree 产出的树
- * @param code serializeTree 产出的结果（tsx / imports / unresolved）
- * @param meta 统计 meta（figmaName / resolvedNodes / unresolvedNodes / repeatGroups）
- * @param componentName 派生的组件名（写入函数声明）
- */
-export function dumpFigmaArtifacts(
-  taskDir: string,
-  nodeId: string,
-  simplified: SimplifiedNode,
-  code: SerializeResult,
-  meta: Record<string, unknown>,
-  componentName: string,
-): { tsxArtifact: string; metaArtifact: string; treeArtifact: string } {
-  const r = writeArtifacts(taskDir, nodeId, simplified, code, meta, componentName)
-  return { tsxArtifact: r.tsx, metaArtifact: r.meta, treeArtifact: r.tree }
 }
 
 /**

@@ -4,15 +4,13 @@
  *
  * figmaAnalyze：解析链接 → 缓存层拿节点树 + folder_name →
  *   - 原型（folder_name 含「原型」）：提取子树内全部 Dev Mode 注释（annotations）
- *     及关联节点位置（id / 坐标 / 父链），产出需求变更说明 → type: 'prototype'
+ *     及关联节点位置（id / 坐标 / 父链），并生成需求变更说明 markdown → type: 'prototype'
  *   - 设计稿：画板清单 + 结构摘要（类型统计 / 文本预览）→ type: 'design'
- * 结构化返回两种形态，落盘分别进 prototype/ 与 design/。
+ * 结构化结果直接返回，不落盘。
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { request } from '@easywork/figma'
-import { isPrototypeFolder, loadNodeTree, normalizeNodeIdDash } from '../utils/figmaCache'
-import { resolveProjectRoot } from '../utils/projectRoot'
+import { parseFigmaUrl } from './figmaToCode'
+import { isPrototypeFolder, loadNodeTree } from '../utils/figmaCache'
 
 /** 注释条目（含关联节点位置）。 */
 export interface AnnotationEntry {
@@ -58,8 +56,8 @@ export interface AnalyzeResult {
   annotations: AnnotationEntry[]
   /** 设计稿形态：画板摘要；原型形态为空数组。 */
   frames: FrameSummaryEntry[]
-  /** 产物落盘路径（原型为 annotations.json + summary.md；设计稿为 summary.json）。 */
-  artifacts: string[]
+  /** 原型形态：需求变更说明 markdown 内容；设计稿形态缺省。 */
+  summary?: string
 }
 
 /** 分析入参。 */
@@ -97,6 +95,29 @@ export function collectAnnotations(root: Record<string, unknown>): AnnotationEnt
   return out
 }
 
+/** 生成原型需求变更说明 markdown（注释逐条附父链与坐标）。 */
+function buildPrototypeSummary(
+  url: string,
+  rootName: string,
+  folderName: string,
+  annotations: AnnotationEntry[],
+): string {
+  return [
+    `# 原型需求说明 — ${rootName}`,
+    '',
+    `来源：${url}`,
+    `文件夹：${folderName}`,
+    '',
+    ...annotations.flatMap((a, i) => [
+      `## ${i + 1}. ${a.parentChain.join(' / ')}`,
+      `- 节点：${a.nodeName}（${a.nodeType}，id=${a.nodeId}${a.box ? `，@(${Math.round(a.box.x)},${Math.round(a.box.y)}) ${Math.round(a.box.width)}×${Math.round(a.box.height)}` : ''}）`,
+      '',
+      a.label,
+      '',
+    ]),
+  ].join('\n')
+}
+
 /** 生成子节点类型统计与文本预览。 */
 export function summarizeFrame(node: Record<string, unknown>): FrameSummaryEntry {
   const box = node.absoluteBoundingBox as
@@ -131,7 +152,7 @@ export function listFrameSummaries(root: Record<string, unknown>): FrameSummaryE
 }
 
 /**
- * 分析 Figma 链接：按 folder_name 自动路由原型/设计稿两种产出。
+ * 分析 Figma 链接：按 folder_name 自动路由原型/设计稿两种产出，结果直接返回不落盘。
  * @param opts url
  * @param fetcher 请求函数（默认真实 Figma API，测试注入用）
  */
@@ -140,47 +161,15 @@ export async function figmaAnalyze(
   fetcher: typeof request = request,
 ): Promise<AnalyzeResult> {
   if (!opts.url) throw new Error('缺少参数：必须传入 Figma URL')
-  const { parseFigmaUrl } = await import('./figmaToCode')
   const { fileKey, nodeId } = parseFigmaUrl(opts.url)
   const { tree, folderName, version } = await loadNodeTree(fileKey, nodeId, fetcher)
   if (!tree.document) throw new Error('未找到目标节点')
 
   const rootName = String(tree.document.name ?? '')
-  const baseDir = resolve(
-    resolveProjectRoot(),
-    '.yunqudev',
-    'figma',
-    fileKey,
-    normalizeNodeIdDash(nodeId),
-  )
 
   if (isPrototypeFolder(folderName)) {
     // ── 原型：annotations + 需求说明 ──
     const annotations = collectAnnotations(tree.document)
-    const dir = resolve(baseDir, 'prototype')
-    mkdirSync(dir, { recursive: true })
-    const annotationsFile = resolve(dir, 'annotations.json')
-    writeFileSync(
-      annotationsFile,
-      JSON.stringify({ folderName, rootName, annotations }, null, 2) + '\n',
-      'utf8',
-    )
-    const summaryLines = [
-      `# 原型需求说明 — ${rootName}`,
-      '',
-      `来源：${opts.url}`,
-      `文件夹：${folderName}`,
-      '',
-      ...annotations.flatMap((a, i) => [
-        `## ${i + 1}. ${a.parentChain.join(' / ')}`,
-        `- 节点：${a.nodeName}（${a.nodeType}，id=${a.nodeId}${a.box ? `，@(${Math.round(a.box.x)},${Math.round(a.box.y)}) ${Math.round(a.box.width)}×${Math.round(a.box.height)}` : ''}）`,
-        '',
-        a.label,
-        '',
-      ]),
-    ]
-    const summaryFile = resolve(dir, 'summary.md')
-    writeFileSync(summaryFile, summaryLines.join('\n'), 'utf8')
     return {
       fileKey,
       nodeId,
@@ -190,20 +179,12 @@ export async function figmaAnalyze(
       version,
       annotations,
       frames: [],
-      artifacts: [annotationsFile, summaryFile],
+      summary: buildPrototypeSummary(opts.url, rootName, folderName, annotations),
     }
   }
 
   // ── 设计稿：画板清单 + 结构摘要 ──
   const frames = listFrameSummaries(tree.document)
-  const dir = resolve(baseDir, 'design')
-  mkdirSync(dir, { recursive: true })
-  const summaryFile = resolve(dir, 'summary.json')
-  writeFileSync(
-    summaryFile,
-    JSON.stringify({ folderName, rootName, frames }, null, 2) + '\n',
-    'utf8',
-  )
   return {
     fileKey,
     nodeId,
@@ -213,6 +194,5 @@ export async function figmaAnalyze(
     version,
     annotations: [],
     frames,
-    artifacts: [summaryFile],
   }
 }

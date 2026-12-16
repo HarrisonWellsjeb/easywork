@@ -6,17 +6,15 @@ import { join } from 'node:path'
 import {
   parseFigmaUrl,
   extractNodeIdFromHash,
-  dumpFigmaArtifacts,
   buildTsxSource,
   toComponentName,
   loadFigmaNodeTree,
   shouldSplitFrames,
   figmaToCode,
 } from './figmaToCode'
-import type { SimplifiedNode } from '../utils/figmaSimplify'
-import type { SerializeResult } from '../utils/figmaJsxSerializer'
+import type { request } from '@easywork/figma'
 
-type FigmaRequestFn = (typeof import('@easywork/figma'))['request']
+type FigmaRequestFn = typeof request
 
 const NODE_TREE = {
   version: 'v1',
@@ -81,65 +79,6 @@ test('parseFigmaUrl 非 design 路径抛错', () => {
     () => parseFigmaUrl('https://www.figma.com/file/KEY/Page?node-id=1-2'),
     /path 格式非法/,
   )
-})
-
-test('dumpFigmaArtifacts 落盘 figma-tree / figma-code.tsx / figma-meta 到指定目录（不带 id 前缀）', () => {
-  const taskDir = mkdtempSync(join(tmpdir(), 'figma-dump-'))
-  const nodeId = '781:21071'
-  const simplified: SimplifiedNode = {
-    id: '781:21071',
-    name: '测试节点',
-    type: 'CANVAS',
-  }
-  const code: SerializeResult = {
-    tsx: '<div>hi</div>',
-    imports: ["import { Flex } from 'antd'"],
-    unresolved: [],
-  }
-  const meta = { figmaName: '测试节点' }
-
-  const { tsxArtifact, metaArtifact, treeArtifact } = dumpFigmaArtifacts(
-    taskDir,
-    nodeId,
-    simplified,
-    code,
-    meta,
-    'TestNode',
-  )
-
-  assert.equal(tsxArtifact, join(taskDir, 'figma-code.tsx'))
-  assert.equal(metaArtifact, join(taskDir, 'figma-meta.json'))
-  assert.equal(treeArtifact, join(taskDir, 'figma-tree.json'))
-  assert.ok(existsSync(treeArtifact), `应存在 ${treeArtifact}`)
-  assert.ok(existsSync(tsxArtifact), `应存在 ${tsxArtifact}`)
-  assert.ok(existsSync(metaArtifact), `应存在 ${metaArtifact}`)
-  assert.deepEqual(JSON.parse(readFileSync(treeArtifact, 'utf8')), simplified)
-  const tsxContent = readFileSync(tsxArtifact, 'utf8')
-  assert.match(tsxContent, /import \{ Flex \} from 'antd'/)
-  assert.match(tsxContent, /export default function TestNode\(\)/)
-  assert.match(tsxContent, /<div>hi<\/div>/)
-  const metaJson = JSON.parse(readFileSync(metaArtifact, 'utf8')) as Record<string, unknown>
-  assert.equal(metaJson.componentName, 'TestNode')
-  assert.deepEqual(metaJson.unresolved, [])
-  assert.deepEqual(metaJson.meta, meta)
-})
-
-test('dumpFigmaArtifacts 多设计稿由调用方按目录区分（文件名固定不覆盖演示）', () => {
-  const dirA = mkdtempSync(join(tmpdir(), 'figma-dump-a-'))
-  const dirB = mkdtempSync(join(tmpdir(), 'figma-dump-b-'))
-  const a: SimplifiedNode = { id: '1:1', name: 'A', type: 'FRAME' }
-  const b: SimplifiedNode = { id: '2:2', name: 'B', type: 'FRAME' }
-  const code: SerializeResult = { tsx: '<div />', imports: [], unresolved: [] }
-
-  dumpFigmaArtifacts(dirA, '1:1', a, code, {}, 'CompA')
-  dumpFigmaArtifacts(dirB, '2:2', b, code, {}, 'CompB')
-
-  const treeA = JSON.parse(readFileSync(join(dirA, 'figma-tree.json'), 'utf8')) as SimplifiedNode
-  const treeB = JSON.parse(readFileSync(join(dirB, 'figma-tree.json'), 'utf8')) as SimplifiedNode
-  assert.equal(treeA.name, 'A')
-  assert.equal(treeB.name, 'B')
-  assert.ok(existsSync(join(dirA, 'figma-code.tsx')))
-  assert.ok(existsSync(join(dirB, 'figma-code.tsx')))
 })
 
 test('toComponentName 把节点名转 PascalCase，过滤非法字符，空名/数字开头回退', () => {
@@ -275,7 +214,7 @@ test('loadFigmaNodeTree 原型文件夹硬拦截抛错', async () => {
           '10:20',
           fetcher,
         ),
-      /属于原型.*figma_prototype_analyze/,
+      /属于原型.*figma_analyze/,
     )
   } finally {
     restore()
@@ -428,7 +367,7 @@ test('figmaToCode 画板拆分：CANVAS 拆成逐画板 tsx + meta，RECTANGLE �
     )
     const r = (await figmaToCode('https://www.figma.com/design/fileA/P?node-id=10-20')) as {
       frames: { id: string; name: string }[]
-      outputs: { frameId: string; tsx: string; metaFile: string }[]
+      outputs: { frameId: string; tsx: string; meta: { componentName: string } }[]
       skipped?: { id: string; type: string }[]
     }
     assert.deepEqual(
@@ -437,13 +376,63 @@ test('figmaToCode 画板拆分：CANVAS 拆成逐画板 tsx + meta，RECTANGLE �
     )
     assert.equal(r.outputs.length, 2)
     assert.equal(r.skipped?.[0]?.type, 'RECTANGLE')
-    // 逐画板产物落盘：<fileKey>/<entryNode>/<frameId>/code/
-    const outDir = join(root, '.yunqudev', 'figma', 'fileA', '10-20', 'code')
-    assert.ok(existsSync(join(outDir, 'f1', 'figma-code.tsx')))
-    assert.ok(existsSync(join(outDir, 'f1', 'figma-meta.json')))
-    assert.ok(existsSync(join(outDir, 'f2', 'figma-code.tsx')))
-    const tsx = readFileSync(join(outDir, 'f1', 'figma-code.tsx'), 'utf8')
-    assert.match(tsx, /export default function ListView\(\)/)
+    // 逐画板产物以内容返回，不落盘
+    assert.equal(r.outputs[0]!.frameId, 'f1')
+    assert.match(r.outputs[0]!.tsx, /export default function ListView\(\)/)
+    assert.match(r.outputs[0]!.tsx, /数据治理概览/)
+    assert.equal(r.outputs[0]!.meta.componentName, 'ListView')
+  } finally {
+    restore()
+  }
+})
+
+test('figmaToCode 单画板：返回 { tsx, meta, ir } 内容', async () => {
+  const [root, restore] = withProjectRoot()
+  try {
+    const frame = {
+      id: '10:20',
+      name: 'Detail View',
+      type: 'FRAME',
+      absoluteBoundingBox: { x: 0, y: 0, width: 400, height: 300 },
+      children: [
+        {
+          id: 't1',
+          name: '标题',
+          type: 'TEXT',
+          characters: '数据治理概览',
+          absoluteBoundingBox: { x: 10, y: 10, width: 100, height: 20 },
+        },
+      ],
+    }
+    const cacheFile = join(root, '.yunqudev', 'figma', 'fileB', '10-20', 'tree.json')
+    mkdirSync(join(cacheFile, '..'), { recursive: true })
+    writeFileSync(
+      cacheFile,
+      JSON.stringify({
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        data: { nodes: { '10:20': { document: frame } } },
+      }),
+    )
+    writeFileSync(
+      join(root, '.yunqudev', 'figma', 'fileB', 'file-meta.json'),
+      JSON.stringify({
+        folderName: '设计稿',
+        version: 'v1',
+        lastModified: '2026-01-01T00:00:00Z',
+        fetchedAt: Date.now(),
+      }),
+    )
+    const r = (await figmaToCode('https://www.figma.com/design/fileB/P?node-id=10-20')) as {
+      tsx: string
+      meta: { componentName: string; resolvedNodes: number; repeatGroups?: unknown }
+      ir?: unknown
+    }
+    assert.match(r.tsx, /export default function DetailView\(\)/)
+    assert.match(r.tsx, /数据治理概览/)
+    assert.equal(r.meta.componentName, 'DetailView')
+    assert.equal('metaFile' in r, false)
+    assert.equal('tsxSource' in r, false)
   } finally {
     restore()
   }

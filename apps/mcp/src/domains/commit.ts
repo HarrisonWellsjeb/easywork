@@ -1,18 +1,18 @@
 /**
- * commit 域工具（1 个）：按公司规范组装 commit message 并提交已暂存改动。
+ * commit 域工具（1 个）：按公司规范组装 commit message（纯组装，不执行 git）。
  * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { call } from '../toolResult'
-import { createCommit } from '../cli/scripts/createCommit'
+import { composeCommitMessage } from '../cli/scripts/createCommit'
 
 export function registerCommitTools(server: McpServer): void {
   server.registerTool(
-    'commit_create',
+    'commit_compose',
     {
       description:
-        '按公司规范组装 commit message 并提交已暂存的改动。message 格式：`<emoji> <type>: <ticket> <subject>` + body + footer（含 TB-LINK）。前置条件：（1）已 git add 暂存本次改动（本工具只提交 staged 内容）；（2）已用 review_save_report 落盘 review 报告且通过门禁（覆盖 staged、无未解决 P0/P1、前端项目含 TDD 证据）。任务链接可用 tb_get_task 查询后传入 taskLink。',
+        '按公司规范组装 commit message 并返回文本：`<emoji> <type>: <ticket> <subject>` + body + footer（含 TB-LINK）。type：dev=功能开发（✨ feature）/ fix=缺陷修复（🐛 fix）。任务链接可用 tb_get_task 查询后传入 taskLink。纯组装不落盘不执行 git，git 提交由调用方执行。',
       inputSchema: {
         subject: z.string().describe('commit 简述（不带 emoji/type/ticket 前缀，纯内容）'),
         ticket: z.string().describe('任务短编号（形如 LTNQ-19995）'),
@@ -26,10 +26,9 @@ export function registerCommitTools(server: McpServer): void {
           .string()
           .optional()
           .describe('Teambition 任务链接（可选，缺省不带 TB-LINK footer）'),
-        dryRun: z.boolean().optional().describe('只组装 message 不执行 git commit'),
       },
     },
-    async ({ subject, ticket, type, body, footers, taskLink, dryRun }) =>
-      call(() => createCommit({ subject, ticket, type, body, footers, taskLink, dryRun })),
+    async ({ subject, ticket, type, body, footers, taskLink }) =>
+      call(async () => composeCommitMessage({ subject, ticket, type, body, footers, taskLink })),
   )
 }

@@ -3,7 +3,21 @@
  * 发表任务评论（CLI 调试入口 + 核心函数）。
  * 用法: node addTaskComment.js --tb-id <短编号> --content <评论内容>
  */
-import { getTaskDetail, addTaskComment, uploadTaskFile } from '@easywork/teambition'
+import {
+  getTaskDetail,
+  addTaskComment,
+  createUploadToken,
+  s3Upload,
+  guessMimeType,
+} from '@easywork/teambition'
+
+/** 评论附件（调用方提供文件名与 base64 内容，server 侧上传）。 */
+export interface CommentFileInput {
+  /** 文件名（含扩展名，用于推断 mimeType 与上传凭证） */
+  filename: string
+  /** 文件内容（base64 编码） */
+  contentBase64: string
+}
 
 /** addTaskComment 工具 options。 */
 export interface AddTaskCommentOptions {
@@ -12,8 +26,8 @@ export interface AddTaskCommentOptions {
   content?: string
   renderMode?: string
   fileTokens?: string[]
-  /** 可选。本地文件路径列表（截图/附件），自动上传为评论附件并合并进 fileTokens */
-  files?: string[]
+  /** 可选。附件内容列表（截图/附件），逐个上传为评论附件并合并进 fileTokens */
+  files?: CommentFileInput[]
   mentionUserIds?: string[]
   isDingtalkPM?: boolean
 }
@@ -51,7 +65,7 @@ async function resolveTaskId(taskIdArg: string | undefined, tbId: string | undef
  * @param options.content 必填，评论内容（支持 markdown）
  * @param options.renderMode 可选，评论渲染格式（默认 markdown）
  * @param options.fileTokens 可选，附件文件 token 列表（已上传的 TB 文件 token）
- * @param options.files 可选，本地文件路径列表（截图/附件），逐个上传为评论附件
+ * @param options.files 可选，附件内容列表（filename + contentBase64），逐个上传为评论附件
  * @param options.mentionUserIds 可选，需要 @ 的用户 id 列表
  * @param options.isDingtalkPM 可选，是否钉钉私聊提醒被 @ 成员（默认 true）
  * @returns 评论发送结果对象 + uploadedTokens（本次由 files 上传得到的 token）
@@ -77,15 +91,25 @@ export async function addTaskCommentTool(options: AddTaskCommentOptions): Promis
 
   const taskId = await resolveTaskId(taskIdArg, tbId)
 
-  // 本地文件先上传为评论附件（category=attachment），与显式 fileTokens 合并
+  // 附件内容先上传为评论附件（category=attachment），与显式 fileTokens 合并
   const uploadedTokens: string[] = []
   if (files !== undefined && files.length > 0) {
-    for (const filePath of files) {
-      const path = String(filePath ?? '').trim()
-      if (!path) continue
-      const token = await uploadTaskFile({ taskId, filePath: path, category: 'attachment' })
-      uploadedTokens.push(token)
-      console.error(`已上传附件：${path} → ${token}`)
+    for (const file of files) {
+      const filename = String(file?.filename ?? '').trim()
+      const body = Buffer.from(String(file?.contentBase64 ?? ''), 'base64')
+      if (!filename || body.byteLength === 0) {
+        throw new Error('files 项必须包含非空 filename 与 contentBase64')
+      }
+      const cred = await createUploadToken({
+        scope: `task:${taskId}`,
+        fileName: filename,
+        fileSize: body.byteLength,
+        fileType: guessMimeType(filename),
+        category: 'attachment',
+      })
+      await s3Upload(cred, body)
+      uploadedTokens.push(cred.token)
+      console.error(`已上传附件：${filename} → ${cred.token}`)
     }
   }
   const allTokens = [...(fileTokens ?? []), ...uploadedTokens]

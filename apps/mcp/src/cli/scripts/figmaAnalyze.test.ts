@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import type { request } from '@easywork/figma'
 import { collectAnnotations, figmaAnalyze, listFrameSummaries } from './figmaAnalyze'
+import { join } from 'node:path'
 import { readFileMetaCache } from '../utils/figmaCache'
 
-type FigmaRequestFn = (typeof import('@easywork/figma'))['request']
+type FigmaRequestFn = typeof request
 
 /** 构造临时项目根（YQ_PROJECT_ROOT），返回还原函数。 */
 function withProjectRoot(): () => void {
@@ -66,7 +67,7 @@ test('collectAnnotations 提取子树全部非空注释，附父链与坐标', (
   assert.equal(out[1]!.nodeName, 'Table Row')
 })
 
-test('figmaAnalyze 原型链接：type=prototype，annotations + summary 落盘 prototype/', async () => {
+test('figmaAnalyze 原型链接：type=prototype，annotations + summary 说明直接返回', async () => {
   const restore = withProjectRoot()
   try {
     const fetcher = makeFetcher('QueryX-原型', PROTO_CANVAS)
@@ -78,19 +79,17 @@ test('figmaAnalyze 原型链接：type=prototype，annotations + summary 落盘 
     assert.equal(r.folderName, 'QueryX-原型')
     assert.equal(r.annotations.length, 2)
     assert.deepEqual(r.frames, [])
-    assert.ok(existsSync(r.artifacts[0]!))
-    assert.ok(existsSync(r.artifacts[1]!))
-    const summary = readFileSync(r.artifacts[1]!, 'utf8')
-    assert.match(summary, /# 原型需求说明 — 原型画布/)
-    assert.match(summary, /删除数据库账号的筛选框/)
-    assert.match(summary, /权限配置承担/)
-    assert.ok(r.artifacts[0]!.includes(join('figma', 'fileP', '10-20', 'prototype')))
+    assert.equal('artifacts' in r, false)
+    assert.match(r.summary!, /# 原型需求说明 — 原型画布/)
+    assert.match(r.summary!, /删除数据库账号的筛选框/)
+    assert.match(r.summary!, /权限配置承担/)
+    assert.match(r.summary!, /来源：https:\/\/www\.figma\.com\/design\/fileP/)
   } finally {
     restore()
   }
 })
 
-test('figmaAnalyze 设计稿链接：type=design，画板摘要落盘 design/', async () => {
+test('figmaAnalyze 设计稿链接：type=design，画板摘要直接返回', async () => {
   const restore = withProjectRoot()
   try {
     const canvas = {
@@ -122,8 +121,8 @@ test('figmaAnalyze 设计稿链接：type=design，画板摘要落盘 design/', 
     assert.equal(r.frames[0]!.name, 'List View')
     assert.equal(r.frames[0]!.childTypes['TEXT'], 1)
     assert.deepEqual(r.frames[0]!.texts, ['数据治理概览'])
-    assert.ok(existsSync(r.artifacts[0]!))
-    assert.ok(r.artifacts[0]!.includes(join('figma', 'fileD', '10-20', 'design')))
+    assert.equal('artifacts' in r, false)
+    assert.equal(r.summary, undefined)
     assert.equal(readFileMetaCache('fileD')?.folderName, 'QueryX-设计稿')
   } finally {
     restore()
