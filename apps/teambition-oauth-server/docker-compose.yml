@@ -26,6 +26,8 @@ services:
   easywork-mcp:
     image: easywork-mcp:${MCP_VERSION}
     container_name: easywork-mcp
+    # 实验性：默认不启动（需 docker compose --profile experimental up 才拉起）
+    profiles: ['experimental']
     restart: unless-stopped
     ports:
       - '3002:3002'

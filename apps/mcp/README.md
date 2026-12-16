@@ -17,49 +17,9 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 
 ## 安装与接入
 
-### 远程接入（推荐）：一条 URL，零安装
+### 本地安装（推荐）：全局安装 + bin 直启
 
-前提：管理员已部署 remote server（见下文「remote 部署（管理员）」），并向你发放了个人 token（`ewp_` 开头）。宿主只需配置一条 URL：
-
-**Codex**（写入 `~/.codex/config.toml`）
-
-```bash
-codex mcp add easywork --url http://<host>:3002/mcp
-```
-
-**Claude Code**
-
-```bash
-claude mcp add --transport http easywork http://<host>:3002/mcp
-```
-
-**Cursor**（`~/.cursor/mcp.json`）
-
-```json
-{
-  "mcpServers": {
-    "easywork": { "type": "http", "url": "http://<host>:3002/mcp" }
-  }
-}
-```
-
-**opencode**（`opencode.json`）
-
-```json
-{
-  "mcp": {
-    "easywork": { "type": "remote", "url": "http://<host>:3002/mcp" }
-  }
-}
-```
-
-**首次使用**：宿主会自动弹出授权页，把个人 token 粘贴进去即完成登录，之后长期免管（凭据自动续期）。无需本地安装 Node、无需任何本地配置文件。
-
-> 若宿主的 OAuth 接入有问题，可改用带 token 的 URL：`http://<host>:3002/mcp?token=<个人token>`（需管理员把 server 切到 `personal` 档），或退回本地安装（下节）。
-
-### 本地安装（stdio，备用）
-
-适合无法访问部署服务器、或偏好完全本地运行的场景。npm 包：`easywork-mcp`（Node ≥20），**`EASYWORK_BROKER_URL` 为唯一必配 env**（见下文「首次使用」）。
+npm 包：`easywork-mcp`（Node ≥20），**`EASYWORK_BROKER_URL` 为唯一必配 env**（见下文「首次使用」）。
 
 ```bash
 npm i -g easywork-mcp   # 一次性联网安装；升级/锁版本用 npm i -g easywork-mcp@<version>
@@ -116,7 +76,18 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
 npx -y easywork-mcp     # -y 跳过安装确认；建议锁版本如 easywork-mcp@1.0.0
 ```
 
-仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用远程接入或本地安装。
+仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用本地安装。
+
+### 远程接入（实验性）：HTTP 传输
+
+把 MCP server 部署在共享服务器、宿主以一条 URL 接入（含 OAuth 2.1 钉钉扫码授权）。**启用前提**：需在各平台 OAuth 后台为服务器追加回调地址（钉钉 `http://<host>:3001/oauth/dingtalk/callback` 等），团队默认走本地 stdio，本节仅在需要时启用。接入命令：
+
+```bash
+codex mcp add easywork --url http://<host>:3002/mcp
+# claude：claude mcp add --transport http easywork http://<host>:3002/mcp
+```
+
+授权页支持钉钉扫码（推荐）或人员 token（ewp_，管理员发放）。宿主 OAuth 不兼容时可退 `?token=`（personal 档）或本地安装。
 
 ### remote 部署（管理员）
 
