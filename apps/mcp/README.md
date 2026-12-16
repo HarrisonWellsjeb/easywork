@@ -88,6 +88,7 @@ npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建
 EASYWORK_TRANSPORT=http \
 EASYWORK_PUBLIC_URL=http://<host>:3002 \
 EASYWORK_BROKER_URL=http://<broker-host>:3001 \
+EASYWORK_AUTH_MODE=personal \
 node dist/index.js
 ```
 
@@ -95,20 +96,30 @@ node dist/index.js
 - `EASYWORK_PORT`：监听端口，缺省 3002。
 - `EASYWORK_PUBLIC_URL`：浏览器可达的公网/内网地址，用于 login 回调 redirect_uri。
 - `EASYWORK_BROKER_URL`：照旧，指向 broker。
+- `EASYWORK_AUTH_MODE=personal`：每人独立接入 token（推荐）；缺省无鉴权（任意内网请求可访问，仅限完全可信网络）。
 
-**宿主接入**：
+**接入 token 发放/吊销**（在 broker 机器本地执行，管理动作不上网）：
+
+```bash
+pnpm --filter @easywork/teambition-oauth-server token issue 张三   # 输出明文 token（ewp_，仅此一次可见）
+pnpm --filter @easywork/teambition-oauth-server token list
+pnpm --filter @easywork/teambition-oauth-server token revoke 张三  # ≤60s 生效（server 校验缓存）
+```
+
+**宿主接入**（URL 携带个人 token；上游平台凭据仍由各用户 `*_login` 自行换取，按用户隔离）：
 
 ```bash
 # codex
-codex mcp add easywork --url http://<host>:3002/mcp
+codex mcp add easywork --url 'http://<host>:3002/mcp?token=<个人token>'
 # claude
-claude mcp add --transport http easywork http://<host>:3002/mcp
+claude mcp add --transport http easywork 'http://<host>:3002/mcp?token=<个人token>'
 ```
 
 **会话语义**：
 
-- token 仅存当前 HTTP 会话内存，磁盘零凭据；server 重启或会话结束后需重新 login。
+- 上游平台凭据仅存内存（按用户隔离，同人多宿主共享、跨人互不可见），磁盘零凭据；server 重启后需重新 login。
 - login 为两步式：首次调用返回 `authorizeUrl`，交用户在浏览器打开完成授权；完成后携带返回的 `loginId` 再次调用同一工具确认。stdio 模式仍是单步自动完成。
+- 接入鉴权（ewp_ 个人 token）与上游凭据分层：token 只标识「谁在接入」，吊销即失去访问权，不影响他人。
 
 **编排指南**：宿主 agent 读取 MCP resource `orchestration://guide`（name `agent-orchestration`，text/markdown），获取 MR 流程 / commit 门禁 / Figma 路由等跨工具编排指引（内容同 `docs/agent-orchestration.md`）。
 

@@ -21,7 +21,9 @@ export interface PersonalTokenRecord {
 }
 
 /** 存储文件：<EASYWORK_HOME 或 ~/.easywork>/personal-tokens.json。 */
-export function personalTokensFile(home = process.env.EASYWORK_HOME ?? join(homedir(), '.easywork')): string {
+export function personalTokensFile(
+  home = process.env.EASYWORK_HOME ?? join(homedir(), '.easywork'),
+): string {
   return join(home, 'personal-tokens.json')
 }
 
@@ -69,7 +71,10 @@ export function issuePersonalToken(
  * 校验人员 token：hash 命中返回 { user }，否则 null。
  * @param token 明文 token（ewp_ 前缀）
  */
-export function verifyPersonalToken(token: string, file = personalTokensFile()): { user: string } | null {
+export function verifyPersonalToken(
+  token: string,
+  file = personalTokensFile(),
+): { user: string } | null {
   if (typeof token !== 'string' || !token.startsWith(TOKEN_PREFIX)) return null
   const hash = hashToken(token)
   const hit = loadRecords(file).find((r) => r.tokenHash === hash)

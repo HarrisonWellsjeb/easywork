@@ -30,7 +30,10 @@ const sharedTokens: Record<string, unknown> = {}
 /** personal 模式的 per-user 池：userId → 会话内存 token 集（同人多宿主共享）。 */
 const userPools = new Map<string, Record<string, unknown>>()
 
-function extractToken(req: { headers: Record<string, string | string[] | undefined> }, url: URL): string {
+function extractToken(
+  req: { headers: Record<string, string | string[] | undefined> },
+  url: URL,
+): string {
   const header = req.headers['x-easywork-token'] ?? req.headers['authorization']
   const raw = Array.isArray(header) ? header[0] : header
   if (typeof raw === 'string' && raw.length > 0) {
@@ -52,7 +55,8 @@ async function verifyRemote(token: string, brokerUrl: string): Promise<string | 
     })
     if (!res.ok) return null
     const data: unknown = await res.json()
-    if (typeof data !== 'object' || data === null || !('ok' in data) || data.ok !== true) return null
+    if (typeof data !== 'object' || data === null || !('ok' in data) || data.ok !== true)
+      return null
     if (!('user' in data) || typeof data.user !== 'string' || data.user === '') return null
     verifyCache.set(token, { user: data.user, verifiedAt: Date.now() })
     return data.user

@@ -42,7 +42,10 @@ test('revoke：按用户清空，吊销后 verify 为 null', () =>
     issuePersonalToken('李四', file)
     assert.equal(revokePersonalTokens('张三', file), 2)
     assert.equal(verifyPersonalToken(t1, file), null)
-    assert.deepEqual(verifyPersonalToken(listPersonalTokens(file)[0].tokenHash && 'nope', file), null)
+    assert.deepEqual(
+      verifyPersonalToken(listPersonalTokens(file)[0].tokenHash && 'nope', file),
+      null,
+    )
     assert.equal(listPersonalTokens(file).length, 1)
     assert.equal(listPersonalTokens(file)[0].user, '李四')
   }))
