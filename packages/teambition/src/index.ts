@@ -30,6 +30,14 @@ export { updateTaskCustomfield, type CustomFieldValue } from './updateTaskCustom
 export { getRtfRender, getDefectReason, getTaskNote, DEFECT_REASON_CFID } from './getRtfRender'
 export { createRtfToken } from './createRtfToken'
 export {
+  createUploadToken,
+  s3Upload,
+  uploadTaskFile,
+  guessMimeType,
+  type UploadToken,
+  type UploadTaskFileOptions,
+} from './uploadFile'
+export {
   parseRtfValueToken,
   extractRtfAttachments,
   downloadRtfAttachments,

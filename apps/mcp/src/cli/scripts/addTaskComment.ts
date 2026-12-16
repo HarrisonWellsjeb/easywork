@@ -3,7 +3,7 @@
  * 发表任务评论（CLI 调试入口 + 核心函数）。
  * 用法: node addTaskComment.js --tb-id <短编号> --content <评论内容>
  */
-import { getTaskDetail, addTaskComment } from '@easywork/teambition'
+import { getTaskDetail, addTaskComment, uploadTaskFile } from '@easywork/teambition'
 
 /** addTaskComment 工具 options。 */
 export interface AddTaskCommentOptions {
@@ -12,6 +12,8 @@ export interface AddTaskCommentOptions {
   content?: string
   renderMode?: string
   fileTokens?: string[]
+  /** 可选。本地文件路径列表（截图/附件），自动上传为评论附件并合并进 fileTokens */
+  files?: string[]
   mentionUserIds?: string[]
   isDingtalkPM?: boolean
 }
@@ -48,10 +50,11 @@ async function resolveTaskId(taskIdArg: string | undefined, tbId: string | undef
  * @param options.tbId 可选，任务短编号（如 LTNQ-19995）
  * @param options.content 必填，评论内容（支持 markdown）
  * @param options.renderMode 可选，评论渲染格式（默认 markdown）
- * @param options.fileTokens 可选，附件文件 token 列表
+ * @param options.fileTokens 可选，附件文件 token 列表（已上传的 TB 文件 token）
+ * @param options.files 可选，本地文件路径列表（截图/附件），逐个上传为评论附件
  * @param options.mentionUserIds 可选，需要 @ 的用户 id 列表
  * @param options.isDingtalkPM 可选，是否钉钉私聊提醒被 @ 成员（默认 true）
- * @returns 评论发送结果对象（由 @easywork/teambition addTaskComment 返回）
+ * @returns 评论发送结果对象 + uploadedTokens（本次由 files 上传得到的 token）
  */
 export async function addTaskCommentTool(options: AddTaskCommentOptions): Promise<unknown> {
   const {
@@ -60,6 +63,7 @@ export async function addTaskCommentTool(options: AddTaskCommentOptions): Promis
     content,
     renderMode,
     fileTokens,
+    files,
     mentionUserIds,
     isDingtalkPM,
   } = options
@@ -73,6 +77,19 @@ export async function addTaskCommentTool(options: AddTaskCommentOptions): Promis
 
   const taskId = await resolveTaskId(taskIdArg, tbId)
 
+  // 本地文件先上传为评论附件（category=attachment），与显式 fileTokens 合并
+  const uploadedTokens: string[] = []
+  if (files !== undefined && files.length > 0) {
+    for (const filePath of files) {
+      const path = String(filePath ?? '').trim()
+      if (!path) continue
+      const token = await uploadTaskFile({ taskId, filePath: path, category: 'attachment' })
+      uploadedTokens.push(token)
+      console.error(`已上传附件：${path} → ${token}`)
+    }
+  }
+  const allTokens = [...(fileTokens ?? []), ...uploadedTokens]
+
   const payload: {
     content: string
     renderMode: string
@@ -83,12 +100,13 @@ export async function addTaskCommentTool(options: AddTaskCommentOptions): Promis
     content,
     renderMode: renderMode !== undefined ? renderMode : 'markdown',
   }
-  if (fileTokens !== undefined) payload.fileTokens = fileTokens
+  if (allTokens.length > 0) payload.fileTokens = allTokens
   if (mentionUserIds !== undefined) {
     payload.mentionUserIds = mentionUserIds
     // @ 成员时显式开启钉钉私聊提醒（接口文档默认 true，但应用身份下实测可能不推送）
     payload.isDingtalkPM = isDingtalkPM !== undefined ? isDingtalkPM : true
   }
 
-  return addTaskComment(taskId, payload)
+  const result = (await addTaskComment(taskId, payload)) as Record<string, unknown>
+  return uploadedTokens.length > 0 ? { ...result, uploadedTokens } : result
 }
