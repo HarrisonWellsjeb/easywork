@@ -57,6 +57,11 @@ export interface OauthAsOptions {
   personalTokensFile?: string
   now?: () => number
   random?: (size: number) => Buffer
+  /** CIMD 拉取用 fetch（测试注入） */
+  fetch?: (
+    input: Parameters<typeof fetch>[0],
+    init?: Parameters<typeof fetch>[1],
+  ) => Promise<Response>
 }
 
 /** 密钥文件默认路径：<EASYWORK_HOME 或 ~/.easywork>/.as-keys.json。 */
@@ -204,6 +209,10 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
   const keys = loadOrCreateAsKeys(opts.keysFile)
   const tokensFile = opts.personalTokensFile
   const now = opts.now ?? ((): number => Date.now())
+  const fetcher =
+    opts.fetch ??
+    ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => fetch(input, init))
+  const cimdCache = new Map<string, { redirectUris: string[]; fetchedAt: number }>()
   const random = opts.random ?? ((size: number) => randomBytes(size))
   const verify = (token: string): { user: string } | null =>
     tokensFile ? verifyPersonalToken(token, tokensFile) : verifyPersonalToken(token)
@@ -248,8 +257,7 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     }
   }
 
-  /** GET /.well-known/oauth-authorization-server — AS metadata。 */
-  app.get('/.well-known/oauth-authorization-server', async (): Promise<AsMetadata> => ({
+  const asMetadata = (): AsMetadata => ({
     issuer,
     authorization_endpoint: `${issuer}/oauth/authorize`,
     token_endpoint: `${issuer}/oauth/token`,
@@ -260,7 +268,13 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     token_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
     scopes_supported: ['easywork:all'],
-  }))
+  })
+
+  /** GET /.well-known/oauth-authorization-server — AS metadata（RFC 8414）。 */
+  app.get('/.well-known/oauth-authorization-server', async (): Promise<AsMetadata> => asMetadata())
+
+  /** GET /.well-known/openid-configuration — OIDC Discovery 别名（MCP 2.0 宿主可选发现路径）。 */
+  app.get('/.well-known/openid-configuration', async (): Promise<AsMetadata> => asMetadata())
 
   /** POST /oauth/register — RFC 7591 动态客户端注册（public client，无认证）。 */
   app.post('/oauth/register', async (req, reply) => {
@@ -285,7 +299,7 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
   /** GET /oauth/authorize — 校验参数后返回极简 HTML 表单（粘贴 ewp_ token）。 */
   app.get('/oauth/authorize', async (req, reply) => {
     const params = readParams(req.query)
-    const invalid = validateAuthorizeParams(params, clients)
+    const invalid = await validateAuthorizeParams(params, clients, cimdCache, fetcher, now)
     if (invalid) return reply.code(400).send(invalid)
     const hidden = AUTHORIZE_PARAMS.filter((key) => params[key] !== undefined)
       .map((key) => `<input type="hidden" name="${key}" value="${escapeHtml(params[key]!)}">`)
@@ -302,7 +316,7 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
   /** POST /oauth/authorize — 验 ewp_ token 通过后 302 回 redirect_uri 带 code/state。 */
   app.post('/oauth/authorize', async (req, reply) => {
     const params = readParams(req.body)
-    const invalid = validateAuthorizeParams(params, clients)
+    const invalid = await validateAuthorizeParams(params, clients, cimdCache, fetcher, now)
     if (invalid) return reply.code(400).send(invalid)
     const form = (req.body ?? {}) as { token?: unknown }
     const token = typeof form.token === 'string' ? form.token : ''
@@ -321,6 +335,7 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     const callback = new URL(params.redirect_uri!)
     callback.searchParams.set('code', code)
     if (params.state !== undefined) callback.searchParams.set('state', params.state)
+    callback.searchParams.set('iss', issuer) // RFC 9207：MCP 2.0 宿主校验 issuer 一致性
     return reply.code(302).redirect(callback.toString())
   })
 
@@ -370,22 +385,54 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
   }))
 }
 
-/** authorize 参数校验：client 已注册、redirect_uri 在注册列表、S256、response_type=code。 */
-function validateAuthorizeParams(
+/**
+ * authorize 参数校验：response_type=S256 等 + client 解析（DCR 注册命中，或 SEP-991
+ * Client ID Metadata Document：client_id 即 metadata document URL，按需拉取验证 redirect_uris）。
+ */
+async function validateAuthorizeParams(
   params: AuthorizeParams,
   clients: Map<string, ClientRecord>,
-): { error: string } | null {
+  cimdCache: Map<string, { redirectUris: string[]; fetchedAt: number }>,
+  fetcher: typeof fetch,
+  now: () => number,
+): Promise<{ error: string } | null> {
   if (params.response_type !== 'code') return { error: 'unsupported_response_type' }
   if (!params.client_id) return { error: 'missing client_id' }
-  const client = clients.get(params.client_id)
-  if (!client) return { error: 'unauthorized_client' }
-  if (!params.redirect_uri || !client.redirectUris.includes(params.redirect_uri)) {
-    return { error: 'invalid_redirect_uri' }
-  }
+  if (!params.redirect_uri) return { error: 'invalid_redirect_uri' }
   if (params.code_challenge_method !== 'S256' || !params.code_challenge) {
     return { error: 'invalid_request' }
   }
-  return null
+  const registered = clients.get(params.client_id)
+  if (registered) {
+    return registered.redirectUris.includes(params.redirect_uri)
+      ? null
+      : { error: 'invalid_redirect_uri' }
+  }
+  // CIMD（MCP 2.0 推荐注册机制）：client_id 是 metadata document URL 时拉取校验（5min 缓存）
+  if (!/^https?:\/\//.test(params.client_id)) return { error: 'unauthorized_client' }
+  let uris: string[] | null = null
+  const cached = cimdCache.get(params.client_id)
+  if (cached && now() - cached.fetchedAt < 5 * 60_000) {
+    uris = cached.redirectUris
+  } else {
+    try {
+      const res = await fetcher(params.client_id, { signal: AbortSignal.timeout(5_000) })
+      if (!res.ok) return { error: 'unauthorized_client' }
+      const doc: unknown = await res.json()
+      const list =
+        typeof doc === 'object' && doc !== null && 'redirect_uris' in doc
+          ? doc.redirect_uris
+          : undefined
+      if (Array.isArray(list) && list.every((u) => typeof u === 'string')) {
+        uris = list
+        cimdCache.set(params.client_id, { redirectUris: list, fetchedAt: now() })
+      }
+    } catch {
+      // 拉取失败按未注册处理
+    }
+  }
+  if (!uris) return { error: 'unauthorized_client' }
+  return uris.includes(params.redirect_uri) ? null : { error: 'invalid_redirect_uri' }
 }
 
 function escapeHtml(value: string): string {

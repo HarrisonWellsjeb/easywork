@@ -50,6 +50,100 @@ async function withApp(fn: (ctx: TestContext) => Promise<void>): Promise<void> {
   }
 }
 
+/**
+ * CIMD（MCP 2.0 SEP-991）：client_id 即 metadata document URL；authorize 302 回传 iss（RFC 9207）；
+ * /.well-known/openid-configuration 是 AS metadata 的 OIDC Discovery 别名。
+ */
+test('CIMD：client_id 为 metadata document URL 时按需拉取验证 redirect_uris', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ewp-as-'))
+  const tokensFile = join(dir, 'personal-tokens.json')
+  const { token } = issuePersonalToken('王五', tokensFile)
+  const cimdUrl = 'http://cimd.example/client-metadata.json'
+  const app = Fastify({ logger: false })
+  const fetchCalls: string[] = []
+  buildOauthRoutes(app, {
+    keysFile: join(dir, '.as-keys.json'),
+    personalTokensFile: tokensFile,
+    issuer: 'http://as.test',
+    fetch: async (input) => {
+      fetchCalls.push(String(input))
+      return new Response(JSON.stringify({ redirect_uris: ['http://127.0.0.1:9999/cb'] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    },
+  })
+  try {
+    const verifier = randomBytes(32).toString('base64url')
+    const q = new URLSearchParams({
+      response_type: 'code',
+      client_id: cimdUrl,
+      redirect_uri: 'http://127.0.0.1:9999/cb',
+      code_challenge: pkceS256(verifier),
+      code_challenge_method: 'S256',
+      state: 's1',
+    })
+    const post = await app.inject({
+      method: 'POST',
+      url: '/oauth/authorize',
+      payload: `${q}&token=${encodeURIComponent(token)}`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    })
+    assert.equal(post.statusCode, 302)
+    const loc = new URL(post.headers.location ?? '')
+    assert.ok(loc.searchParams.get('code'))
+    assert.equal(loc.searchParams.get('state'), 's1')
+    assert.equal(loc.searchParams.get('iss'), 'http://as.test') // RFC 9207
+    assert.deepEqual(fetchCalls, [cimdUrl])
+
+    // redirect_uri 不在 document 内 → 拒绝（5min 缓存内不再 fetch）
+    q.set('redirect_uri', 'http://evil.example/cb')
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/oauth/authorize',
+      payload: `${q}&token=${encodeURIComponent(token)}`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    })
+    assert.equal(bad.statusCode, 400)
+    assert.equal(fetchCalls.length, 1)
+
+    // 拉取抛错（网络不可达）→ 按未注册拒绝
+    const app2 = Fastify({ logger: false })
+    buildOauthRoutes(app2, {
+      keysFile: join(dir, '.as-keys.json'),
+      personalTokensFile: tokensFile,
+      issuer: 'http://as.test',
+      fetch: async () => {
+        throw new Error('network down')
+      },
+    })
+    q.set('redirect_uri', 'http://127.0.0.1:9999/cb')
+    const down = await app2.inject({
+      method: 'POST',
+      url: '/oauth/authorize',
+      payload: `${q}&token=${encodeURIComponent(token)}`,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    })
+    assert.equal(down.statusCode, 400)
+    await app2.close()
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('OIDC Discovery 别名：/.well-known/openid-configuration 返回同一 AS metadata', async () => {
+  await withApp(async (ctx) => {
+    const a = await ctx.app.inject({
+      method: 'GET',
+      url: '/.well-known/oauth-authorization-server',
+    })
+    const b = await ctx.app.inject({ method: 'GET', url: '/.well-known/openid-configuration' })
+    assert.equal(a.statusCode, 200)
+    assert.equal(b.statusCode, 200)
+    assert.deepEqual(a.json(), b.json())
+  })
+})
 function authorizeQuery(ctx: TestContext): Record<string, string> {
   return {
     response_type: 'code',

@@ -164,6 +164,29 @@ function authModeLabel(mode: AuthMode): string {
   return '⚠ 未配置鉴权（EASYWORK_AUTH_MODE=personal/oauth 或 EASYWORK_HTTP_TOKEN），任意内网请求可访问'
 }
 
+/**
+ * MCP 2.0 传输安全要求：校验 Origin 防 DNS rebinding（无效 Origin 回 403）。
+ * 策略：无 Origin（CLI 宿主）放行；同源（Origin host == 请求 Host）放行；
+ * 其余需命中 EASYWORK_ALLOWED_ORIGINS 白名单（逗号分隔），否则拒绝。
+ * @returns true 表示拒绝（调用方回 403）
+ */
+function validateOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin
+  if (typeof origin !== 'string' || origin === '') return false
+  let host: string
+  try {
+    host = new URL(origin).host
+  } catch {
+    return true
+  }
+  if (host && host === req.headers.host) return false
+  const allowed = (process.env.EASYWORK_ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+  return !allowed.includes(origin)
+}
+
 function handleLoginCallback(res: ServerResponse, url: URL): void {
   const loginId = decodeURIComponent(url.pathname.slice('/callback/'.length))
   const code = url.searchParams.get('code')
@@ -183,6 +206,12 @@ export async function startHttpServer(): Promise<void> {
   const httpServer = createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://localhost')
     if (url.pathname === '/mcp') {
+      const originReject = validateOrigin(req)
+      if (originReject) {
+        res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
+        res.end('forbidden origin')
+        return
+      }
       authorize(req, url)
         .then((auth) => {
           if (!auth.ok) {

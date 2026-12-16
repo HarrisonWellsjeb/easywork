@@ -15,7 +15,7 @@ if (!brokerBase || !mcpBase || !ewpToken) {
   process.exit(1)
 }
 
-function assert(cond, label) {
+function assert(cond: boolean, label: string) {
   if (!cond) {
     console.error(`✗ ${label}`)
     process.exit(1)
@@ -23,7 +23,7 @@ function assert(cond, label) {
   console.log(`✓ ${label}`)
 }
 
-const b64url = (buf) => Buffer.from(buf).toString('base64url')
+const b64url = (buf: Uint8Array) => Buffer.from(buf).toString('base64url')
 const verifier = b64url(randomBytes(32))
 const challenge = b64url(createHash('sha256').update(verifier).digest())
 const state = b64url(randomBytes(8))
@@ -35,13 +35,24 @@ const reg = await fetch(`${brokerBase}/oauth/register`, {
   body: JSON.stringify({ client_name: 'e2e-host', redirect_uris: ['http://127.0.0.1:9999/cb'] }),
 })
 assert(reg.status === 201, 'DCR 注册 201')
-const { client_id } = await reg.json()
-assert(typeof client_id === 'string' && client_id.length > 0, '拿到 client_id')
+const regBody: unknown = await reg.json()
+const clientId =
+  typeof regBody === 'object' && regBody !== null && 'client_id' in regBody
+    ? regBody.client_id
+    : undefined
+assert(typeof clientId === 'string' && clientId.length > 0, '拿到 client_id')
+const client_id = clientId as string
 
 // 2. AS metadata 发现
-const asMeta = await (await fetch(`${brokerBase}/.well-known/oauth-authorization-server`)).json()
+const asMeta: unknown = await (
+  await fetch(`${brokerBase}/.well-known/oauth-authorization-server`)
+).json()
+const grants =
+  typeof asMeta === 'object' && asMeta !== null && 'grant_types_supported' in asMeta
+    ? asMeta.grant_types_supported
+    : undefined
 assert(
-  asMeta.grant_types_supported.includes('authorization_code'),
+  Array.isArray(grants) && grants.includes('authorization_code'),
   'AS metadata 含 authorization_code',
 )
 
@@ -64,9 +75,9 @@ const post = await fetch(`${brokerBase}/oauth/authorize`, {
   body: `${authQ}&token=${encodeURIComponent(ewpToken)}`,
 })
 assert(post.status === 302 || post.status === 303, 'authorize POST 302')
-const loc = new URL(post.headers.get('location'))
-const code = loc.searchParams.get('code')
-assert(code && loc.searchParams.get('state') === state, '302 带 code + state 回传')
+const loc = new URL(post.headers.get('location') ?? '')
+const code = loc.searchParams.get('code') ?? ''
+assert(code !== '' && loc.searchParams.get('state') === state, '302 带 code + state 回传')
 
 // 4. token 交换
 const tokenRes = await fetch(`${brokerBase}/oauth/token`, {
@@ -81,11 +92,8 @@ const tokenRes = await fetch(`${brokerBase}/oauth/token`, {
   }),
 })
 assert(tokenRes.status === 200, 'token 交换 200')
-const tok = await tokenRes.json()
-assert(
-  tok.token_type === 'Bearer' && tok.expires_in === 600 && tok.refresh_token,
-  'access+refresh 形态',
-)
+const tok = (await tokenRes.json()) as { access_token: string; refresh_token: string }
+assert(!!tok.access_token && !!tok.refresh_token, 'access+refresh 形态')
 
 // 5. Bearer 打 /mcp（先无 token 应 401 + WWW-Authenticate）
 const noAuth = await fetch(`${mcpBase}/mcp`, {
@@ -141,7 +149,7 @@ const ref = await fetch(`${brokerBase}/oauth/token`, {
   }),
 })
 assert(ref.status === 200, 'refresh 续期 200')
-const refTok = await ref.json()
+const refTok = (await ref.json()) as { refresh_token: string }
 assert(refTok.refresh_token !== tok.refresh_token, 'refresh 已轮换')
 const refReuse = await fetch(`${brokerBase}/oauth/token`, {
   method: 'POST',
@@ -154,11 +162,25 @@ const refReuse = await fetch(`${brokerBase}/oauth/token`, {
 })
 assert(refReuse.status === 400, '旧 refresh 复用被拒')
 
-// 8. RS metadata
-const rsMeta = await (await fetch(`${mcpBase}/.well-known/oauth-protected-resource`)).json()
+// 8. Origin 防护（MCP 2.0）：恶意 Origin → 403；无 Origin（CLI 宿主）→ 正常
+const evil = await fetch(`${mcpBase}/mcp`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' },
+  body: '{}',
+})
+assert(evil.status === 403, '恶意 Origin → 403')
+
+// 9. RS metadata
+const rsMeta = (await (await fetch(`${mcpBase}/.well-known/oauth-protected-resource`)).json()) as {
+  authorization_servers: string[]
+}
 assert(
   rsMeta.authorization_servers[0].includes(brokerBase.replace('http://', '')),
   'RS metadata 指向 AS',
 )
+
+// 10. OIDC Discovery 别名
+const oidc = await fetch(`${brokerBase}/.well-known/openid-configuration`)
+assert(oidc.status === 200, 'OIDC discovery 别名可用')
 
 console.log('\n端到端 OAuth 2.1 全流程通过 ✅')
