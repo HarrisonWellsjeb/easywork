@@ -27,8 +27,7 @@ async function runLogin(): Promise<unknown> {
   return {
     loginId,
     authorizeUrl,
-    next:
-      '请把 authorizeUrl 给用户在浏览器打开完成授权，完成后携带 loginId 再次调用本工具确认登录结果。',
+    next: '请把 authorizeUrl 给用户在浏览器打开完成授权，完成后携带 loginId 再次调用本工具确认登录结果。',
   }
 }
 
@@ -39,7 +38,10 @@ export function registerGitlabTools(server: McpServer): void {
       description:
         '登录 GitLab（OAuth）：stdio 下自动打开浏览器完成授权；http 下返回 authorizeUrl（转交用户打开），完成后携带返回的 loginId 再次调用本工具确认。任何 gl_* 工具返回鉴权失败时调用本工具。',
       inputSchema: {
-        loginId: z.string().optional().describe('两步式登录：第一步返回的 loginId（第二步确认时携带）'),
+        loginId: z
+          .string()
+          .optional()
+          .describe('两步式登录：第一步返回的 loginId（第二步确认时携带）'),
       },
     },
     async ({ loginId }) =>
@@ -66,18 +68,20 @@ export function registerGitlabTools(server: McpServer): void {
   server.registerTool(
     'gl_create_mr',
     {
-      description: `在指定 GitLab 项目创建 Merge Request（不执行 git push，请自行推送源分支）。返回完整 MR JSON（iid、web_url 等，后续 gl_get_mr / gl_mr_threads / gl_reply_thread 用 iid 锚定）。title/description 缺省取最新一条 commit 的 subject/body；评审人 id 用 gl_merge_members 查询。${LOGIN_HINT}`,
+      description: `在指定 GitLab 项目创建 Merge Request（不执行 git push，请自行推送源分支）。返回完整 MR JSON（iid、web_url 等，后续 gl_get_mr / gl_mr_threads / gl_reply_thread 用 iid 锚定）。title 由调用方按 commit 内容组装；评审人 id 用 gl_merge_members 查询。${LOGIN_HINT}`,
       inputSchema: {
         projectId: projectIdSchema,
         sourceBranch: z.string().describe('源分支（需已推送到远程）'),
         targetBranch: z.string().describe('目标分支（如 release-x.y.z / master）'),
         assigneeId: z.number().describe('评审人用户 id（gl_merge_members 查询）'),
-        title: z.string().optional().describe('MR 标题（缺省取最新 commit subject）'),
-        description: z.string().optional().describe('MR 描述（缺省取最新 commit body）'),
+        title: z.string().describe('MR 标题（按 commit 内容组装，如最新 commit subject）'),
+        description: z.string().optional().describe('MR 描述（可选）'),
       },
     },
     async ({ projectId, sourceBranch, targetBranch, assigneeId, title, description }) =>
-      call(() => createGitlabMr({ projectId, targetBranch, assigneeId, sourceBranch, title, description })),
+      call(() =>
+        createGitlabMr({ projectId, targetBranch, assigneeId, sourceBranch, title, description }),
+      ),
   )
 
   server.registerTool(

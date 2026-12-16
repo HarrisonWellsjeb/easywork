@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// 创建 gitlab MR：从最新 commit 提取 title/description → 创建 MR（push 由宿主 agent 负责）。
+// 创建 gitlab MR：title/description/分支均显式传参 → 创建 MR（push 由宿主 agent 负责）。
 // listBranchCommits 走 GitLab compare API 列出源分支相对目标分支的 commit。
-// 原子工具：projectId / 分支显式传参，不依赖任务目录元数据。
+// 原子工具：projectId / 分支 / 标题显式传参，不依赖任务目录元数据与本地 git。
 // CLI 调试用法:
-//   node createMr.js --project-id <pid> --target-branch <b> --assignee-id <n> --source-branch <b> [--title <t>] [--description <d>] [--dry-run]
+//   node createMr.js --project-id <pid> --target-branch <b> --assignee-id <n> --source-branch <b> --title <t> [--description <d>] [--dry-run]
 //   node createMr.js --list-commits --project-id <pid> --source-branch <b> --target-branch <b>
-import { spawnSync } from 'node:child_process'
-import { resolveProjectRoot } from '../utils/projectRoot'
-import { createMergeRequest, compareBranches, type CreateMergeRequestPayload } from '@easywork/gitlab'
+import {
+  createMergeRequest,
+  compareBranches,
+  type CreateMergeRequestPayload,
+} from '@easywork/gitlab'
 
 /** 创建 MR 入参。 */
 export interface CreateGitlabMrArgs {
@@ -17,11 +19,11 @@ export interface CreateGitlabMrArgs {
   targetBranch: string
   /** 指派人的 GitLab 用户 id（数字） */
   assigneeId: number
-  /** 源分支；缺省取当前分支 */
-  sourceBranch?: string
-  /** MR 标题；缺省取最新一条 commit subject */
-  title?: string
-  /** MR 描述；缺省取最新一条 commit body（为空则不带） */
+  /** 源分支 */
+  sourceBranch: string
+  /** MR 标题 */
+  title: string
+  /** MR 描述（可选） */
   description?: string
   /** 仅演示流程，不创建 MR */
   dryRun?: boolean
@@ -31,30 +33,6 @@ export interface CreateGitlabMrArgs {
 interface CommitInfo {
   subject: string
   body: string
-}
-
-/**
- * 在用户项目根（开发仓库）执行 git，输出直接继承到终端。
- * @param args git 子命令参数数组
- * @returns spawnSync 结果（status 与 utf8 字符串 stdout/stderr）
- */
-const git = (args: string[]): { status: number | null; stdout: string; stderr: string } => {
-  const r = spawnSync('git', args, { encoding: 'utf8', cwd: resolveProjectRoot() })
-  return {
-    status: typeof r.status === 'number' ? r.status : null,
-    stdout: typeof r.stdout === 'string' ? r.stdout : '',
-    stderr: typeof r.stderr === 'string' ? r.stderr : '',
-  }
-}
-
-/**
- * 取最新一条 commit 的 subject 与 body。
- * @returns 包含 subject 与 body 的对象
- */
-const readLastCommit = (): CommitInfo => {
-  const subject = git(['log', '-1', '--pretty=%s']).stdout.trim()
-  const body = git(['log', '-1', '--pretty=%b']).stdout.trim()
-  return { subject, body }
 }
 
 /** 把 GitLab commit（title/message）转为 subject/body 结构（message 首行为 subject）。 */
@@ -104,17 +82,17 @@ export async function createGitlabMr(args: CreateGitlabMrArgs): Promise<unknown>
 
   const dryRun = args.dryRun === true
 
-  // 2. 分支：source 缺省取当前分支（git branch --show-current）
-  const sourceBranch = args.sourceBranch ?? git(['branch', '--show-current']).stdout.trim()
-  if (!sourceBranch) {
-    throw new Error('无法确定源分支：请传 sourceBranch（当前不在任何分支上）')
+  // 2. 分支与标题必填
+  if (!args.sourceBranch) {
+    throw new Error('缺少必填参数：sourceBranch')
   }
+  if (!args.title) {
+    throw new Error('缺少必填参数：title')
+  }
+  const sourceBranch = args.sourceBranch
   const targetBranch = args.targetBranch
-
-  // 3. title/description：显式传参覆盖，否则取最新一条 commit（body 为空则不带 description）
-  const { subject, body } = readLastCommit()
-  const title = args.title ?? subject
-  const description = args.description ?? body
+  const title = args.title
+  const description = args.description
 
   console.error(`projectId     : ${args.projectId}`)
   console.error(`source-branch : ${sourceBranch}`)

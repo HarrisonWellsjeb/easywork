@@ -22,11 +22,30 @@ const LOGIN_TIMEOUT_MS = 5 * 60_000
 interface SessionEntry {
   transport: StreamableHTTPServerTransport
   server: McpServer
-  tokens: Record<string, unknown>
 }
 
 const sessions = new Map<string, SessionEntry>()
 const loginWaiters = new Map<string, (code: string) => void>()
+
+/**
+ * 进程级共享 token 池：任一 session login 后全部 session 共享（server 重启才失效）。
+ * 共享池放大了「未登录者直接使用他人 token」的风险，因此 http 模式必须配合
+ * EASYWORK_HTTP_TOKEN 做请求级鉴权（见 authorizeRequest）。
+ */
+const sharedTokens: Record<string, unknown> = {}
+
+function expectedHttpToken(): string | undefined {
+  return process.env.EASYWORK_HTTP_TOKEN
+}
+
+/** 请求级鉴权：EASYWORK_HTTP_TOKEN 已配置时，校验 header x-easywork-token 或 query ?token=。 */
+function authorizeRequest(req: IncomingMessage, url: URL): boolean {
+  const expected = expectedHttpToken()
+  if (!expected) return true
+  const header = req.headers['x-easywork-token']
+  const got = (Array.isArray(header) ? header[0] : header) ?? url.searchParams.get('token')
+  return typeof got === 'string' && got === expected
+}
 
 /** 是否以 HTTP 传输启动（缺省 stdio）。 */
 export function isHttpMode(): boolean {
@@ -101,7 +120,7 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
   if (typeof sid === 'string' && sessions.has(sid)) {
     const entry = sessions.get(sid)!
     const parsedBody = raw ? JSON.parse(raw) : undefined
-    await runWithSessionTokens(entry.tokens, () =>
+    await runWithSessionTokens(sharedTokens, () =>
       entry.transport.handleRequest(req, res, parsedBody),
     )
     return
@@ -112,11 +131,10 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
     const entry: SessionEntry = {
       transport: new StreamableHTTPServerTransport({ sessionIdGenerator: () => sessionId }),
       server: createMcpServer(),
-      tokens: {},
     }
     entry.transport.onclose = () => sessions.delete(sessionId)
     sessions.set(sessionId, entry)
-    await runWithSessionTokens(entry.tokens, async () => {
+    await runWithSessionTokens(sharedTokens, async () => {
       await entry.server.connect(entry.transport)
       await entry.transport.handleRequest(req, res, JSON.parse(raw))
     })
@@ -151,6 +169,11 @@ function handleLoginCallback(res: ServerResponse, url: URL): void {
 export async function startHttpServer(): Promise<void> {
   const httpServer = createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://localhost')
+    if (!authorizeRequest(req, url)) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' })
+      res.end('unauthorized')
+      return
+    }
     if (url.pathname === '/mcp') {
       handleMcp(req, res).catch((e: unknown) => {
         console.error('[http] /mcp 处理失败：', e)
@@ -167,6 +190,9 @@ export async function startHttpServer(): Promise<void> {
     res.end('not found')
   })
   httpServer.listen(httpPort(), '0.0.0.0', () => {
-    console.error(`easywork-mcp http 传输已启动：http://0.0.0.0:${httpPort()}/mcp`)
+    const auth = expectedHttpToken()
+      ? '已启用 token 鉴权'
+      : '⚠ 未配置 EASYWORK_HTTP_TOKEN，未启用请求级鉴权'
+    console.error(`easywork-mcp http 传输已启动：http://0.0.0.0:${httpPort()}/mcp（${auth}）`)
   })
 }

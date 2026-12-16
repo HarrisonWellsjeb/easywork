@@ -29,7 +29,6 @@ const EXPECTED_TOOLS = [
   'gl_mr_threads',
   'gl_reply_thread',
   'review_check_report',
-  'commit_compose',
   'figma_login',
   'figma_analyze',
   'figma_to_code',

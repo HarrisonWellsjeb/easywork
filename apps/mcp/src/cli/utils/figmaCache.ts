@@ -14,8 +14,9 @@
  *    信任窗口——TTL 过期后即使本地版本一致也强制拉 API 核实，文件改动最迟 TTL 后自愈。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { request } from '@easywork/figma'
+import { tmpdir } from 'node:os'
 import { resolveProjectRoot } from './projectRoot'
 
 /** Figma 文件下载类请求超时：大文件实测 2 分钟以上，60s 会误报超时。 */
@@ -57,7 +58,11 @@ export interface TreeFreshness {
 }
 
 function figmaRootDir(): string {
-  return resolve(resolveProjectRoot(), '.yunqudev', 'figma')
+  // stdio：cwd 在用户项目内（有 .git）→ 项目盘缓存（原行为）；
+  // remote：server 部署目录无 .git → 进程临时目录（缓存仅为性能优化数据，非凭据）
+  const root = resolveProjectRoot()
+  if (existsSync(join(root, '.git'))) return resolve(root, '.yunqudev', 'figma')
+  return resolve(tmpdir(), 'easywork-mcp', 'figma')
 }
 
 function fileMetaCachePath(fileKey: string): string {

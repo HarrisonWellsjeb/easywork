@@ -11,7 +11,6 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 | teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写  |
 | gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                     | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
 | review     | `review_check_report`                                                                                                                                        | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）               |
-| commit     | `commit_compose`                                                                                                                                             | 按公司规范组装 commit message 文本（纯组装，不执行 git）                              |
 | figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                     | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
 | dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                            | 登录、钉钉文档导出 Markdown                                                           |
 | ops        | `deploy_queryx`                                                                                                                                              | SSH 到指定服务器重建 queryx 服务                                                      |
@@ -79,7 +78,7 @@ npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建
 
 仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用方式一。
 
-### 方式三（remote）：HTTP 传输
+### 方式三（remote）：HTTP 传输（1.0.0 起）
 
 适合把 MCP server 部署在共享服务器上、多个宿主 agent 远程接入的场景（Streamable HTTP，端点 `/mcp`）。
 
@@ -137,9 +136,9 @@ claude mcp add --transport http easywork http://<host>:3002/mcp
 3. 无未解决的 P0/P1 问题
 4. 前端项目需含 TDD 证据（`tdd.applied=true` + evidence）或豁免（`applied=false` + exemptReason）
 
-git 提交（git commit）由调用方执行；message 用 `commit_compose` 组装。
+git 提交（git commit）与 message 组装均由调用方执行：格式为 `<emoji> <type>: <ticket> <subject>`（`dev`→✨ / `fix`→🐛）+ 可选 body 与 footer（含 `TB-LINK: <taskLink>`），由项目 husky + commit-msg lint 兜底校验。
 
-典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → 报告写入 `.yunqudev/reviews/` → `review_check_report` 校验 → `commit_compose` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
+典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → 报告写入 `.yunqudev/reviews/` → `review_check_report` 校验 → 组装 message 并 `git commit` → `gl_merge_members` 选评审人 → `gl_create_mr` → `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → `tb_update_task_status` / `tb_add_task_comment` 回写。
 
 ## Figma 设计稿还原
 

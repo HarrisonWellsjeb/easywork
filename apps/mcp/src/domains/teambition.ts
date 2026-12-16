@@ -7,11 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
-import {
-  loginTeambition,
-  startLoginTeambition,
-  pollLoginTeambition,
-} from '../cli/scripts/login'
+import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
 import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
@@ -156,6 +152,7 @@ export function registerTeambitionTools(server: McpServer): void {
           .describe('缺陷原因和修复方案（markdown 文本：根因分析 + 修复思路/改动点）'),
       },
     },
-    async ({ tbId, taskId, reason }) => call(() => updateDefectReasonTool({ tbId, taskId, reason })),
+    async ({ tbId, taskId, reason }) =>
+      call(() => updateDefectReasonTool({ tbId, taskId, reason })),
   )
 }

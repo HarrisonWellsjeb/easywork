@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 import { registerTeambitionTools } from './domains/teambition'
 import { registerGitlabTools } from './domains/gitlab'
 import { registerReviewTools } from './domains/review'
-import { registerCommitTools } from './domains/commit'
 import { registerFigmaTools } from './domains/figma'
 import { registerDingtalkTools } from './domains/dingtalk'
 import { registerOpsTools } from './domains/ops'
@@ -31,7 +30,6 @@ export function createMcpServer(): McpServer {
   registerTeambitionTools(server)
   registerGitlabTools(server)
   registerReviewTools(server)
-  registerCommitTools(server)
   registerFigmaTools(server)
   registerDingtalkTools(server)
   registerOpsTools(server)

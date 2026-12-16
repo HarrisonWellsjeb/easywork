@@ -156,10 +156,7 @@ export async function loginTeambition(): Promise<unknown> {
   const brokerUrl = requireBrokerUrl()
 
   // 0. 向 broker 取拼好的 SSO URL（appId 等配置由 broker 侧持有）
-  const authorizeUrl = await fetchAuthorizeUrl(
-    brokerUrl,
-    `http://127.0.0.1:${FIXED_PORT}/callback`,
-  )
+  const authorizeUrl = await fetchAuthorizeUrl(brokerUrl, `http://127.0.0.1:${FIXED_PORT}/callback`)
 
   // 1. 起本地 server，收 SSO 回调
   const code = await new Promise<string>((resolve, reject) => {
