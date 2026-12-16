@@ -1,19 +1,19 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **24 个原子工具**，通过 stdio 提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **23 个原子工具**，双传输接入——本地 stdio（Claude Code、Cursor、Codex、opencode 等）或 remote Streamable HTTP（共享服务器部署，含 MCP 规范完整 OAuth 2.1 鉴权）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 
 ## 工具总览
 
-| 域         | 工具                                                                                                                                                         | 说明                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写  |
-| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                     | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                       |
-| review     | `review_check_report`                                                                                                                                        | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）               |
-| figma      | `figma_login` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                     | 登录、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片下载 |
-| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                            | 登录、钉钉文档导出 Markdown                                                           |
-| ops        | `deploy_queryx`                                                                                                                                              | SSH 到指定服务器重建 queryx 服务                                                      |
+| 域         | 工具                                                                                                                                                         | 说明                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| teambition | `tb_login` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写                    |
+| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                     | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                                         |
+| review     | `review_check_report`                                                                                                                                        | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）                                 |
+| figma      | `figma_login` / `figma_analyze` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                   | 登录、原型分析（需求澄清）、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片 |
+| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                            | 登录、钉钉文档导出 Markdown                                                                             |
+| ops        | `deploy_queryx`                                                                                                                                              | SSH 到指定服务器重建 queryx 服务                                                                        |
 
 ## 安装与接入
 
@@ -73,7 +73,7 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
 ### 方式二（快速试用）：npx 免安装
 
 ```bash
-npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建议锁版本如 easywork-mcp@0.9.1
+npx -y easywork-mcp     # -y 跳过安装确认；建议锁版本如 easywork-mcp@1.0.0
 ```
 
 仅当宿主进程能直连 `registry.npmjs.org` 时可用——npx 每次启动都校验 registry 包元数据，宿主 sandbox / 受限网络下会在 MCP initialize 前退出（报错走 stderr 多数宿主不显示，宿主侧只见 `connection closed: initialize response`；本地 npx 缓存里有包内容也救不了，缺的是元数据）。企业内网 / sandbox 宿主一律用方式一。
@@ -88,7 +88,7 @@ npx -y easywork-mcp     # -y 跳过安装确认，stdio 下缺失会卡住；建
 EASYWORK_TRANSPORT=http \
 EASYWORK_PUBLIC_URL=http://<host>:3002 \
 EASYWORK_BROKER_URL=http://<broker-host>:3001 \
-EASYWORK_AUTH_MODE=personal \
+EASYWORK_AUTH_MODE=oauth \
 node dist/index.js
 ```
 
@@ -96,9 +96,12 @@ node dist/index.js
 - `EASYWORK_PORT`：监听端口，缺省 3002。
 - `EASYWORK_PUBLIC_URL`：浏览器可达的公网/内网地址，用于 login 回调 redirect_uri。
 - `EASYWORK_BROKER_URL`：照旧，指向 broker。
-- `EASYWORK_AUTH_MODE=oauth`：**终态（推荐）**——MCP 规范完整 OAuth 2.1，宿主原生授权弹窗（PKCE + DCR + RFC 9728 发现），短时效 access token（10min）+ refresh 自动轮换，按人隔离、吊销即断。
-- `EASYWORK_AUTH_MODE=personal`：每人独立接入 token（`?token=` 携带）；OAuth 2.1 的前身，兼容保留。
+- `EASYWORK_AUTH_MODE=oauth`：**推荐**——MCP 规范完整 OAuth 2.1，宿主原生授权弹窗（PKCE + DCR/CIMD 双注册 + RFC 9728 发现），短时效 access token（10min）+ refresh 自动轮换，按人隔离、吊销即断。
+- `EASYWORK_AUTH_MODE=personal`：每人独立接入 token（`?token=` 携带）；宿主 OAuth 实现不标准时的兼容档。
+- `EASYWORK_AUTH_MODE=static`：共享口令（`EASYWORK_HTTP_TOKEN`），全部请求同一 token 池。
 - 缺省无鉴权：任意内网请求可访问，仅限完全可信网络。
+
+鉴权回退链（均为纯配置切换，代码零改动）：`oauth`（remote）→ `personal`（remote，`?token=`）→ stdio 本地安装（方式一）。协议层由 SDK 协商（MCP 2.0 即 2025-11-25 + 全部历史版本自动降级）；2.0 传输安全要求已内建——无效 `Origin` 回 403（防 DNS rebinding），web 宿主接入需将其 Origin 加入 `EASYWORK_ALLOWED_ORIGINS`（逗号分隔；CLI 宿主无 Origin 不受限）。
 
 **oauth 模式宿主接入**（推荐；无需在 URL 配 token，宿主自动弹窗授权，用户在授权页粘贴个人 ewp_ token 完成登录）：
 
@@ -107,7 +110,7 @@ codex mcp add easywork --url http://<host>:3002/mcp
 claude mcp add --transport http easywork http://<host>:3002/mcp
 ```
 
-broker 侧需配 `OAUTH_PUBLIC_URL=http://<broker-host>:3001`（须与 MCP server 的 `EASYWORK_BROKER_URL` 一致，iss 校验依赖）；授权服务器密钥首启自动生成于 broker 机器 `<EASYWORK_HOME>/.as-keys.json`（权限 600）。联调工具：`node apps/teambition-oauth-server/scripts/oauth-e2e.mjs <broker> <mcp> <ewp_token>`。
+broker 侧需配 `OAUTH_PUBLIC_URL=http://<broker-host>:3001`（须与 MCP server 的 `EASYWORK_BROKER_URL` 一致，iss 校验依赖）；授权服务器密钥首启自动生成于 broker 机器 `<EASYWORK_HOME>/.as-keys.json`（权限 600）。联调工具：`tsx scripts/oauth-e2e.ts <broker> <mcp> <ewp_token>`（在 apps/teambition-oauth-server 下，20 项断言覆盖 DCR/CIMD→PKCE→token→Bearer→refresh 全流程）。
 
 **接入 token 发放/吊销**（在 broker 机器本地执行，管理动作不上网）：
 
@@ -134,7 +137,7 @@ claude mcp add --transport http easywork 'http://<host>:3002/mcp?token=<个人to
 
 **编排指南**：宿主 agent 读取 MCP resource `orchestration://guide`（name `agent-orchestration`，text/markdown），获取 MR 流程 / commit 门禁 / Figma 路由等跨工具编排指引（内容同 `docs/agent-orchestration.md`）。
 
-> 注意：以「用户项目根」作为工作目录启动（stdio 宿主默认行为），工具依赖它定位 git 仓库。
+> 注意：stdio 模式下以「用户项目根」为工作目录启动时，figma 节点树缓存落项目 `.yunqudev/figma/`（remote 模式走系统临时目录）；git 仓库定位与文件落盘均由调用方显式传参，工具不依赖 cwd。
 
 ## 首次使用
 
@@ -167,8 +170,8 @@ git 提交（git commit）与 message 组装均由调用方执行：格式为 `<
 三个 figma 内容工具配合使用（agent 自主编排）：
 
 - `figma_to_code`：确定性转 React 代码。传入节点是画布（CANVAS/SECTION）或含多个画板时按画板拆分，每个画板独立输出 .tsx + meta；黑盒组件附 childrenSummary（内部文本/子组件/节点总数）供判断是否误收大块内容。
-- `figma_inspect`：读取视觉规格——画板清单 + 逐节点文本（相对坐标、尺寸、填充/描边色、圆角、间距、内边距、文字字号/字重/颜色），落盘 `.yunqudev/figma/<fileKey>/<nodeId>.spec.txt`。用于核对样式数值、排查设计稿笔误。
-- `figma_export_image`：把节点渲染成图片下载到本地（`.yunqudev/figma/<fileKey>/<nodeId>.png`），直接查看整体布局与页面状态。
+- `figma_inspect`：读取视觉规格——画板清单 + 逐节点文本（相对坐标、尺寸、填充/描边色、圆角、间距、内边距、文字字号/字重/颜色），返回规格内容（落盘由调用方决定）。用于核对样式数值、排查设计稿笔误。
+- `figma_export_image`：把节点渲染成图片，返回 base64 内容（调用方按需落盘查看整体布局与页面状态）。
 
 节点树缓存按 `fileKey` 共享落盘于项目 `.yunqudev/figma/<fileKey>/`（gitignore），避免重复拉取大文件。
 
