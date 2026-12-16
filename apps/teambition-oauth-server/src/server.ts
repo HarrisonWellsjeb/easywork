@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { type ServerConfig, loadConfig } from './config'
+import { verifyPersonalToken } from './personalTokens'
 import {
   getAppToken,
   exchangeUserId,
@@ -459,6 +460,18 @@ export const buildServer = (
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message })
     }
+  })
+
+  /** POST /auth/personal-token/verify — 校验人员接入 token（easywork-mcp http 模式每请求鉴权用）。 */
+  app.post('/auth/personal-token/verify', async (req, reply) => {
+    const body: unknown = req.body ?? {}
+    const token =
+      typeof body === 'object' && body !== null && 'token' in body && typeof body.token === 'string'
+        ? body.token
+        : ''
+    if (!token) return reply.code(400).send({ error: '缺少 token' })
+    const hit = verifyPersonalToken(token)
+    return hit ? { ok: true, user: hit.user } : { ok: false }
   })
 
   return app
