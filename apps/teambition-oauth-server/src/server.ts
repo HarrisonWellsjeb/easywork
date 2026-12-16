@@ -7,6 +7,7 @@ import {
   getAppToken,
   exchangeUserId,
   exchangeDingtalkToken,
+  fetchDingtalkUserInfo,
   refreshDingtalkToken,
   getCorpAccessToken,
 } from './oauth'
@@ -32,6 +33,7 @@ export interface OauthDeps {
   exchangeFigmaToken: typeof exchangeFigmaToken
   refreshFigmaToken: typeof refreshFigmaToken
   exchangeDingtalkToken: typeof exchangeDingtalkToken
+  fetchDingtalkUserInfo: typeof fetchDingtalkUserInfo
   refreshDingtalkToken: typeof refreshDingtalkToken
   getCorpAccessToken: typeof getCorpAccessToken
 }
@@ -188,6 +190,7 @@ const defaultDeps: OauthDeps = {
   exchangeFigmaToken,
   refreshFigmaToken,
   exchangeDingtalkToken,
+  fetchDingtalkUserInfo,
   refreshDingtalkToken,
   getCorpAccessToken,
 }
@@ -202,7 +205,18 @@ export const buildServer = (
   deps: OauthDeps = defaultDeps,
 ): FastifyInstance => {
   const app = Fastify({ logger: false })
-  buildOauthRoutes(app)
+  buildOauthRoutes(app, {
+    dingtalk:
+      config.dingtalk.appKey && config.dingtalk.appSecret
+        ? {
+            appKey: config.dingtalk.appKey,
+            appSecret: config.dingtalk.appSecret,
+            corpId: process.env.DINGTALK_CORP_ID || undefined,
+            exchange: deps.exchangeDingtalkToken,
+            fetchUser: deps.fetchDingtalkUserInfo,
+          }
+        : undefined,
+  })
 
   app.get('/healthz', async () => ({ status: 'ok' }))
 

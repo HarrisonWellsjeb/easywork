@@ -96,3 +96,43 @@ export function revokePersonalTokens(user: string, file = personalTokensFile()):
 export function listPersonalTokens(file = personalTokensFile()): PersonalTokenRecord[] {
   return loadRecords(file)
 }
+
+const DENIED_FILE = 'denied-users.json'
+
+function deniedFile(file = personalTokensFile()): string {
+  return join(dirname(file), DENIED_FILE)
+}
+
+function loadDenied(file: string): string[] {
+  const df = deniedFile(file)
+  if (!existsSync(df)) return []
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(df, 'utf8'))
+    return Array.isArray(parsed) ? parsed.filter((u): u is string => typeof u === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * 用户黑名单（钉钉扫码登录等无 ewp_ token 的身份的吊销手段；ewp_ 用户 revoke 记录后也应 deny）。
+ * @returns true 表示已拉黑
+ */
+export function isUserDenied(user: string, file = personalTokensFile()): boolean {
+  return loadDenied(file).includes(user)
+}
+
+/** 拉黑用户（refresh/authorize 立即拒绝；对已持 token 在缓存过期后生效）。 */
+export function denyUser(user: string, file = personalTokensFile()): void {
+  const df = deniedFile(file)
+  const list = loadDenied(file)
+  if (!list.includes(user)) list.push(user)
+  mkdirSync(dirname(df), { recursive: true })
+  writeFileSync(df, JSON.stringify(list, null, 2) + '\n', 'utf8')
+}
+
+/** 解除拉黑。 */
+export function allowUser(user: string, file = personalTokensFile()): void {
+  const list = loadDenied(file).filter((u) => u !== user)
+  writeFileSync(deniedFile(file), JSON.stringify(list, null, 2) + '\n', 'utf8')
+}

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Fastify, { type FastifyInstance } from 'fastify'
 import { buildOauthRoutes, loadOrCreateAsKeys, pkceS256 } from '../src/oauthAs'
-import { issuePersonalToken, revokePersonalTokens } from '../src/personalTokens'
+import { denyUser, issuePersonalToken } from '../src/personalTokens'
 
 interface TestContext {
   app: FastifyInstance
@@ -128,6 +128,157 @@ test('CIMD：client_id 为 metadata document URL 时按需拉取验证 redirect_
     await app2.close()
   } finally {
     await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+/** 钉钉扫码登录（授权页主身份源）：start 跳钉钉、回调签发授权码、企业校验与黑名单。 */
+test('钉钉登录：start → 钉钉 → callback → 签发 code（含 PKCE 交换闭环）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ewp-as-'))
+  const tokensFile = join(dir, 'personal-tokens.json')
+  const app = Fastify({ logger: false })
+  buildOauthRoutes(app, {
+    keysFile: join(dir, '.as-keys.json'),
+    personalTokensFile: tokensFile,
+    issuer: 'http://as.test',
+    dingtalk: {
+      appKey: 'dt-key',
+      appSecret: 'dt-secret',
+      exchange: async () => ({ accessToken: 'dt-access' }),
+      fetchUser: async () => ({ nick: '张三', unionId: 'u1', corpId: 'corp-ok' }),
+    },
+  })
+  try {
+    const reg = await app.inject({
+      method: 'POST',
+      url: '/oauth/register',
+      payload: { redirect_uris: ['http://127.0.0.1:9999/cb'] },
+    })
+    const clientId = (reg.json() as { client_id: string }).client_id
+    const verifier = randomBytes(32).toString('base64url')
+    const q = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: 'http://127.0.0.1:9999/cb',
+      code_challenge: pkceS256(verifier),
+      code_challenge_method: 'S256',
+      state: 's1',
+    })
+    // 授权页应含钉钉入口
+    const page = await app.inject({ method: 'GET', url: `/oauth/authorize?${q}` })
+    assert.match(page.body, /dingtalk\/start/)
+
+    // start → 302 钉钉
+    const start = await app.inject({ method: 'GET', url: `/oauth/dingtalk/start?${q}` })
+    assert.equal(start.statusCode, 302)
+    const dingLoc = new URL(start.headers.location ?? '')
+    assert.equal(dingLoc.hostname, 'login.dingtalk.com')
+    const dingState = dingLoc.searchParams.get('state') ?? ''
+
+    // callback → 302 宿主
+    const cb = await app.inject({
+      method: 'GET',
+      url: `/oauth/dingtalk/callback?authCode=abc&state=${dingState}`,
+    })
+    assert.equal(cb.statusCode, 302)
+    const loc = new URL(cb.headers.location ?? '')
+    const code = loc.searchParams.get('code')
+    assert.ok(code)
+    assert.equal(loc.searchParams.get('iss'), 'http://as.test')
+
+    // code 换 token，sub = 钉钉 nick
+    const tok = await app.inject({
+      method: 'POST',
+      url: '/oauth/token',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: code ?? '',
+        redirect_uri: 'http://127.0.0.1:9999/cb',
+        client_id: clientId,
+        code_verifier: verifier,
+      }).toString(),
+    })
+    assert.equal(tok.statusCode, 200)
+    const tokBody: unknown = tok.json()
+    const accessToken =
+      typeof tokBody === 'object' && tokBody !== null && 'access_token' in tokBody
+        ? String(tokBody.access_token)
+        : ''
+    const payload = JSON.parse(
+      Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8'),
+    ) as { sub: string }
+    assert.equal(payload.sub, '张三')
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('钉钉登录：corpId 不匹配 403；黑名单用户 403', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ewp-as-'))
+  const tokensFile = join(dir, 'personal-tokens.json')
+  denyUser('李四', tokensFile)
+  const makeApp = (corpId?: string, nick = '张三', userCorp = 'corp-ok'): FastifyInstance => {
+    const a = Fastify({ logger: false })
+    buildOauthRoutes(a, {
+      keysFile: join(dir, '.as-keys.json'),
+      personalTokensFile: tokensFile,
+      issuer: 'http://as.test',
+      dingtalk: {
+        appKey: 'dt-key',
+        appSecret: 'dt-secret',
+        corpId,
+        exchange: async () => ({ accessToken: 'dt-access' }),
+        fetchUser: async () => ({ nick, unionId: 'u1', corpId: userCorp }),
+      },
+    })
+    return a
+  }
+  try {
+    const startQ = async (a: FastifyInstance) => {
+      const reg = await a.inject({
+        method: 'POST',
+        url: '/oauth/register',
+        payload: { redirect_uris: ['http://127.0.0.1:9999/cb'] },
+      })
+      const clientId = (reg.json() as { client_id: string }).client_id
+      const q = new URLSearchParams({
+        response_type: 'code',
+        client_id: clientId,
+        redirect_uri: 'http://127.0.0.1:9999/cb',
+        code_challenge: pkceS256(randomBytes(32).toString('base64url')),
+        code_challenge_method: 'S256',
+      })
+      const start = await a.inject({ method: 'GET', url: `/oauth/dingtalk/start?${q}` })
+      return new URL(start.headers.location ?? '').searchParams.get('state') ?? ''
+    }
+    const wrongCorp = makeApp('corp-mine')
+    const st1 = await startQ(wrongCorp)
+    assert.equal(
+      (
+        await wrongCorp.inject({
+          method: 'GET',
+          url: `/oauth/dingtalk/callback?authCode=x&state=${st1}`,
+        })
+      ).statusCode,
+      403,
+    )
+    await wrongCorp.close()
+
+    const denied = makeApp(undefined, '李四')
+    const st2 = await startQ(denied)
+    assert.equal(
+      (
+        await denied.inject({
+          method: 'GET',
+          url: `/oauth/dingtalk/callback?authCode=x&state=${st2}`,
+        })
+      ).statusCode,
+      403,
+    )
+    await denied.close()
+  } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
@@ -351,7 +502,8 @@ test('refresh：轮换签发；旧 refresh 复用 400；吊销 ewp 后 refresh 4
     })
     assert.equal(reuse.statusCode, 400)
 
-    revokePersonalTokens('王五', ctx.tokensFile)
+    // 吊销语义统一为黑名单（tokenCli revoke 同时删记录 + deny；钉钉身份仅有 deny）
+    denyUser('王五', ctx.tokensFile)
     const blocked = await ctx.app.inject({
       method: 'POST',
       url: '/oauth/token',

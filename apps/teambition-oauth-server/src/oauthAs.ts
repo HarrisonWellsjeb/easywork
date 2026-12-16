@@ -1,8 +1,8 @@
 /**
  * OAuth 2.1 授权服务器（AS，MCP 授权用）。
  *
- * 身份源复用人员 token（ewp_，verifyPersonalToken）：authorize 表单让用户粘贴
- * ewp_ token 换授权码，吊销 ewp_（personalTokens 无记录）即阻断该用户刷新。
+ * 身份源双路：钉钉扫码登录（主，opts.dingtalk 注入）或人员 token（ewp_，后备）。
+ * 吊销统一走黑名单（denied-users.json，denyUser）；ewp_ 记录删除配合 deny。
  * code / refresh_token / client_id 均随机 ≥32 字节 base64url，code 与 refresh 存
  * 内存 Map（进程重启即失效，重新 authorize 即可，接受）。
  */
@@ -16,8 +16,8 @@ import {
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { FastifyInstance } from 'fastify'
-import { listPersonalTokens, verifyPersonalToken } from './personalTokens'
+import type { FastifyInstance, FastifyReply } from 'fastify'
+import { isUserDenied, verifyPersonalToken } from './personalTokens'
 
 /** EC JWK（node 无 DOM lib，自定义最小结构）。 */
 export interface EcJwk {
@@ -62,6 +62,19 @@ export interface OauthAsOptions {
     input: Parameters<typeof fetch>[0],
     init?: Parameters<typeof fetch>[1],
   ) => Promise<Response>
+  /** 钉钉扫码登录（授权页主身份源；不配则仅 ewp_ token 表单） */
+  dingtalk?: {
+    appKey: string
+    appSecret: string
+    /** 企业校验：配置后仅该 corpId 的钉钉用户可通过 */
+    corpId?: string
+    exchange: (
+      appKey: string,
+      appSecret: string,
+      authCode: string,
+    ) => Promise<{ accessToken: string }>
+    fetchUser: (accessToken: string) => Promise<{ nick: string; unionId: string; corpId?: string }>
+  }
 }
 
 /** 密钥文件默认路径：<EASYWORK_HOME 或 ~/.easywork>/.as-keys.json。 */
@@ -216,9 +229,6 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
   const random = opts.random ?? ((size: number) => randomBytes(size))
   const verify = (token: string): { user: string } | null =>
     tokensFile ? verifyPersonalToken(token, tokensFile) : verifyPersonalToken(token)
-  const hasPersonalToken = (user: string): boolean =>
-    listPersonalTokens(tokensFile).some((r) => r.user === user)
-
   app.addContentTypeParser(
     'application/x-www-form-urlencoded',
     { parseAs: 'string' },
@@ -226,6 +236,33 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
       done(null, Object.fromEntries(new URLSearchParams(body as string)))
     },
   )
+
+  const dingtalk = opts.dingtalk
+  const isDenied = (user: string): boolean => isUserDenied(user, tokensFile)
+  const dingSessions = new Map<string, { params: AuthorizeParams; expiresAt: number }>()
+
+  /** 签发授权码并 302 回宿主 redirect_uri（ewp_ 与钉钉两条身份路径共用）。 */
+  const issueCodeAndRedirect = (
+    reply: FastifyReply,
+    params: AuthorizeParams,
+    user: string,
+  ): void => {
+    const code = newToken()
+    codes.set(code, {
+      clientId: params.client_id!,
+      redirectUri: params.redirect_uri!,
+      codeChallenge: params.code_challenge!,
+      user,
+      resource: params.resource ?? 'easywork-mcp',
+      expiresAt: now() + 5 * 60 * 1000,
+      used: false,
+    })
+    const callback = new URL(params.redirect_uri!)
+    callback.searchParams.set('code', code)
+    if (params.state !== undefined) callback.searchParams.set('state', params.state)
+    callback.searchParams.set('iss', issuer) // RFC 9207：MCP 2.0 宿主校验 issuer 一致性
+    reply.code(302).redirect(callback.toString())
+  }
 
   const clients = new Map<string, ClientRecord>()
   const codes = new Map<string, CodeRecord>()
@@ -296,21 +333,78 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     return reply.code(201).send({ client_id: clientId })
   })
 
-  /** GET /oauth/authorize — 校验参数后返回极简 HTML 表单（粘贴 ewp_ token）。 */
+  /** GET /oauth/authorize — 身份选择页：钉钉扫码（主）或 ewp_ token 表单（后备）。 */
   app.get('/oauth/authorize', async (req, reply) => {
     const params = readParams(req.query)
     const invalid = await validateAuthorizeParams(params, clients, cimdCache, fetcher, now)
     if (invalid) return reply.code(400).send(invalid)
+    const query = new URLSearchParams(
+      AUTHORIZE_PARAMS.filter((key) => params[key] !== undefined).map(
+        (key) => [key, params[key]!] as [string, string],
+      ),
+    ).toString()
     const hidden = AUTHORIZE_PARAMS.filter((key) => params[key] !== undefined)
       .map((key) => `<input type="hidden" name="${key}" value="${escapeHtml(params[key]!)}">`)
       .join('')
+    const dingLink = dingtalk
+      ? `<p><a href="/oauth/dingtalk/start?${query}">使用钉钉扫码登录（推荐）</a></p><hr>`
+      : ''
     return reply
       .type('text/html; charset=utf-8')
       .send(
-        `<!doctype html><html><body><form method="post" action="/oauth/authorize">${hidden}` +
+        `<!doctype html><html><body>${dingLink}` +
+          `<form method="post" action="/oauth/authorize">${hidden}` +
           `<label>人员 token（ewp_）<input type="password" name="token" required></label>` +
           `<button type="submit">授权</button></form></body></html>`,
       )
+  })
+
+  /** GET /oauth/dingtalk/start — 暂存 MCP OAuth 参数后跳钉钉扫码。 */
+  app.get('/oauth/dingtalk/start', async (req, reply) => {
+    if (!dingtalk) return reply.code(404).send({ error: 'not_found' })
+    const params = readParams(req.query)
+    const invalid = await validateAuthorizeParams(params, clients, cimdCache, fetcher, now)
+    if (invalid) return reply.code(400).send(invalid)
+    const dingState = newToken()
+    dingSessions.set(dingState, { params, expiresAt: now() + 5 * 60 * 1000 })
+    const authorizeUrl = new URL('https://login.dingtalk.com/oauth2/auth')
+    authorizeUrl.search = new URLSearchParams({
+      client_id: dingtalk.appKey,
+      redirect_uri: `${issuer}/oauth/dingtalk/callback`,
+      response_type: 'code',
+      scope: 'openid Corpid',
+      prompt: 'consent',
+      state: dingState,
+    }).toString()
+    return reply.code(302).redirect(authorizeUrl.toString())
+  })
+
+  /** GET /oauth/dingtalk/callback — 钉钉扫码回调：换身份 → 企业/黑名单校验 → 签发授权码。 */
+  app.get('/oauth/dingtalk/callback', async (req, reply) => {
+    if (!dingtalk) return reply.code(404).send({ error: 'not_found' })
+    const q = (req.query ?? {}) as { authCode?: string; auth_code?: string; state?: string }
+    const authCode = q.authCode ?? q.auth_code
+    const session = dingSessions.get(q.state ?? '')
+    if (!authCode || !session) {
+      return reply
+        .code(400)
+        .type('text/html; charset=utf-8')
+        .send('授权会话无效或已过期，请重新发起')
+    }
+    dingSessions.delete(q.state!)
+    try {
+      const { accessToken } = await dingtalk.exchange(dingtalk.appKey, dingtalk.appSecret, authCode)
+      const user = await dingtalk.fetchUser(accessToken)
+      if (dingtalk.corpId && user.corpId !== dingtalk.corpId) {
+        return reply.code(403).type('text/html; charset=utf-8').send('仅限本企业钉钉账号登录')
+      }
+      if (isDenied(user.nick)) {
+        return reply.code(403).type('text/html; charset=utf-8').send('该账号已被停用，请联系管理员')
+      }
+      issueCodeAndRedirect(reply, session.params, user.nick)
+    } catch (err) {
+      return reply.code(502).send({ error: `钉钉登录失败：${(err as Error).message}` })
+    }
   })
 
   /** POST /oauth/authorize — 验 ewp_ token 通过后 302 回 redirect_uri 带 code/state。 */
@@ -322,21 +416,8 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     const token = typeof form.token === 'string' ? form.token : ''
     const hit = token ? verify(token) : null
     if (!hit) return reply.code(400).send({ error: 'invalid_token' })
-    const code = newToken()
-    codes.set(code, {
-      clientId: params.client_id!,
-      redirectUri: params.redirect_uri!,
-      codeChallenge: params.code_challenge!,
-      user: hit.user,
-      resource: params.resource ?? 'easywork-mcp',
-      expiresAt: now() + 5 * 60 * 1000,
-      used: false,
-    })
-    const callback = new URL(params.redirect_uri!)
-    callback.searchParams.set('code', code)
-    if (params.state !== undefined) callback.searchParams.set('state', params.state)
-    callback.searchParams.set('iss', issuer) // RFC 9207：MCP 2.0 宿主校验 issuer 一致性
-    return reply.code(302).redirect(callback.toString())
+    if (isDenied(hit.user)) return reply.code(403).send({ error: '该用户已被停用' })
+    issueCodeAndRedirect(reply, params, hit.user)
   })
 
   /** POST /oauth/token — authorization_code（PKCE S256）/ refresh_token（轮换）。 */
@@ -360,7 +441,7 @@ export function buildOauthRoutes(app: FastifyInstance, opts: OauthAsOptions = {}
     }
     if (form.grant_type === 'refresh_token') {
       const record = refreshTokens.get(form.refresh_token ?? '')
-      if (!record || record.used || !hasPersonalToken(record.user)) {
+      if (!record || record.used || isDenied(record.user)) {
         return reply.code(400).send({ error: 'invalid_grant' })
       }
       record.used = true

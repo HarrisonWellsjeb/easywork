@@ -37,6 +37,11 @@ function mockDeps(overrides?: Partial<OauthDeps>): OauthDeps {
       scope: 'file_content:read file_comments:read file_dev_resources:read file_metadata:read',
       needsReauth: false,
     }),
+    fetchDingtalkUserInfo: async () => ({
+      nick: '钉钉用户',
+      unionId: 'mock-union-id',
+      corpId: undefined,
+    }),
     exchangeDingtalkToken: async () => ({
       accessToken: 'dt-access',
       refreshToken: 'dt-refresh',

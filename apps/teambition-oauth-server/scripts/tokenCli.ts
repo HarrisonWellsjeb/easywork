@@ -12,6 +12,8 @@ import {
   revokePersonalTokens,
   listPersonalTokens,
   personalTokensFile,
+  denyUser,
+  allowUser,
 } from '../src/personalTokens'
 
 const [, , action, user] = process.argv
@@ -32,7 +34,22 @@ if (action === 'issue') {
     process.exit(1)
   }
   const removed = revokePersonalTokens(user, file)
-  console.log(`已吊销 ${user} 的 ${removed} 个 token（MCP server 侧 ≤60s 缓存过期后生效）。`)
+  denyUser(user, file)
+  console.log(`已吊销 ${user} 的 ${removed} 个 token 并拉黑该用户（含钉钉扫码身份，≤60s 生效）。`)
+} else if (action === 'deny') {
+  if (!user) {
+    console.error('用法：tsx scripts/tokenCli.ts deny <user>')
+    process.exit(1)
+  }
+  denyUser(user, file)
+  console.log(`已拉黑 ${user}（钉钉扫码与 ewp_ 身份统一生效，≤60s）。`)
+} else if (action === 'allow') {
+  if (!user) {
+    console.error('用法：tsx scripts/tokenCli.ts allow <user>')
+    process.exit(1)
+  }
+  allowUser(user, file)
+  console.log(`已解除 ${user} 的拉黑。`)
 } else if (action === 'list') {
   const records = listPersonalTokens(file)
   if (records.length === 0) {
@@ -41,6 +58,8 @@ if (action === 'issue') {
     for (const r of records) console.log(`${r.user}\t${r.createdAt}\t${r.tokenHash.slice(0, 12)}…`)
   }
 } else {
-  console.error('用法：tsx scripts/tokenCli.ts issue <user> | revoke <user> | list')
+  console.error(
+    '用法：tsx scripts/tokenCli.ts issue <user> | revoke <user> | deny <user> | allow <user> | list',
+  )
   process.exit(1)
 }
