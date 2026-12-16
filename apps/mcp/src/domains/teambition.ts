@@ -80,7 +80,7 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_add_task_comment',
     {
-      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步等场景。可用 files 附带本地文件（截图/附件），自动上传为评论附件。MR 留痕格式建议：**MR**: [!iid](web_url)、**分支**： <branch>、**合并人**： @<name>（信息从 gl_create_mr 返回的 web_url/iid/source_branch/assignee.name 取）。注意：需要提醒合并人评审时，直接在「合并人」行用 @ 提及（配合 mentionUserIds 触发钉钉私信），不要在正文开头重复 at；仅当被 at 人不是合并人时才在正文相应位置 at。tbId 与 taskId 至少提供一个。${LOGIN_HINT}`,
+      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步等场景。可用 files 附带本地文件（截图/附件），自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）。用户 id 优先从上下文获取：任务执行者/创建者/参与者（tb_get_task）、MR 评审人（gl_create_mr 返回的 assignee）。MR 留痕格式建议：**MR**: [!iid](web_url)、**分支**： <branch>、**合并人**： @<name>（信息从 gl_create_mr 返回的 web_url/iid/source_branch/assignee.name 取，合并人行用 @ 提及并在 mentionUserIds 透传其 id，不要在正文开头重复 at；仅当被 at 人不是合并人时才在正文相应位置 at）。tbId 与 taskId 至少提供一个。${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe(`任务短编号（形如 LTNQ-19995）`),
         taskId: z
@@ -98,7 +98,7 @@ export function registerTeambitionTools(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe(
-            '被 @ 的用户 ID 列表（可选，Teambition userId）。@ 成员时默认同时钉钉私聊提醒对方（isDingtalkPM）',
+            '被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）',
           ),
       },
     },
