@@ -69,6 +69,20 @@ test('工具描述不为空（description 自洽是原子工具的核心约定�
   }
 })
 
+test('编排指南随 initialize instructions 必达，resource 通道保留', async () => {
+  const client = await makePair()
+  // instructions 通道：initialize 握手自动下发，宿主无需主动读 resource
+  const instructions = client.getInstructions()
+  assert.ok(
+    instructions && instructions.includes('tb_add_task_comment'),
+    'instructions 未含编排指南',
+  )
+  // resource 通道：仍可按需读取
+  const res = await client.readResource({ uri: 'orchestration://guide' })
+  const text = res.contents.map((c) => ('text' in c ? c.text : '')).join('')
+  assert.ok(text.includes('MR 留痕'))
+})
+
 test('tb_get_task 缺必填参数 → 工具级错误', async () => {
   const client = await makePair()
   const res = await client.callTool({ name: 'tb_get_task', arguments: {} })

@@ -26,14 +26,18 @@ function readVersion(): string {
 
 /** 组装完整 McpServer（注册全部域工具）；测试经 InMemoryTransport 复用本工厂。 */
 export function createMcpServer(): McpServer {
-  const server = new McpServer({ name: 'easywork-mcp', version: readVersion() })
+  // instructions 随 initialize 握手自动下发（宿主普遍拼进 system prompt），确保编排指南被必达
+  const server = new McpServer(
+    { name: 'easywork-mcp', version: readVersion() },
+    { instructions: ORCHESTRATION_GUIDE },
+  )
   registerTeambitionTools(server)
   registerGitlabTools(server)
   registerReviewTools(server)
   registerFigmaTools(server)
   registerDingtalkTools(server)
   registerOpsTools(server)
-  // 编排指南 resource：宿主 agent 读取 orchestration://guide 获取跨工具流程编排指引
+  // 编排指南 resource：instructions 之外的第二通道，宿主 agent 可按需主动读取
   server.registerResource(
     'agent-orchestration',
     'orchestration://guide',

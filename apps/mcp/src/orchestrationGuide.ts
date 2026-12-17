@@ -1,4 +1,4 @@
-/** 工具编排指南：与 docs/agent-orchestration.md 保持同内容，经 resource orchestration://guide 暴露给宿主 agent。 */
+/** 工具编排指南：随 MCP initialize 的 instructions 自动下发，另经 resource orchestration://guide 可按需读取。 */
 export const ORCHESTRATION_GUIDE = String.raw`# easywork-mcp 工具编排指南
 
 面向 agent 的工具编排指引。各工具只做原子操作，跨工具的流程顺序、落盘职责由宿主 agent 按本指南编排。
