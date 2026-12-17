@@ -156,16 +156,20 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_update_defect_reason',
     {
-      description: `回写缺陷任务的「缺陷原因和修复方案」自定义字段（富文本，markdown 格式：根因分析 + 修复思路/改动点）。${AT_LEAST_ONE}${LOGIN_HINT}`,
+      description: `回写缺陷任务的「缺陷原因及修复方案」自定义字段（富文本，markdown 格式：根因分析 + 修复思路/改动点）。字段 id 按任务所属项目自动解析（项目间 id 不同、字段重建后会变，不用手工指定）；匹配到多个候选时报错并列出，可用 fieldId 显式指定。${AT_LEAST_ONE}${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe('缺陷任务短编号（形如 LTNQ-19995）'),
         taskId: z.string().optional().describe(TASK_ID_DESC),
         reason: z
           .string()
           .describe('缺陷原因和修复方案（markdown 文本：根因分析 + 修复思路/改动点）'),
+        fieldId: z
+          .string()
+          .optional()
+          .describe('自定义字段 id（默认按名称自动解析，多候选时显式指定）'),
       },
     },
-    async ({ tbId, taskId, reason }) =>
-      call(() => updateDefectReasonTool({ tbId, taskId, reason })),
+    async ({ tbId, taskId, reason, fieldId }) =>
+      call(() => updateDefectReasonTool({ tbId, taskId, reason, fieldId })),
   )
 }

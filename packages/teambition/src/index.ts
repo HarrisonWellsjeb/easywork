@@ -28,7 +28,7 @@ export {
   type AddTaskTracePayload,
 } from './addTaskTrace'
 export { updateTaskCustomfield, type CustomFieldValue } from './updateTaskCustomfield'
-export { getRtfRender, getDefectReason, getTaskNote, DEFECT_REASON_CFID } from './getRtfRender'
+export { getRtfRender, getTaskNote } from './getRtfRender'
 export { createRtfToken } from './createRtfToken'
 export {
   createUploadToken,
