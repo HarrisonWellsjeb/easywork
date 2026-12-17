@@ -8,6 +8,7 @@ services:
     environment:
       - TB_APP_ID=${TB_APP_ID}
       - TB_APP_SECRET=${TB_APP_SECRET}
+      - TB_ORG_ID=${TB_ORG_ID}
       - TB_API_BASE=https://open.teambition.com/api
       - GITLAB_APP_ID=${GITLAB_APP_ID}
       - GITLAB_APP_SECRET=${GITLAB_APP_SECRET}
