@@ -128,6 +128,7 @@ if [[ ! -f .env ]]; then
 TB_APP_ID=填入你的_APP_ID
 TB_APP_SECRET=填入你的_APP_SECRET
 TB_API_BASE=https://open.teambition.com/api
+TB_ORG_ID=填入组织ID（登录时随 token 下发，客户端 X-Tenant-Id 用）
 GITLAB_APP_ID=填入或留空
 GITLAB_APP_SECRET=填入或留空
 GITLAB_API_BASE=填入你的GitLab实例地址
@@ -159,7 +160,7 @@ if [[ "$FIRST_RUN" == "true" ]]; then
 fi
 
 # ── 补齐升级新增的 .env key（旧部署保留 .env，缺 key 追加）──
-for kv in "OAUTH_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3001" "EASYWORK_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3002"; do
+for kv in "OAUTH_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3001" "EASYWORK_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3002" "TB_ORG_ID=填入组织ID"; do
   key="${kv%%=*}"
   if ! grep -q "^${key}=" .env; then
     echo "$kv" >> .env
