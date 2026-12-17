@@ -1,5 +1,5 @@
 /**
- * teambition 域工具（7 个）：登录、任务查询、附件直链、评论读/写、状态流转、缺陷原因回写。
+ * teambition 域工具（8 个）：登录、成员搜索、任务查询、附件直链、评论读/写、状态流转、缺陷原因回写。
  * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  * 全部原子工具：显式传参（短编号或 taskId），不依赖任务目录元数据。
  */
@@ -9,6 +9,7 @@ import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
+import { searchOrgMemberTool } from '../cli/scripts/searchOrgMember'
 import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
@@ -52,9 +53,21 @@ export function registerTeambitionTools(server: McpServer): void {
   )
 
   server.registerTool(
+    'tb_search_member',
+    {
+      description: `按姓名关键字搜索企业成员，返回精简成员列表（userId/name/title/email）。需要把成员姓名解析为 Teambition userId 时调用。${LOGIN_HINT}`,
+      inputSchema: {
+        query: z.string().describe('成员姓名关键字（如「江杰」，支持模糊）'),
+        pageSize: z.number().optional().describe('每页数量（默认服务端决定）'),
+      },
+    },
+    async ({ query, pageSize }) => call(() => searchOrgMemberTool({ query, pageSize })),
+  )
+
+  server.registerTool(
     'tb_get_task',
     {
-      description: `按短编号查询 Teambition 任务详情。返回 content（标题）、note（描述）、sprintId、tfsId（当前状态）、customfields、任务类型 sfcName 与前台链接 link。需要任务内容/字段/状态时调用；taskId 可用于其他 tb_* 工具。${LOGIN_HINT}`,
+      description: `按短编号查询 Teambition 任务详情。返回 content（标题）、note（描述）、sprintId、tfsId（当前状态）、customfields、任务类型 sfcName、执行人 executorId（可作评论 @ 的 userId）与前台链接 link。需要任务内容/字段/状态时调用；taskId 可用于其他 tb_* 工具。${LOGIN_HINT}`,
       inputSchema: {
         shortIds: z.string().describe(TB_ID_DESC),
       },

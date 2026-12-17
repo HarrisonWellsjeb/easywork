@@ -19,6 +19,7 @@ export {
   type SearchCustomfieldsOptions,
 } from './searchCustomfields'
 export { searchSprint, type SearchSprintOptions } from './searchSprint'
+export { searchOrgMembers, type OrgMember, type SearchOrgMembersOptions } from './searchOrgMembers'
 export { addTaskComment, type AddTaskCommentPayload } from './addTaskComment'
 export {
   addTaskTrace,

@@ -6,17 +6,18 @@ export const ORCHESTRATION_GUIDE = String.raw`# easywork-mcp 工具编排指南
 ## 1. MR 全流程
 
 1. 'gl_merge_members' 列出可评审人，交给用户选定，拿到其 id。
-2. agent 本地完成 git commit / push。
+2. agent 本地完成 git commit / push（commit 前先按第 3 节门禁：写 review 报告 + 'review_check_report' 校验）。
 3. 'gl_create_mr' 创建合并请求：
+   - MR 标题必须包含全部关联任务短编号（格式如 'LTNQ-1234 修复xxx'，多个空格分隔 'LTNQ-1234 LTNQ-5678 xxx'）。webhook 按 MR 标题提取短编号，MR 合并后这些任务会被自动流转状态。
    - 多 commit 时先用 'gl_list_commits' 拉取列表，在 title/description 里汇总。
    - 'projectId' 从 'git remote get-url origin' 推导。
-4. MR 留痕：'tb_add_task_comment' 在关联任务发评论，格式：
+4. MR 留痕：对每个关联任务调用 'tb_add_task_comment' 发评论，格式：
    - '**MR**: [!iid](web_url)'
    - '**分支**：<source_branch>'
    - '**合并人**：@<name>'
 
-   字段取 'gl_create_mr' 返回的 'web_url' / 'iid' / 'source_branch' / 'assignee.name'。'@' 提及必须在 'mentionUserIds' 里透传其 Teambition userId；仅当被 at 的人不是合并人时，才在正文相应位置 at。
-5. 'tb_update_task_status' 把关联任务流转到'阻塞'（MR 提交后的常规动作）。
+   字段取 'gl_create_mr' 返回的 'web_url' / 'iid' / 'source_branch' / 'assignee.name'。'@' 提及必须在 'mentionUserIds' 里透传其 Teambition userId——用 'tb_search_member' 按姓名查询，或取 'tb_get_task' 返回的 executorId；仅当被 at 的人不是合并人时，才在正文相应位置 at。
+5. 'tb_update_task_status' 把每个关联任务流转到'阻塞'（MR 提交后的常规动作）。
 6. 评审意见处理：'gl_mr_threads' 拉取线程 → 逐条修复（agent 改码、push）→ 'gl_reply_thread' 回复并 resolve。
 
 ## 2. 缺陷归档

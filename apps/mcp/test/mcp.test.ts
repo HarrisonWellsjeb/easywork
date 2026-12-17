@@ -12,9 +12,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 23 个原子工具全名单。 */
+/** 预期的 25 个原子工具全名单。 */
 const EXPECTED_TOOLS = [
   'tb_login',
+  'tb_search_member',
   'tb_get_task',
   'tb_download_task_files',
   'tb_get_task_comments',
@@ -49,7 +50,7 @@ async function makePair(): Promise<Client> {
   return client
 }
 
-test('全部 24 个原子工具注册', async () => {
+test('全部 25 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()

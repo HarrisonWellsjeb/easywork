@@ -6,6 +6,7 @@ interface PickedTask {
   ancestorIds?: string[]
   content?: string
   customfields?: unknown
+  executorId?: string
   note?: string
   projectId?: string
   sfcId?: string
@@ -14,12 +15,23 @@ interface PickedTask {
   tfsId?: string
 }
 const pickFields = (task: Record<string, unknown>): PickedTask => {
-  const { ancestorIds, content, customfields, note, projectId, sfcId, sprintId, taskId, tfsId } =
-    task
+  const {
+    ancestorIds,
+    content,
+    customfields,
+    executorId,
+    note,
+    projectId,
+    sfcId,
+    sprintId,
+    taskId,
+    tfsId,
+  } = task
   return {
     ancestorIds,
     content,
     customfields,
+    executorId,
     note,
     projectId,
     sfcId,
