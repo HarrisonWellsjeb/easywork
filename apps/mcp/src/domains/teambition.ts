@@ -9,7 +9,7 @@ import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
-import { searchOrgMemberTool } from '../cli/scripts/searchOrgMember'
+import { resolveUserIdTool } from '../cli/scripts/resolveUserId'
 import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
@@ -53,15 +53,15 @@ export function registerTeambitionTools(server: McpServer): void {
   )
 
   server.registerTool(
-    'tb_search_member',
+    'tb_resolve_user_id',
     {
-      description: `按姓名关键字搜索企业成员，返回精简成员列表（userId/name/title/email）。需要把成员姓名解析为 Teambition userId 时调用。${LOGIN_HINT}`,
+      description: `把成员姓名解析为 Teambition userId：按姓名关键字搜索企业成员，返回精简列表（userId/name/title/email），同名多条全返回。需要 userId（如评论 @ 的 mentionUserIds）而只有姓名时调用。${LOGIN_HINT}`,
       inputSchema: {
-        query: z.string().describe('成员姓名关键字（如「江杰」，支持模糊）'),
+        name: z.string().describe('成员姓名关键字（如「江杰」，支持模糊）'),
         pageSize: z.number().optional().describe('每页数量（默认服务端决定）'),
       },
     },
-    async ({ query, pageSize }) => call(() => searchOrgMemberTool({ query, pageSize })),
+    async ({ name, pageSize }) => call(() => resolveUserIdTool({ name, pageSize })),
   )
 
   server.registerTool(

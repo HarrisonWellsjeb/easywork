@@ -16,7 +16,7 @@ export const ORCHESTRATION_GUIDE = String.raw`# easywork-mcp 工具编排指南
    - '**分支**：<source_branch>'
    - '**合并人**：@<name>'
 
-   字段取 'gl_create_mr' 返回的 'web_url' / 'iid' / 'source_branch' / 'assignee.name'。'@' 提及必须在 'mentionUserIds' 里透传其 Teambition userId——用 'tb_search_member' 按姓名查询，或取 'tb_get_task' 返回的 executorId；仅当被 at 的人不是合并人时，才在正文相应位置 at。
+   字段取 'gl_create_mr' 返回的 'web_url' / 'iid' / 'source_branch' / 'assignee.name'。'@' 提及必须在 'mentionUserIds' 里透传其 Teambition userId——用 'tb_resolve_user_id' 把姓名解析为 userId，或取 'tb_get_task' 返回的 executorId；仅当被 at 的人不是合并人时，才在正文相应位置 at。
 5. 'tb_update_task_status' 把每个关联任务流转到'阻塞'（MR 提交后的常规动作）。
 6. 评审意见处理：'gl_mr_threads' 拉取线程 → 逐条修复（agent 改码、push）→ 'gl_reply_thread' 回复并 resolve。
 

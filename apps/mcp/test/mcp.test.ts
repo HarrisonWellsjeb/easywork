@@ -15,7 +15,7 @@ import { createMcpServer } from '../src/index.js'
 /** 预期的 25 个原子工具全名单。 */
 const EXPECTED_TOOLS = [
   'tb_login',
-  'tb_search_member',
+  'tb_resolve_user_id',
   'tb_get_task',
   'tb_download_task_files',
   'tb_get_task_comments',
