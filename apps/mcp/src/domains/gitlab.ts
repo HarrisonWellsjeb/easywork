@@ -68,13 +68,17 @@ export function registerGitlabTools(server: McpServer): void {
   server.registerTool(
     'gl_create_mr',
     {
-      description: `在指定 GitLab 项目创建 Merge Request（不执行 git push，请自行推送源分支）。返回完整 MR JSON（iid、web_url 等，后续 gl_get_mr / gl_mr_threads / gl_reply_thread 用 iid 锚定）。title 由调用方按 commit 内容组装；评审人 id 用 gl_merge_members 查询。${LOGIN_HINT}`,
+      description: `在指定 GitLab 项目创建 Merge Request（不执行 git push，请自行推送源分支）。返回完整 MR JSON（iid、web_url 等，后续 gl_get_mr / gl_mr_threads / gl_reply_thread 用 iid 锁定）。title 由调用方按 commit 内容组装；评审人 id 用 gl_merge_members 查询。**标题必须包含全部关联 Teambition 任务短编号**（如 'LTNQ-1234 修复登录白屏'；一次修复多个任务时空格分隔，如 'LTNQ-1 LTNQ-2 修复xxx'）——MR 合并后 webhook 按标题短编号自动流转对应任务状态。${LOGIN_HINT}`,
       inputSchema: {
         projectId: projectIdSchema,
         sourceBranch: z.string().describe('源分支（需已推送到远程）'),
         targetBranch: z.string().describe('目标分支（如 release-x.y.z / master）'),
         assigneeId: z.number().describe('评审人用户 id（gl_merge_members 查询）'),
-        title: z.string().describe('MR 标题（按 commit 内容组装，如最新 commit subject）'),
+        title: z
+          .string()
+          .describe(
+            'MR 标题：须含全部关联任务短编号（多个空格分隔，如 LTNQ-1 LTNQ-2 修复xxx），合并后按标题自动流转任务',
+          ),
         description: z.string().optional().describe('MR 描述（可选）'),
       },
     },

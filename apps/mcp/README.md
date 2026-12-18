@@ -1,19 +1,19 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **25 个原子工具**，以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **28 个原子工具**，以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 
 ## 工具总览
 
-| 域         | 工具                                                                                                                                                                                | 说明                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| teambition | `tb_login` / `tb_resolve_user_id` / `tb_get_task` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、姓名→userId（供评论 @）、任务查询、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写 |
-| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                                            | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                                               |
-| review     | `review_check_report`                                                                                                                                                               | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）                                       |
-| figma      | `figma_login` / `figma_analyze` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                          | 登录、原型分析（需求澄清）、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片       |
-| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                                                   | 登录、钉钉文档导出 Markdown                                                                                   |
-| ops        | `deploy_queryx`                                                                                                                                                                     | SSH 到指定服务器重建 queryx 服务                                                                              |
+| 域         | 工具                                                                                                                                                                                                                                                 | 说明                                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| teambition | `tb_login` / `tb_list_my_projects` / `tb_resolve_user_id` / `tb_get_task` / `tb_search_sprints` / `tb_query_tasks` / `tb_download_task_files` / `tb_get_task_comments` / `tb_add_task_comment` / `tb_update_task_status` / `tb_update_defect_reason` | 登录、我的项目（自然语言入口）、姓名→userId（供评论 @）、任务查询、迭代搜索、TQL 任务列表（按迭代/类型/执行人等批量圈选，支持只查我名下）、富文本附件下载、评论拉取（可含附件）、发评论、状态流转、缺陷原因回写 |
+| gitlab     | `gl_login` / `gl_merge_members` / `gl_create_mr` / `gl_get_mr` / `gl_list_commits` / `gl_mr_threads` / `gl_reply_thread`                                                                                                                             | 登录、可评审成员、创建/查询 MR、commit 列表、评审讨论拉取与回复                                                                                                                                                 |
+| review     | `review_check_report`                                                                                                                                                                                                                                | 对 code review 报告做 commit 门禁纯校验（只校验入参，不落盘不执行 git）                                                                                                                                         |
+| figma      | `figma_login` / `figma_analyze` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                                                                                           | 登录、原型分析（需求澄清）、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片                                                                                                         |
+| dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                                                                                                                    | 登录、钉钉文档导出 Markdown                                                                                                                                                                                     |
+| ops        | `deploy_queryx`                                                                                                                                                                                                                                      | SSH 到指定服务器重建 queryx 服务                                                                                                                                                                                |
 
 ## 安装与接入
 
@@ -103,6 +103,8 @@ npx -y easywork-mcp     # -y 跳过安装确认；建议锁版本如 easywork-mc
 git 提交（git commit）与 message 组装均由调用方执行：格式为 `<emoji> <type>: <ticket> <subject>`（`dev`→✨ / `fix`→🐛）+ 可选 body 与 footer（含 `TB-LINK: <taskLink>`），由项目 husky + commit-msg lint 兜底校验。
 
 典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → 报告写入 `.yunqudev/reviews/` → `review_check_report` 校验 → 组装 message 并 `git commit` → `gl_merge_members` 选评审人 → `gl_create_mr`（标题含任务短编号，多任务空格分隔）→ `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → 逐任务 `tb_add_task_comment` 留痕（@ 合并人的 userId 用 `tb_resolve_user_id` 解析）→ `tb_update_task_status` 流转「阻塞」（MR 合并后 webhook 按标题短编号自动再流转）。
+
+批量缺陷修复（一句自然语言起步，无需任务短编号）：`tb_list_my_projects` 定位项目（含短编号前缀）→ `tb_search_sprints` 按迭代名（610/6.1.0 均可）拿迭代 id → `tb_query_tasks` 用 TQL（`sprintId = <id> AND isDone = false AND sfcId = <缺陷类型>`）+ `onlyMine` 圈选我名下待处理/修复中/重新打开的缺陷 → agent 按功能模块分组（能一个流程装下就一组）→ 多组时每组开 `git worktree` 并行隔离（`git worktree add ../<项目名>-<主tbId> -b fix-<迭代版本>-<主tbId> origin/release-<迭代版本>`，分支遵循 `<type>-<迭代版本>-<短编号>` 规范），各组独立完成 修复 + 单 MR（标题含全部短编号，合并后 webhook 批量自动流转），单组直接当前工作区完成 → 逐任务 `tb_add_task_comment` 留痕与 `tb_update_defect_reason` 回写同一根因。完整编排见 orchestration://guide 第 7 节。
 
 ## Figma 设计稿还原
 

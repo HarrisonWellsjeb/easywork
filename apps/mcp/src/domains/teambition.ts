@@ -1,5 +1,5 @@
 /**
- * teambition 域工具（8 个）：登录、成员搜索、任务查询、附件直链、评论读/写、状态流转、缺陷原因回写。
+ * teambition 域工具（11 个）：登录、我的项目、成员搜索、任务查询、迭代搜索、TQL 任务列表、附件直链、评论读/写、状态流转、缺陷原因回写。
  * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  * 全部原子工具：显式传参（短编号或 taskId），不依赖任务目录元数据。
  */
@@ -9,6 +9,9 @@ import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
 import { getTbTasks } from '../cli/scripts/getTbTask'
+import { listMyProjectsTool } from '../cli/scripts/listMyProjects'
+import { searchSprintsTool } from '../cli/scripts/searchSprints'
+import { queryTasksTool } from '../cli/scripts/queryTasks'
 import { resolveUserIdTool } from '../cli/scripts/resolveUserId'
 import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
@@ -73,6 +76,58 @@ export function registerTeambitionTools(server: McpServer): void {
       },
     },
     async ({ shortIds }) => call(() => getTbTasks({ shortIds })),
+  )
+  server.registerTool(
+    'tb_list_my_projects',
+    {
+      description: `列出当前登录用户参与的 Teambition 项目（精简：projectId/name/uniqueIdPrefix，已剔除归档与模板项目）。只知道自然语言信息（如项目名、迭代名）而无任何任务短编号时，从这里拿 projectId 开始后续查询；uniqueIdPrefix 为本项目任务短编号前缀（如 LTNQ）。q 支持项目名模糊过滤；参与多个项目时按名称匹配或让用户选定。后续衔接：tb_search_sprints（迭代名→sprintId）→ tb_query_tasks（TQL 圈选任务）。TB 项目与 git 仓库解耦，同一代码库的历史迭代任务可能在旧 TB 项目——多候选时配合 tb_search_sprints 按迭代名甄别。${LOGIN_HINT}`,
+      inputSchema: {
+        q: z.string().optional().describe('项目名模糊过滤关键字（缺省返回全部参与项目）'),
+      },
+    },
+    async ({ q }) => call(() => listMyProjectsTool({ q })),
+  )
+
+  server.registerTool(
+    'tb_search_sprints',
+    {
+      description: `搜索项目下的迭代（sprint）列表，返回精简字段（id/name/status/起止时间）。只知道迭代名而需要 sprintId 时调用（如按迭代筛选任务，sprintId 用于 tb_query_tasks 的 TQL 过滤）；用户口头迭代名（如 610 / 6.1.0）直接作 q 模糊匹配；projectId 取自 tb_list_my_projects 或 tb_get_task 返回。${LOGIN_HINT}`,
+      inputSchema: {
+        projectId: z
+          .string()
+          .describe('项目 ID（tb_list_my_projects 或 tb_get_task 返回的 projectId）'),
+        q: z.string().optional().describe('迭代名字模糊查关键字（缺省返回全部迭代）'),
+      },
+    },
+    async ({ projectId, q }) => call(() => searchSprintsTool({ projectId, q })),
+  )
+
+  server.registerTool(
+    'tb_query_tasks',
+    {
+      description: `按 TQL 查询项目任务列表（自动翻页返回全量）。TQL 为「筛选字段+操作符+值」表达式，多个用 AND/OR 连接，可尾缀 ORDER BY <字段> ASC|DESC。常用筛选字段：sprintId、sfcId（任务类型）、tfsId/taskflowstatusId（状态）、executorId、priority、isDone、text（标题与备注）、dueDate、created、exceedDueDate；操作符：= != > >= < <= IN NOT IN ~ !~。示例：'sprintId = <id> AND isDone = false'、'sprintId = <id> AND sfcId = <缺陷类型id> ORDER BY priority DESC'、'text ~ 白屏 AND isDone = false'。返回任务精简列表（taskId/tbId/content/sfcName/isDone/priority 等）与项目任务类型清单 sfcTypes（组 sfcId 过滤时取值）；taskId 可直接用于其他 tb_* 工具。待处理/修复中/重新打开均属未完成（isDone = false 覆盖）；精确到状态时先拿节点名到 tfsId 的映射（如对任一任务用 tb_update_task_status 的 list 模式）再用 tfsId IN (...) 过滤。onlyMine=true 自动追加当前登录用户执行人过滤（只查我名下任务）。tbId（短编号，MR 标题关联用）自动按项目前缀组装；查不到前缀时传 shortIdPrefix（如 LTNQ）显式指定。批量修复多任务：tbId 直接写进 commit message 与 MR 标题（gl_create_mr 要求标题含全部短编号，合并后自动流转），修复后逐任务 tb_add_task_comment 留痕、tb_update_defect_reason 回写根因。${LOGIN_HINT}`,
+      inputSchema: {
+        projectId: z
+          .string()
+          .describe('项目 ID（tb_list_my_projects 或 tb_get_task 返回的 projectId）'),
+        q: z
+          .string()
+          .optional()
+          .describe(
+            "TQL 查询语句，如 'sprintId = <id> AND isDone = false'（缺省返回项目全部任务）",
+          ),
+        onlyMine: z
+          .boolean()
+          .optional()
+          .describe('为 true 时只查当前登录用户执行的任务（executorId = 我）'),
+        shortIdPrefix: z
+          .string()
+          .optional()
+          .describe('任务短编号字母前缀（如 LTNQ）；缺省自动查项目前缀，查不到时显式传入'),
+      },
+    },
+    async ({ projectId, q, shortIdPrefix }) =>
+      call(() => queryTasksTool({ projectId, q, shortIdPrefix })),
   )
 
   server.registerTool(

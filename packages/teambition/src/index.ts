@@ -19,6 +19,14 @@ export {
   type SearchCustomfieldsOptions,
 } from './searchCustomfields'
 export { searchSprint, type SearchSprintOptions } from './searchSprint'
+export {
+  queryProjectTasks,
+  type QueryProjectTasksOptions,
+  type QueryProjectTasksResult,
+  type TbProjectTask,
+} from './queryProjectTasks'
+export { listUserJoinedProjectIds } from './listUserJoinedProjectIds'
+export { queryProjects, type QueryProjectsOptions, type TbProject } from './queryProjects'
 export { searchOrgMembers, type OrgMember, type SearchOrgMembersOptions } from './searchOrgMembers'
 export { addTaskComment, type AddTaskCommentPayload } from './addTaskComment'
 export {
