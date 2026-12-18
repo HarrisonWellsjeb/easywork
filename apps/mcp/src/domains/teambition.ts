@@ -105,7 +105,7 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_query_tasks',
     {
-      description: `按 TQL 查询项目任务列表（自动翻页返回全量）。TQL 为「筛选字段+操作符+值」表达式，多个用 AND/OR 连接，可尾缀 ORDER BY <字段> ASC|DESC。常用筛选字段：sprintId、sfcId（任务类型）、tfsId/taskflowstatusId（状态）、executorId、priority、isDone、text（标题与备注）、dueDate、created、exceedDueDate；操作符：= != > >= < <= IN NOT IN ~ !~。示例：'sprintId = <id> AND isDone = false'、'sprintId = <id> AND sfcId = <缺陷类型id> ORDER BY priority DESC'、'text ~ 白屏 AND isDone = false'。返回任务精简列表（taskId/tbId/content/sfcName/isDone/priority 等）与项目任务类型清单 sfcTypes（组 sfcId 过滤时取值）；taskId 可直接用于其他 tb_* 工具。待处理/修复中/重新打开均属未完成（isDone = false 覆盖）；精确到状态时先拿节点名到 tfsId 的映射（如对任一任务用 tb_update_task_status 的 list 模式）再用 tfsId IN (...) 过滤。onlyMine=true 自动追加当前登录用户执行人过滤（只查我名下任务）。tbId（短编号，MR 标题关联用）自动按项目前缀组装；查不到前缀时传 shortIdPrefix（如 LTNQ）显式指定。批量修复多任务：tbId 直接写进 commit message 与 MR 标题（gl_create_mr 要求标题含全部短编号，合并后自动流转），修复后逐任务 tb_add_task_comment 留痕、tb_update_defect_reason 回写根因。${LOGIN_HINT}`,
+      description: `按 TQL 查询项目任务列表（自动翻页返回全量）。TQL 为「筛选字段+操作符+值」表达式，多个用 AND/OR 连接，可尾缀 ORDER BY <字段> ASC|DESC。常用筛选字段：sprintId、sfcId（任务类型）、tfsId/taskflowstatusId（状态）、executorId、priority、isDone、text（标题与备注）、dueDate、created、exceedDueDate；操作符：= != > >= < <= IN NOT IN ~ !~。示例：'sprintId = <id> AND isDone = false'、'sprintId = <id> AND sfcId = <缺陷类型id> ORDER BY priority DESC'、'text ~ 白屏 AND isDone = false'。返回任务精简列表（taskId/tbId/content/sfcName/isDone/priority 等）与项目任务类型清单 sfcTypes（组 sfcId 过滤时取值）；taskId 可直接用于其他 tb_* 工具。onlyMine=true 自动追加当前登录用户执行人过滤（只查我名下任务）。tbId（短编号，MR 标题关联用）自动按项目前缀组装；查不到前缀时传 shortIdPrefix（如 LTNQ）显式指定。状态口径用 statuses 精确过滤（如 待处理,修复中,重新打开；isDone = false 会混入流转后未关闭任务，返回附 statusFilter 报告）。批量修复多任务：tbId 直接写进 commit message 与 MR 标题（gl_create_mr 要求标题含全部短编号，合并后自动流转），修复后逐任务 tb_add_task_comment 留痕、tb_update_defect_reason 回写根因。${LOGIN_HINT}`,
       inputSchema: {
         projectId: z
           .string()
@@ -124,10 +124,16 @@ export function registerTeambitionTools(server: McpServer): void {
           .string()
           .optional()
           .describe('任务短编号字母前缀（如 LTNQ）；缺省自动查项目前缀，查不到时显式传入'),
+        statuses: z
+          .string()
+          .optional()
+          .describe(
+            '逗号分隔流程节点（状态）名精确过滤，如 待处理,修复中,重新打开——圈待修缺陷时传它：isDone = false 会混入「已修复未打包/开发完成」等流转后未关闭任务',
+          ),
       },
     },
-    async ({ projectId, q, shortIdPrefix }) =>
-      call(() => queryTasksTool({ projectId, q, shortIdPrefix })),
+    async ({ projectId, q, onlyMine, shortIdPrefix, statuses }) =>
+      call(() => queryTasksTool({ projectId, q, onlyMine, shortIdPrefix, statuses })),
   )
 
   server.registerTool(

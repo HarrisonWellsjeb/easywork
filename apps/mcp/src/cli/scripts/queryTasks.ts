@@ -8,6 +8,7 @@ import {
   queryProjects,
   searchScenarioFieldConfig,
   getUserToken,
+  listTaskTfs,
   type TbProjectTask,
 } from '@easywork/teambition'
 import { extractItems } from '../utils/extractItems'
@@ -22,6 +23,25 @@ export interface QueryTasksOptions {
   onlyMine?: boolean
   /** 可选。任务短编号字母前缀（如 LTNQ）；缺省自动查项目 uniqueIdPrefix，查不到则返回不含 tbId */
   shortIdPrefix?: string
+  /** 可选。逗号分隔流程节点（状态）名，如 '待处理,修复中,重新打开'：按节点名本地过滤命中任务 */
+  statuses?: string
+}
+
+/** 流程节点精简项（statuses 过滤用）。 */
+export interface FlowNodeItem {
+  id: string
+  name: string
+  kind: string
+}
+
+/** statuses 过滤报告（随返回下发，供调用方核对口径）。 */
+export interface StatusFilterReport {
+  statuses: string[]
+  flowNodes: FlowNodeItem[]
+  matched: string[]
+  unmatched: string[]
+  /** 被状态口径过滤掉的任务数 */
+  filteredOut: number
 }
 
 /** 任务类型精简项。 */
@@ -65,6 +85,34 @@ export function buildTql(q: string | undefined, mineExecutorId?: string): string
   const base = String(q ?? '').trim()
   if (!mineExecutorId) return base
   return base ? `${base} AND executorId = ${mineExecutorId}` : `executorId = ${mineExecutorId}`
+}
+
+/** 解析 statuses 入参：逗号分隔 → 去空去重状态名列表。 */
+export function parseStatusNames(raw: string): string[] {
+  return [
+    ...new Set(
+      String(raw ?? '')
+        .split(/[，,]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ]
+}
+
+/**
+ * 按流程节点名本地过滤任务：tfsId 命中任一匹配节点即保留。
+ * 不同 sfcId 的任务流节点不同时按 id 并集匹配；tfsId 缺失的任务不保留。
+ * @returns kept 过滤后任务；matched/unmatched 状态名与节点的匹配报告
+ */
+export function filterTasksByStatuses<T extends { tfsId?: string }>(
+  tasks: T[],
+  flowNodes: FlowNodeItem[],
+  wanted: string[],
+): { kept: T[]; matched: string[]; unmatched: string[] } {
+  const matchedIds = new Set(flowNodes.filter((n) => wanted.includes(n.name)).map((n) => n.id))
+  const matched = [...new Set(flowNodes.map((n) => n.name).filter((name) => wanted.includes(name)))]
+  const unmatched = wanted.filter((name) => !matched.includes(name))
+  return { kept: tasks.filter((t) => t.tfsId && matchedIds.has(t.tfsId)), matched, unmatched }
 }
 
 /** 从 scenariofieldconfig 原始返回提取任务类型清单（_id/id 双兜底，缺 name 丢弃）。 */
@@ -122,10 +170,11 @@ async function resolveShortIdPrefix(
  * @param options.q 可选，TQL 语句
  * @param options.onlyMine 可选，只查当前登录用户执行的任务
  * @param options.shortIdPrefix 可选，短编号前缀（缺省自动查项目前缀）
- * @returns { totalSize, truncated, sfcTypes, tasks }
+ * @param options.statuses 可选，逗号分隔流程节点名（如 '待处理,修复中,重新打开'），本地过滤命中任务
+ * @returns { totalSize, truncated, sfcTypes, tasks, statusFilter? }
  */
 export async function queryTasksTool(options: QueryTasksOptions): Promise<unknown> {
-  const { projectId: projectIdRaw, q, onlyMine, shortIdPrefix } = options
+  const { projectId: projectIdRaw, q, onlyMine, shortIdPrefix, statuses } = options
   const projectId = String(projectIdRaw ?? '').trim()
   if (!projectId) throw new Error('缺少必填参数：projectId')
 
@@ -146,7 +195,46 @@ export async function queryTasksTool(options: QueryTasksOptions): Promise<unknow
   for (const t of sfcTypes) sfcNameMap[t.id] = t.name
 
   const prefix = await resolveShortIdPrefix(projectId, shortIdPrefix)
-  const list = tasks.map((t) => mapTaskItem(t, sfcNameMap, prefix))
+  let list = tasks.map((t) => mapTaskItem(t, sfcNameMap, prefix))
   console.error(`命中任务 : ${list.length}`)
-  return { totalSize, truncated, sfcTypes, tasks: list }
+
+  // 状态口径过滤：按各任务流的节点名本地过滤（isDone = false 会混入「已修复未打包」等流转后未关闭任务）
+  let statusFilter: StatusFilterReport | undefined
+  if (statuses && list.length > 0) {
+    const wanted = parseStatusNames(statuses)
+    if (!wanted.length) throw new Error('statuses 参数为空：应为逗号分隔状态名（如 待处理,修复中,重新打开）')
+
+    // 按 sfcId 分组，每组用组内首个任务查一次流程节点（同组任务共享任务流）
+    const representative = new Map<string, string>()
+    for (const t of tasks) {
+      const key = t.sfcId ?? '-'
+      if (!representative.has(key)) representative.set(key, t.taskId)
+    }
+    const flowNodes: FlowNodeItem[] = []
+    for (const taskId of representative.values()) {
+      const nodes = await listTaskTfs(taskId)
+      for (const n of nodes) flowNodes.push({ id: n.id, name: n.name, kind: n.kind })
+    }
+
+    const { kept, matched, unmatched } = filterTasksByStatuses(list, flowNodes, wanted)
+    if (!matched.length) {
+      const available = [...new Set(flowNodes.map((n) => n.name))]
+      throw new Error(
+        `statuses 全部未命中流程节点：${unmatched.join('、')}；本项目可用节点：${available.join('、')}`,
+      )
+    }
+    statusFilter = {
+      statuses: wanted,
+      flowNodes,
+      matched,
+      unmatched,
+      filteredOut: list.length - kept.length,
+    }
+    list = kept
+    console.error(
+      `statuses 过滤 : 保留 ${list.length}（匹配 ${matched.join('、')}），滤除 ${statusFilter.filteredOut}`,
+    )
+  }
+
+  return { totalSize, truncated, sfcTypes, tasks: list, ...(statusFilter ? { statusFilter } : {}) }
 }

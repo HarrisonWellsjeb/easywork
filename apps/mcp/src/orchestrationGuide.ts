@@ -64,7 +64,7 @@ fix 类修复完成 → 'tb_update_defect_reason' 回写根因与修复方案。
 用户一句自然语言即可起步（如「批量修复 6.1.0 迭代的缺陷」），全程无需任务短编号：
 
 1. 定位项目：'tb_list_my_projects' 列当前登录人参与的项目（含 uniqueIdPrefix）。注意 TB 项目与 git 仓库解耦：同一代码库不同时期的任务可能在不同的 TB 项目（新旧项目并存，历史迭代的任务在旧项目里）。多个候选时用 'tb_search_sprints' 在各候选项目里搜迭代名，命中的那个才是目标项目；仍歧义才让用户选定一次。
-2. 圈选：'tb_search_sprints' 按迭代名模糊查（用户说 610 / 6.1.0 直接作 q）拿 sprintId；'tb_query_tasks' 传 q='sprintId = <id> AND isDone = false AND sfcId = <缺陷类型id>'（sfcId 取返回 sfcTypes 中的缺陷类型）与 onlyMine=true 拉我名下待修清单（返回自带 tbId）。待处理/修复中/重新打开均属未完成，isDone = false 已覆盖；要精确到状态时，先对任一命中任务 'tb_update_task_status'（list=true）拿节点名→tfsId 映射，再用 'tfsId IN (...)' 或本地过滤。
+2. 圈选：'tb_search_sprints' 按迭代名模糊查（用户说 610 / 6.1.0 直接作 q）拿 sprintId；'tb_query_tasks' 传 q='sprintId = <id> AND isDone = false AND sfcId = <缺陷类型id>'（sfcId 取返回 sfcTypes 中的缺陷类型）、onlyMine=true 与 statuses='待处理,修复中,重新打开' 拉我名下待修清单（返回自带 tbId）。不要只靠 isDone = false——它会混入「已修复未打包/开发完成」等流转后未关闭任务；statuses 按流程节点名精确过滤，返回附 statusFilter 报告（节点清单与滤除数，供核对口径）。
 3. 分组：读任务 content/note（'tb_get_task' 支持逗号分隔批量查）后按功能模块分组——同一模块/同一改动面归一组、共用一个修复流程，目标组数最少，不为分类而分类。改动面可以跨仓库（前端 / 后端 / parsers 各改一部分）：仍是一组，只是落地到多个仓库。
 4. 修复与提交（每组一个 worktree，并行隔离）：多组时不做单工作区分支轮转（单线程、评审交叉易乱），每组开独立工作区：
    'git worktree add ../<项目名>-<主tbId> -b fix-<迭代版本>-<主tbId> origin/release-<迭代版本>'
