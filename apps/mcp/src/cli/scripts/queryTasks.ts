@@ -202,7 +202,8 @@ export async function queryTasksTool(options: QueryTasksOptions): Promise<unknow
   let statusFilter: StatusFilterReport | undefined
   if (statuses && list.length > 0) {
     const wanted = parseStatusNames(statuses)
-    if (!wanted.length) throw new Error('statuses 参数为空：应为逗号分隔状态名（如 待处理,修复中,重新打开）')
+    if (!wanted.length)
+      throw new Error('statuses 参数为空：应为逗号分隔状态名（如 待处理,修复中,重新打开）')
 
     // 按 sfcId 分组，每组用组内首个任务查一次流程节点（同组任务共享任务流）
     const representative = new Map<string, string>()
