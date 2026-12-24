@@ -3,7 +3,7 @@
  */
 
 /** 单条测试步骤（保留执行实际结果与状态字段）。 */
-export interface TbTestStep {
+export interface TeambitionTestStep {
   /** 操作描述 */
   desc: string
   /** 预期结果 */
@@ -15,7 +15,7 @@ export interface TbTestStep {
 }
 
 /** 测试计划分组节点。 */
-export interface TbTestcaseGroup {
+export interface TeambitionTestcaseGroup {
   id: string
   name: string
   ancestorIds: string[]
@@ -23,14 +23,14 @@ export interface TbTestcaseGroup {
 }
 
 /** 测试用例原始分组引用。 */
-export interface TbTestcaseCommongroupRef {
+export interface TeambitionTestcaseCommongroupRef {
   id?: string
   name?: string
   ancestorIds?: string[]
 }
 
 /** Teambition 测试计划摘要。 */
-export interface TbTestplanSummary {
+export interface TeambitionTestplanSummary {
   id: string
   name: string
   dueDate?: string
@@ -41,7 +41,7 @@ export interface TbTestplanSummary {
 }
 
 /** Teambition 测试用例工作流状态节点。 */
-export interface TbTestcaseFlowStatus {
+export interface TeambitionTestcaseFlowStatus {
   id: string
   name: string
   kind?: string
@@ -49,7 +49,7 @@ export interface TbTestcaseFlowStatus {
 }
 
 /** Teambition 对象关联项（如执行用例关联的缺陷任务）。 */
-export interface TbObjectLink {
+export interface TeambitionObjectLink {
   id: string
   parentId?: string
   parentType?: string
@@ -60,7 +60,7 @@ export interface TbObjectLink {
 }
 
 /** Teambition 执行测试用例（保留 OpenAPI 完整业务字段 + 解析后的分组路径）。 */
-export interface TbTestcase {
+export interface TeambitionTestcase {
   /** 执行用例 ID */
   id: string
   /** 用例标题 */
@@ -68,7 +68,7 @@ export interface TbTestcase {
   /** 前置条件 */
   precondition: string
   /** 测试步骤列表 */
-  steps: TbTestStep[]
+  steps: TeambitionTestStep[]
   /** 自定义字段列表 */
   customfields?: unknown[]
   /** 优先级数值（通常 0=P0 / 1=P1 / 2=P2 / 3=P3） */
@@ -84,7 +84,7 @@ export interface TbTestcase {
   /** 完成时间 */
   accomplished?: string
   /** 所属分组原始引用 */
-  commongroup?: TbTestcaseCommongroupRef
+  commongroup?: TeambitionTestcaseCommongroupRef
   /** 所属直接分组名（模块） */
   module: string
   /** 所属顶层分组名 */
@@ -123,7 +123,7 @@ export interface QueryTestplanTestcasesOptions {
 
 /** 查询测试计划执行用例结果。 */
 export interface QueryTestplanTestcasesResult {
-  testcases: TbTestcase[]
+  testcases: TeambitionTestcase[]
   /** 服务端报告的总数（若有） */
   totalSize?: number
   /** 达到翻页上限被截断时为 true */
@@ -132,8 +132,8 @@ export interface QueryTestplanTestcasesResult {
 
 /** 获取测试计划分组树结果。 */
 export interface TestplanGroupsResult {
-  groups: TbTestcaseGroup[]
-  groupMap: Map<string, TbTestcaseGroup>
+  groups: TeambitionTestcaseGroup[]
+  groupMap: Map<string, TeambitionTestcaseGroup>
   /** groupId -> 从根到当前节点的分组名路径 */
   pathById: Map<string, string[]>
 }

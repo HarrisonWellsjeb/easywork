@@ -6,8 +6,8 @@ import {
   listUserJoinedProjectIds,
   queryProjects,
   updateTestcaseFlowStatus,
-  type TbProject,
-  type TbTestcaseFlowStatus,
+  type TeambitionProject,
+  type TeambitionTestcaseFlowStatus,
 } from '@easywork/teambition'
 import { resolveProjectId } from '../utils/resolveProjectId'
 
@@ -27,7 +27,7 @@ export interface UpdateTestcaseStatusToolOptions {
 
 /** 依赖注入（单元测试用）。 */
 export interface UpdateTestcaseStatusDeps {
-  listTestcaseFlowStatuses: (projectId: string) => Promise<TbTestcaseFlowStatus[]>
+  listTestcaseFlowStatuses: (projectId: string) => Promise<TeambitionTestcaseFlowStatus[]>
   updateTestcaseFlowStatus: (
     projectId: string,
     testplanId: string,
@@ -35,7 +35,7 @@ export interface UpdateTestcaseStatusDeps {
     flowStatusId: string,
   ) => Promise<unknown>
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: UpdateTestcaseStatusDeps = {

@@ -65,7 +65,7 @@ test('listMergeRequests 默认跨项目查询并提取精简字段', async () =>
     )
   }
 
-  const res = await listMergeRequests({}, { getGitlabConfig: mockConfig, fetcher })
+  const res = await listMergeRequests({}, { getGitLabConfig: mockConfig, fetcher })
   assert.equal(urls.length, 1)
   const parsed = new URL(urls[0]!)
   assert.equal(parsed.pathname, '/api/v4/merge_requests')
@@ -107,7 +107,7 @@ test('listMergeRequests 指定项目路径与筛选参数', async () => {
       sort: 'asc',
       limit: 10,
     },
-    { getGitlabConfig: mockConfig, fetcher },
+    { getGitLabConfig: mockConfig, fetcher },
   )
 
   assert.equal(res.count, 0)
@@ -160,7 +160,7 @@ test('listMergeRequests 自动翻页并正确标记 hasMore', async () => {
     )
   }
 
-  const res = await listMergeRequests({ limit: 120 }, { getGitlabConfig: mockConfig, fetcher })
+  const res = await listMergeRequests({ limit: 120 }, { getGitLabConfig: mockConfig, fetcher })
   assert.equal(call, 2)
   assert.equal(res.count, 120)
   assert.equal(res.total, 150)
@@ -170,14 +170,14 @@ test('listMergeRequests 自动翻页并正确标记 hasMore', async () => {
 
 test('listMergeRequests HTTP 失败与非法 limit 抛错', async () => {
   await assert.rejects(
-    () => listMergeRequests({ limit: 0 }, { getGitlabConfig: mockConfig }),
+    () => listMergeRequests({ limit: 0 }, { getGitLabConfig: mockConfig }),
     /limit 必须是正整数/,
   )
 
   const fetcher: typeof fetch = async () =>
     new Response('Unauthorized', { status: 401, statusText: 'Unauthorized' })
   await assert.rejects(
-    () => listMergeRequests({}, { getGitlabConfig: mockConfig, fetcher }),
+    () => listMergeRequests({}, { getGitLabConfig: mockConfig, fetcher }),
     /查询 MR 列表失败：401/,
   )
 })

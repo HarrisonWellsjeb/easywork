@@ -11,7 +11,7 @@ import {
   getTaskComments,
   getCommentFileDownloadInfos,
   type CommentFileDownloadItem,
-  type TbTaskComment,
+  type TeambitionTaskComment,
 } from '@easywork/teambition'
 
 /** downloadCommentFiles options。 */
@@ -62,7 +62,7 @@ const toPublicUrl = (url: string): string => url.replace('-internal.aliyuncs.com
  * @returns files 直链列表 + skipped 未换到链接的附件及原因
  */
 export async function collectCommentFileLinks(
-  comments: TbTaskComment[],
+  comments: TeambitionTaskComment[],
   getDownloadInfos: typeof getCommentFileDownloadInfos,
 ): Promise<{ files: CommentFileLink[]; skipped: Array<{ file: string; reason: string }> }> {
   const files: CommentFileLink[] = []

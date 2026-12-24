@@ -19,12 +19,12 @@ function mockDeps(overrides?: Partial<OauthDeps>): OauthDeps {
   return {
     getAppToken: async () => ({ appToken: 'mock-app-token', expire: 7200 }),
     exchangeUserId: async () => ({ userId: 'mock-user' }),
-    exchangeGitlabToken: async () => ({
+    exchangeGitLabToken: async () => ({
       accessToken: 'gl-access-token',
       refreshToken: 'gl-refresh-token',
       expiresIn: 7200,
     }),
-    refreshGitlabToken: async () => ({ accessToken: 'gl-new-access', expiresIn: 7200 }),
+    refreshGitLabToken: async () => ({ accessToken: 'gl-new-access', expiresIn: 7200 }),
     exchangeFigmaToken: async () => ({
       accessToken: 'fig-access-token',
       refreshToken: 'fig-refresh-token',
@@ -39,17 +39,17 @@ function mockDeps(overrides?: Partial<OauthDeps>): OauthDeps {
         'file_content:read file_comments:read file_dev_resources:read file_metadata:read folders:read',
       needsReauth: false,
     }),
-    fetchDingtalkUserInfo: async () => ({
+    fetchDingTalkUserInfo: async () => ({
       nick: '钉钉用户',
       unionId: 'mock-union-id',
       corpId: undefined,
     }),
-    exchangeDingtalkToken: async () => ({
+    exchangeDingTalkToken: async () => ({
       accessToken: 'dt-access',
       refreshToken: 'dt-refresh',
       expiresIn: 7200,
     }),
-    refreshDingtalkToken: async () => ({ accessToken: 'dt-new-access', expiresIn: 7200 }),
+    refreshDingTalkToken: async () => ({ accessToken: 'dt-new-access', expiresIn: 7200 }),
     getCorpAccessToken: async () => ({ accessToken: 'dt-corp-token', expireIn: 7200 }),
     ...overrides,
   }
@@ -146,7 +146,7 @@ test('POST /auth/gitlab/exchange oauth 失败返回 502', async () => {
   const app = buildServer(
     config,
     mockDeps({
-      exchangeGitlabToken: async () => {
+      exchangeGitLabToken: async () => {
         throw new Error('invalid code')
       },
     }),

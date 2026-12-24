@@ -16,7 +16,7 @@
 
    字段取 'gl_create_mr' 返回的 'web_url' / 'iid' / 'source_branch' / 'assignee.name'。'@' 提及必须在 'mentionUserIds' 里透传其 Teambition userId；仅当被 at 的人不是合并人时，才在正文相应位置 at。
 
-5. 'tb_update_task_status' 把关联任务流转到'阻塞'（MR 提交后的常规动作）。
+5. 'tb_update_task_status' 把关联任务流转到'待合并'（MR 提交后的常规动作）。
 6. 评审意见处理：'gl_mr_threads' 拉取线程 → 逐条修复（agent 改码、push）→ 'gl_reply_thread' 回复并 resolve。
 
 ## 2. 缺陷归档

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { getDingtalkUserToken, getCorpAccessToken, resetCache } from './config'
+import { getDingTalkUserToken, getCorpAccessToken, resetCache } from './config'
 
 const TMP_HOME = mkdtempSync(join(tmpdir(), 'dt-test-'))
 const EASYWORK_DIR = join(TMP_HOME, '.easywork')
@@ -19,7 +19,7 @@ afterEach(() => {
 })
 
 test('未登录时抛错', async () => {
-  await assert.rejects(getDingtalkUserToken(), /未登录钉钉/)
+  await assert.rejects(getDingTalkUserToken(), /未登录钉钉/)
 })
 
 test('token 未过期时直接返回', async () => {
@@ -36,7 +36,7 @@ test('token 未过期时直接返回', async () => {
       },
     }),
   )
-  const result = await getDingtalkUserToken()
+  const result = await getDingTalkUserToken()
   assert.equal(result.accessToken, 'valid-at')
   assert.equal(result.unionId, 'uid-123')
 })
@@ -64,7 +64,7 @@ test('token 过期时调 broker 刷新', async () => {
     }
   }) as unknown as typeof globalThis.fetch
 
-  const result = await getDingtalkUserToken()
+  const result = await getDingTalkUserToken()
   assert.equal(result.accessToken, 'new-at')
   assert.ok(fetchedUrl.includes('/auth/dingtalk/refresh'))
 

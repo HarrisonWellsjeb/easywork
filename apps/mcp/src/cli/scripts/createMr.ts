@@ -12,7 +12,7 @@ import {
 } from '@easywork/gitlab'
 
 /** 创建 MR 入参。 */
-export interface CreateGitlabMrArgs {
+export interface CreateGitLabMrArgs {
   /** GitLab 项目 ID（URL 编码的项目全路径） */
   projectId: string
   /** 目标分支（如 release/xxx） */
@@ -67,10 +67,10 @@ export async function listBranchCommits(
 
 /**
  * 创建 GitLab MR 核心流程：校验参数 → 确定分支/title/description → 创建 MR。
- * @param args 强类型入参（见 CreateGitlabMrArgs）
+ * @param args 强类型入参（见 CreateGitLabMrArgs）
  * @returns GitLab MR 对象（iid/web_url 等供后续操作锚定）
  */
-export async function createGitlabMr(args: CreateGitlabMrArgs): Promise<unknown> {
+export async function createGitLabMr(args: CreateGitLabMrArgs): Promise<unknown> {
   // 1. 必填校验
   if (!args.targetBranch) {
     throw new Error('缺少必填参数：targetBranch')

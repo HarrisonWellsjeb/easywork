@@ -19,7 +19,7 @@ export type UpdateTaskExecutorRequestFn = (
   options?: RequestOptions,
 ) => Promise<unknown>
 
-interface RawTbResponse {
+interface RawTeambitionResponse {
   code?: number
   errorCode?: string
   errorMessage?: string
@@ -56,7 +56,7 @@ export const updateTaskExecutor = async (
     method: 'PUT',
     body: { executorId: normalized },
     operatorId: options?.operatorId,
-  })) as RawTbResponse | null
+  })) as RawTeambitionResponse | null
 
   if (
     !raw ||
@@ -97,7 +97,7 @@ export const getTaskExecutor = async (
 
   const raw = (await requestFn(`/v3/task/query?taskId=${encodeURIComponent(id)}`, {
     operatorId: options?.operatorId,
-  })) as RawTbResponse | null
+  })) as RawTeambitionResponse | null
 
   if (!raw || raw.errorCode || (raw.code !== undefined && raw.code !== 200)) {
     const errCode = raw?.errorCode || (raw?.code !== undefined ? String(raw.code) : 'unknown')

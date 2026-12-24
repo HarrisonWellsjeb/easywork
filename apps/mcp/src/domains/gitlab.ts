@@ -6,11 +6,11 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
-import { loginGitlab, startLoginGitlab, pollLoginGitlab } from '../cli/scripts/login-gitlab'
+import { loginGitLab, startLoginGitLab, pollLoginGitLab } from '../cli/scripts/login-gitlab'
 import { listMergeMembers } from '../cli/scripts/gitlabMergeMembers'
-import { listGitlabMrs } from '../cli/scripts/listGitlabMRs'
-import { createGitlabMr, listBranchCommits } from '../cli/scripts/createMr'
-import { getGitlabMrInfo } from '../cli/scripts/getGitlabMR'
+import { listGitLabMrs } from '../cli/scripts/listGitLabMRs'
+import { createGitLabMr, listBranchCommits } from '../cli/scripts/createMr'
+import { getGitLabMrInfo } from '../cli/scripts/getGitLabMR'
 import { getMrThreads } from '../cli/scripts/getMrThreads'
 import { replyMrThread } from '../cli/scripts/replyMrThread'
 
@@ -22,9 +22,9 @@ const projectIdSchema = z.string().describe('GitLab 项目 ID（URL 编码的项
 /** gl_login 工具执行：stdio 单步登录；http 返回授权 URL 等第二步确认。 */
 async function runLogin(): Promise<unknown> {
   if (!isHttpMode()) {
-    return loginGitlab()
+    return loginGitLab()
   }
-  const { loginId, authorizeUrl } = await startLoginGitlab()
+  const { loginId, authorizeUrl } = await startLoginGitLab()
   return {
     loginId,
     authorizeUrl,
@@ -32,7 +32,7 @@ async function runLogin(): Promise<unknown> {
   }
 }
 
-export function registerGitlabTools(server: McpServer): void {
+export function registerGitLabTools(server: McpServer): void {
   server.registerTool(
     'gl_login',
     {
@@ -51,7 +51,7 @@ export function registerGitlabTools(server: McpServer): void {
           if (!isHttpMode()) {
             throw new Error('stdio 模式不支持两步式登录：请不带 loginId 直接调用 gl_login')
           }
-          return pollLoginGitlab(loginId)
+          return pollLoginGitLab(loginId)
         }
         return runLogin()
       }),
@@ -100,7 +100,7 @@ export function registerGitlabTools(server: McpServer): void {
         limit: z.number().optional().describe('最多返回条数（默认 50，最大 200，自动翻页）'),
       },
     },
-    async (args) => call(() => listGitlabMrs(args)),
+    async (args) => call(() => listGitLabMrs(args)),
   )
 
   server.registerTool(
@@ -122,7 +122,7 @@ export function registerGitlabTools(server: McpServer): void {
     },
     async ({ projectId, sourceBranch, targetBranch, assigneeId, title, description }) =>
       call(() =>
-        createGitlabMr({ projectId, targetBranch, assigneeId, sourceBranch, title, description }),
+        createGitLabMr({ projectId, targetBranch, assigneeId, sourceBranch, title, description }),
       ),
   )
 
@@ -135,7 +135,7 @@ export function registerGitlabTools(server: McpServer): void {
         mrIid: z.number().describe('MR 的 iid（项目内编号，非全局 id）'),
       },
     },
-    async ({ projectId, mrIid }) => call(() => getGitlabMrInfo({ projectId, mrIid })),
+    async ({ projectId, mrIid }) => call(() => getGitLabMrInfo({ projectId, mrIid })),
   )
 
   server.registerTool(

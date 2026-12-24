@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import type { DiscussionNote } from './discussionTypes'
 
 /**
@@ -15,7 +15,7 @@ export const createMergeRequestNote = async (
   discussionId: string,
   body: string,
 ): Promise<DiscussionNote> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const res = await fetch(
     `${API_BASE}/projects/${projectId}/merge_requests/${mrIid}/discussions/${discussionId}/notes`,
     {

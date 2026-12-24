@@ -4,9 +4,9 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 import { loadConfig, type WebhookConfig } from './config'
 import { verifyToken } from './webhook/verifyToken'
 import { isMergeEvent } from './webhook/isMergeEvent'
-import { parseTbIds } from './webhook/parseTbIds'
+import { parseTeambitionIds } from './webhook/parseTeambitionIds'
 import { handleMerge } from './webhook/handleMerge'
-import { listOpenMrsByTbId } from './webhook/openMrs'
+import { listOpenMrsByTeambitionId } from './webhook/openMrs'
 import { startPollLoop } from './poller/pollLoop'
 import { pollMrStatus } from './poller/pollMrStatus'
 import { listAllOpenMrs } from './poller/listAllOpenMrs'
@@ -21,10 +21,10 @@ import {
   getMergeRequestDetail,
   getMergeRequestDiscussions,
   getUser,
-  getGitlabConfig,
+  getGitLabConfig,
 } from '@easywork/gitlab'
 
-interface GitlabMergePayload {
+interface GitLabMergePayload {
   object_kind?: string
   project?: { id?: string | number; web_url?: string }
   object_attributes?: {
@@ -79,7 +79,7 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
       return reply.code(401).send({ error: 'invalid token' })
     }
 
-    const mrPayload = payload as GitlabMergePayload
+    const mrPayload = payload as GitLabMergePayload
 
     if (isMergeEvent(mrPayload)) {
       const a = mrPayload.object_attributes
@@ -90,7 +90,7 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
 
       const lastCommitTitle = a?.last_commit?.title || ''
       const mrTitle = a?.title || ''
-      const tbIds = parseTbIds(`${lastCommitTitle} ${mrTitle}`)
+      const tbIds = parseTeambitionIds(`${lastCommitTitle} ${mrTitle}`)
 
       const mrUrl = a?.url || `${mrPayload.project?.web_url || ''}/-/merge_requests/${a?.iid ?? ''}`
       const mrIid = a?.iid ?? ''
@@ -105,7 +105,8 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
         mrLink,
         log,
         listOpenMrs:
-          deps.listOpenMrs || ((tbId: string) => listOpenMrsByTbId(tbId, { getGitlabConfig })),
+          deps.listOpenMrs ||
+          ((tbId: string) => listOpenMrsByTeambitionId(tbId, { getGitLabConfig })),
       })
       store.mark(key, { tbIds, result })
 
@@ -149,7 +150,7 @@ const start = async (): Promise<void> => {
     const userCache = createUserEmailCache({ fetcher: getUser })
     startPollLoop({
       state: notifyState,
-      listOpenMergeRequests: () => listAllOpenMrs({ getGitlabConfig }),
+      listOpenMergeRequests: () => listAllOpenMrs({ getGitLabConfig }),
       pollOne: (input) =>
         pollMrStatus(input, {
           mailer,

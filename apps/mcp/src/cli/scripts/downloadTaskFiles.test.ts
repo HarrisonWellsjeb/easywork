@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveFields, downloadTbFiles } from './downloadTbFiles'
-import type { TbRtfRenderEntry } from '@easywork/teambition'
+import { resolveFields, downloadTaskFiles } from './downloadTaskFiles'
+import type { TeambitionRtfRenderEntry } from '@easywork/teambition'
 
 const CUSTOMFIELDS = [
   { cfId: 'aaa', type: 'rtf' },
@@ -35,19 +35,22 @@ const makeDeps = () => ({
       },
     ],
   })) as never,
-  getRtfRender: (async (_taskId: string, field: string): Promise<TbRtfRenderEntry | null> =>
+  getRtfRender: (async (
+    _taskId: string,
+    field: string,
+  ): Promise<TeambitionRtfRenderEntry | null> =>
     field === 'note'
       ? ({
           rtfValueToken: JSON.stringify({
             html: '<article><h3>需求</h3><p>见 <b>图一</b></p><p><img src="objects/a/1.png"/></p></article>',
             attachments: { 'objects/a/1.png': 'https://tbc-file.oss/x.png?sig=1' },
           }),
-        } as TbRtfRenderEntry)
+        } as TeambitionRtfRenderEntry)
       : null) as never,
 })
 
-test('downloadTbFiles：字段正文转 markdown（img 换签名直链）+ 附件直链 + 无内容 skipped', async () => {
-  const r = await downloadTbFiles({ task: 'LTNQ-1' }, makeDeps())
+test('downloadTaskFiles：字段正文转 markdown（img 换签名直链）+ 附件直链 + 无内容 skipped', async () => {
+  const r = await downloadTaskFiles({ task: 'LTNQ-1' }, makeDeps())
 
   assert.equal(r.taskId, 'task-1')
   assert.deepEqual(r.fields, ['note', 'cf:cf1'])
@@ -65,6 +68,6 @@ test('downloadTbFiles：字段正文转 markdown（img 换签名直链）+ 附�
   assert.deepEqual(r.skipped, [{ field: 'cf:cf1', reason: '渲染接口无内容' }])
 })
 
-test('downloadTbFiles：缺 task 参数抛错', async () => {
-  await assert.rejects(() => downloadTbFiles({ task: '' }), /缺少必填参数：task/)
+test('downloadTaskFiles：缺 task 参数抛错', async () => {
+  await assert.rejects(() => downloadTaskFiles({ task: '' }), /缺少必填参数：task/)
 })

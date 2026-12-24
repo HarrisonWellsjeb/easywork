@@ -13,7 +13,7 @@ import { request, type RequestOptions } from './request'
 import { downloadTo, type RtfDownloadItem, type RtfDownloadReport } from './rtfAttachments'
 
 /** 单条任务评论（activity/list 的 comment 条目，content 已解析）。 */
-export interface TbTaskComment {
+export interface TeambitionTaskComment {
   /** 评论活动 id */
   id: string
   /** 创建人 id */
@@ -65,14 +65,14 @@ export const parseCommentContent = (
 export const getTaskComments = async (
   taskId: string,
   options: { requestFn?: RequestFn; pageSize?: number } = {},
-): Promise<TbTaskComment[]> => {
+): Promise<TeambitionTaskComment[]> => {
   if (!taskId) {
     throw new Error('taskId 不能为空')
   }
   const req = options.requestFn ?? request
   const pageSize = options.pageSize ?? 100
 
-  const comments: TbTaskComment[] = []
+  const comments: TeambitionTaskComment[] = []
   let pageToken = ''
   for (;;) {
     const qs = new URLSearchParams({ pageSize: String(pageSize), actions: 'comment' })
@@ -155,7 +155,7 @@ export const getCommentFileDownloadInfos = async (
  * @returns { files: 评论文件下载报告; inline: 富文本附件下载报告; skipped: 未能换到下载链接的 fileToken }
  */
 export const downloadCommentAttachments = async (
-  comments: TbTaskComment[],
+  comments: TeambitionTaskComment[],
   dir: string,
   options: {
     requestFn?: RequestFn

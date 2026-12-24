@@ -1,5 +1,5 @@
 import { request } from './request'
-import type { TbRtfRenderEntry } from './types'
+import type { TeambitionRtfRenderEntry } from './types'
 
 /**
  * 获取任务的富文本字段内容（渲染为 html）。
@@ -11,12 +11,12 @@ import type { TbRtfRenderEntry } from './types'
 export const getRtfRender = async (
   taskId: string,
   rtfField: string,
-): Promise<TbRtfRenderEntry | null> => {
+): Promise<TeambitionRtfRenderEntry | null> => {
   if (!taskId || !rtfField) {
     throw new Error('taskId 和 rtfField 不能为空')
   }
 
-  const data = await request<{ result?: TbRtfRenderEntry[] }>(
+  const data = await request<{ result?: TeambitionRtfRenderEntry[] }>(
     `/v3/task/rtf/render?rtfFields=${taskId}:${rtfField}`,
   )
   return data?.result?.[0] ?? null
@@ -26,5 +26,5 @@ export const getRtfRender = async (
  * 获取任务的「任务描述」富文本（getRtfRender 的业务封装，rtfField=note）。
  * @param taskId 任务长 id
  */
-export const getTaskNote = (taskId: string): Promise<TbRtfRenderEntry | null> =>
+export const getTaskNote = (taskId: string): Promise<TeambitionRtfRenderEntry | null> =>
   getRtfRender(taskId, 'note')

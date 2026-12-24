@@ -1,5 +1,5 @@
 /**
- * teambition 域工具（18 个）：登录、我的项目、成员搜索、任务查询、迭代搜索、TQL 任务列表、附件直链（任务富文本/评论区）、评论读/写、状态流转、执行人修改、缺陷原因回写、测试计划与执行用例查询/状态流转/评论/缺陷关联。
+ * teambition 域工具（19 个）：登录、我的项目、成员搜索、任务查询、迭代搜索、TQL 任务列表、创建任务/缺陷、附件直链（任务富文本/评论区）、评论读/写、状态流转、执行人修改、缺陷原因回写、测试计划与执行用例查询/状态流转/评论/缺陷关联。
  * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。
  * 全部原子工具：显式传参（短编号或 taskId），不依赖任务目录元数据。
  */
@@ -8,12 +8,13 @@ import { z } from 'zod'
 import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
-import { getTbTasks } from '../cli/scripts/getTbTask'
+import { getTeambitionTasks } from '../cli/scripts/getTeambitionTasks'
 import { listMyProjectsTool } from '../cli/scripts/listMyProjects'
 import { searchSprintsTool } from '../cli/scripts/searchSprints'
 import { queryTasksTool } from '../cli/scripts/queryTasks'
+import { createTaskTool } from '../cli/scripts/createTask'
 import { resolveUserIdTool } from '../cli/scripts/resolveUserId'
-import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
+import { downloadTaskFiles } from '../cli/scripts/downloadTaskFiles'
 import { downloadCommentFiles } from '../cli/scripts/downloadCommentFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
@@ -82,7 +83,7 @@ export function registerTeambitionTools(server: McpServer): void {
         shortIds: z.string().describe(TB_ID_DESC),
       },
     },
-    async ({ shortIds }) => call(() => getTbTasks({ shortIds })),
+    async ({ shortIds }) => call(() => getTeambitionTasks({ shortIds })),
   )
   server.registerTool(
     'tb_list_my_projects',
@@ -144,6 +145,55 @@ export function registerTeambitionTools(server: McpServer): void {
   )
 
   server.registerTool(
+    'tb_create_task',
+    {
+      description: `在 Teambition 项目中创建任务或缺陷。支持传 projectId 或项目短编号前缀（如 PROJ，自动解析），taskType 默认「缺陷」（也可传 任务/需求 等项目已有类型名或 sfcId）；tags 与 customfields 均内置按项目名称自动解析，未命中时报错并列出该项目全部可用候选名，无需额外查表。返回新建任务的 taskId、tbId（短编号）与前台链接 link。迭代 id 可先用 tb_search_sprints 获取，人员 userId 可用 tb_resolve_user_id 获取（executorId 传 "me" 直接指派给当前登录人）。若需为新建任务附带截图/附件，可拿到返回的 tbId/taskId 后调用 tb_add_task_comment。${LOGIN_HINT}`,
+      inputSchema: {
+        projectId: z
+          .string()
+          .describe(
+            '项目 ID（tb_list_my_projects 返回）或项目短编号前缀（如 PROJ，自动按参与项目解析）',
+          ),
+        content: z.string().describe('任务/缺陷标题'),
+        taskType: z
+          .string()
+          .optional()
+          .describe('任务类型名或 sfcId（默认「缺陷」，如 缺陷 / 任务 / 需求）'),
+        note: z.string().optional().describe('任务描述/备注（支持 markdown）'),
+        sprintId: z
+          .string()
+          .optional()
+          .describe('所属迭代 ID（tb_search_sprints 获取；部分项目的缺陷类型要求必填）'),
+        executorId: z
+          .string()
+          .optional()
+          .describe('执行人 userId（tb_resolve_user_id 获取；传 "me" 指派给当前登录用户）'),
+        involveMembers: z.array(z.string()).optional().describe('参与者 userId 列表'),
+        tags: z
+          .array(z.string())
+          .optional()
+          .describe(
+            '标签名或标签 ID 列表（如 ["自测", "后端"]），按项目自动解析；传错时报错并列出全部可用标签',
+          ),
+        priority: z
+          .union([z.string(), z.number()])
+          .optional()
+          .describe('优先级：较低(-10) / 普通(0) / 紧急(1) / 非常紧急(2)，缺省走项目默认'),
+        startDate: z.string().optional().describe('开始时间（ISO 8601，如 2026-12-22T00:00:00Z）'),
+        dueDate: z.string().optional().describe('截止时间（ISO 8601）'),
+        parentTaskId: z.string().optional().describe('父任务长 ID（创建子任务时传入）'),
+        customfields: z
+          .record(z.union([z.string(), z.array(z.string())]))
+          .optional()
+          .describe(
+            '自定义字段键值映射（如 {"严重程度": "严重", "缺陷类型": "功能"}），按项目字段名与选项名自动解析；传错时报错并列出可用项',
+          ),
+      },
+    },
+    async (args) => call(() => createTaskTool(args)),
+  )
+
+  server.registerTool(
     'tb_download_task_files',
     {
       description: `返回 Teambition 任务富文本字段的正文（markdown，html 已转换省 token）与附件下载直链列表（OSS 签名公网地址，有时效），直链由调用方自行下载落盘。覆盖任务描述（note）与 rtf 类型自定义字段（需求描述/缺陷原因等），contents 按字段返回正文、files 返回内联图片与文件附件直链；默认拉取全部富文本字段，可用 fields 指定；无内容字段以 skipped 返回。需要读任务描述/需求/缺陷原因正文或取附件原件时调用；字段清单可先用 tb_get_task 查 customfields。${LOGIN_HINT}`,
@@ -157,7 +207,7 @@ export function registerTeambitionTools(server: McpServer): void {
           ),
       },
     },
-    async ({ task, fields }) => call(() => downloadTbFiles({ task, fields })),
+    async ({ task, fields }) => call(() => downloadTaskFiles({ task, fields })),
   )
 
   server.registerTool(
@@ -185,7 +235,7 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_add_task_comment',
     {
-      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步、缺陷附带截图/日志等场景。可用 files 附带附件，支持两种形态：{ filePath, filename? }（本地文件路径，推荐用于截图/大文件，避免 base64 占用上下文）或 { filename, contentBase64 }，自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）。${AT_LEAST_ONE}${LOGIN_HINT}`,
+      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步、缺陷附带截图/日志等场景。可用 files 附带附件，支持两种形态：{ filePath, filename? }（本地文件路径，推荐用于截图/大文件，避免 base64 占用上下文）或 { filename, contentBase64 }，自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）。${AT_LEAST_ONE}${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe('任务短编号（形如 LTNQ-19995）'),
         taskId: z.string().optional().describe(TASK_ID_DESC),
@@ -218,7 +268,7 @@ export function registerTeambitionTools(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe(
-            '被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）',
+            '被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）',
           ),
       },
     },
@@ -229,14 +279,14 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_update_task_status',
     {
-      description: `流转 Teambition 任务状态（如「阻塞」「开发中」「已完成」，需为该任务流程中的可用状态名）。可选附带一条说明评论（note）。状态不确定时可用 list 模式查询可用状态。${AT_LEAST_ONE}${LOGIN_HINT}`,
+      description: `流转 Teambition 任务状态（如「待合并」「开发中」「已完成」，需为该任务流程中的可用状态名）。可选附带一条说明评论（note）。状态不确定时可用 list 模式查询可用状态。${AT_LEAST_ONE}${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe('任务短编号（形如 LTNQ-19995）'),
         taskId: z.string().optional().describe(TASK_ID_DESC),
         status: z
           .string()
           .optional()
-          .describe('目标状态名（Teambition 看板上的状态，如 阻塞/开发中/已完成）'),
+          .describe('目标状态名（Teambition 看板上的状态，如 待合并/开发中/已完成）'),
         note: z.string().optional().describe('流转时附带的说明（可选，会作为评论发表）'),
         list: z.boolean().optional().describe('仅查询该任务的可用状态列表（只读，不需要 status）'),
       },

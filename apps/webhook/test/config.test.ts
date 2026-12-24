@@ -11,7 +11,7 @@ const writeCfg = (dir: string, obj: Record<string, unknown>): string => {
   writeFileSync(f, JSON.stringify(obj))
   return f
 }
-const validTb = { APP_ID: 'a', APP_SECRET: 'b', ORG_ID: 'o' }
+const validTeambition = { APP_ID: 'a', APP_SECRET: 'b', ORG_ID: 'o' }
 
 test('配置文件不存在时抛错', () => {
   assert.throws(() => loadConfig(join(newDir(), 'missing.json')), /配置文件不存在/)
@@ -23,18 +23,18 @@ test('缺少 teambition 凭证时抛错并列出缺失项', () => {
 })
 
 test('OPERATOR_ID 可选，不填不报错', () => {
-  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.teambition.OPERATOR_ID, undefined)
 })
 
 test('requireToken=true 且缺少 webhookSecret 时抛错', () => {
-  const f = writeCfg(newDir(), { port: 3000, requireToken: true, teambition: validTb })
+  const f = writeCfg(newDir(), { port: 3000, requireToken: true, teambition: validTeambition })
   assert.throws(() => loadConfig(f), /webhookSecret/)
 })
 
 test('requireToken=false 时允许缺少 webhookSecret', () => {
-  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.requireToken, false)
 })
@@ -43,7 +43,7 @@ test('合法配置合并默认值', () => {
   const f = writeCfg(newDir(), {
     port: 8080,
     gitlab: { webhookSecret: 's' },
-    teambition: validTb,
+    teambition: validTeambition,
   })
   const cfg = loadConfig(f)
   assert.equal(cfg.port, 8080)
@@ -56,7 +56,7 @@ test('合法配置合并默认值', () => {
 test('statusNames 可被覆盖', () => {
   const f = writeCfg(newDir(), {
     gitlab: { webhookSecret: 's' },
-    teambition: validTb,
+    teambition: validTeambition,
     statusNames: { defect: '已修复', task: '完成' },
   })
   const cfg = loadConfig(f)
@@ -65,7 +65,7 @@ test('statusNames 可被覆盖', () => {
 })
 
 test('statusNamesByProject 未配置时为 undefined', () => {
-  const f = writeCfg(newDir(), { requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.statusNamesByProject, undefined)
 })
@@ -73,7 +73,7 @@ test('statusNamesByProject 未配置时为 undefined', () => {
 test('statusNamesByProject 按 projectId 加载', () => {
   const f = writeCfg(newDir(), {
     requireToken: false,
-    teambition: validTb,
+    teambition: validTeambition,
     statusNamesByProject: {
       '6a4dc311389ccdef3cc7baac': { task: '已完成', defect: '已修复未打包' },
     },
@@ -86,7 +86,7 @@ test('statusNamesByProject 按 projectId 加载', () => {
 })
 
 test('email 段缺失时 cfg.email 为 undefined', () => {
-  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { port: 3000, requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.email, undefined)
 })
@@ -95,7 +95,7 @@ test('email 段完整时正确加载', () => {
   const f = writeCfg(newDir(), {
     port: 3000,
     requireToken: false,
-    teambition: validTb,
+    teambition: validTeambition,
     email: {
       host: 'smtp.example.com',
       port: 465,
@@ -115,7 +115,7 @@ test('email 段部分缺失时不强制校验（特性禁用）', () => {
   const f = writeCfg(newDir(), {
     port: 3000,
     requireToken: false,
-    teambition: validTb,
+    teambition: validTeambition,
     email: { host: 'smtp.example.com' },
   })
   const cfg = loadConfig(f)
@@ -124,13 +124,13 @@ test('email 段部分缺失时不强制校验（特性禁用）', () => {
 })
 
 test('pollerIntervalMs 默认 120000', () => {
-  const f = writeCfg(newDir(), { requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.pollerIntervalMs, 120000)
 })
 
 test('pollerEnabled 默认 true', () => {
-  const f = writeCfg(newDir(), { requireToken: false, teambition: validTb })
+  const f = writeCfg(newDir(), { requireToken: false, teambition: validTeambition })
   const cfg = loadConfig(f)
   assert.equal(cfg.pollerEnabled, true)
 })
@@ -138,7 +138,7 @@ test('pollerEnabled 默认 true', () => {
 test('pollerIntervalMs 可被配置覆盖', () => {
   const f = writeCfg(newDir(), {
     requireToken: false,
-    teambition: validTb,
+    teambition: validTeambition,
     pollerIntervalMs: 60000,
     pollerEnabled: false,
   })

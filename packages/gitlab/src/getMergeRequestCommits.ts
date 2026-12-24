@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 
 export interface MergeRequestCommit {
   id: string
@@ -19,7 +19,7 @@ export const getMergeRequestCommits = async (
   projectId: string,
   mrIid: string | number,
 ): Promise<MergeRequestCommit[]> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const res = await fetch(`${API_BASE}/projects/${projectId}/merge_requests/${mrIid}/commits`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${TOKEN}` },

@@ -7,7 +7,7 @@ const fakeConfig = () => Promise.resolve({ API_BASE: 'http://gitlab.test/api/v4'
 test('返回 open MR 的 projectId + iid 列表', async () => {
   const calls: string[] = []
   const deps: ListOpenMrsDeps = {
-    getGitlabConfig: async () => {
+    getGitLabConfig: async () => {
       const cfg = await fakeConfig()
       return cfg
     },
@@ -36,7 +36,7 @@ test('返回 open MR 的 projectId + iid 列表', async () => {
 
 test('API 返回非 ok：抛错含状态码', async () => {
   const deps: ListOpenMrsDeps = {
-    getGitlabConfig: fakeConfig,
+    getGitLabConfig: fakeConfig,
     fetcher: async () => ({
       ok: false,
       status: 401,
@@ -50,7 +50,7 @@ test('API 返回非 ok：抛错含状态码', async () => {
 
 test('空列表正常返回 []', async () => {
   const deps: ListOpenMrsDeps = {
-    getGitlabConfig: fakeConfig,
+    getGitLabConfig: fakeConfig,
     fetcher: async () => ({ ok: true, json: async () => [] }),
   }
   const mrs = await listAllOpenMrs(deps)

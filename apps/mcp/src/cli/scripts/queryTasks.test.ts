@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildTql, composeShortId, mapTaskItem, pickSfcTypes } from './queryTasks'
-import type { TbProjectTask } from '@easywork/teambition'
+import type { TeambitionProjectTask } from '@easywork/teambition'
 
-const task = (over: Partial<TbProjectTask> = {}): TbProjectTask => ({
+const task = (over: Partial<TeambitionProjectTask> = {}): TeambitionProjectTask => ({
   taskId: 't-1',
   uniqueId: '19995',
   content: '登录页白屏',

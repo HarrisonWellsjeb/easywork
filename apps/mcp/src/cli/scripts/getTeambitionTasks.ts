@@ -41,8 +41,8 @@ const pickFields = (task: Record<string, unknown>): PickedTask => {
   } as PickedTask
 }
 
-/** getTbTask options。 */
-export interface GetTbTasksOptions {
+/** getTeambitionTasks options。 */
+export interface GetTeambitionTasksOptions {
   /** 必填。逗号分隔的任务短编号列表（如 LTNQ-19995,LTNQ-19996） */
   shortIds: string
 }
@@ -53,7 +53,7 @@ export interface GetTbTasksOptions {
  * @param options.shortIds 必填，逗号分隔的短编号
  * @returns 单任务返回对象、多任务返回数组
  */
-export async function getTbTasks(options: GetTbTasksOptions): Promise<unknown> {
+export async function getTeambitionTasks(options: GetTeambitionTasksOptions): Promise<unknown> {
   const { shortIds: shortIdsRaw } = options
 
   // 1. 必填校验

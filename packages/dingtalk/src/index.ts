@@ -1,4 +1,4 @@
-export { getDingtalkUserToken, getCorpAccessToken, resetCache, type DingtalkConfig } from './config'
+export { getDingTalkUserToken, getCorpAccessToken, resetCache, type DingTalkConfig } from './config'
 export {
   exportDocToMarkdown,
   exportDocByName,

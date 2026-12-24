@@ -5,13 +5,13 @@ import type {
   ListTestplansOptions,
   QueryTestplanTestcasesOptions,
   QueryTestplanTestcasesResult,
-  TbObjectLink,
-  TbTestStep,
-  TbTestcase,
-  TbTestcaseCommongroupRef,
-  TbTestcaseFlowStatus,
-  TbTestcaseGroup,
-  TbTestplanSummary,
+  TeambitionObjectLink,
+  TeambitionTestStep,
+  TeambitionTestcase,
+  TeambitionTestcaseCommongroupRef,
+  TeambitionTestcaseFlowStatus,
+  TeambitionTestcaseGroup,
+  TeambitionTestplanSummary,
   TestplanGroupsResult,
 } from './testcaseTypes'
 
@@ -22,7 +22,7 @@ const MAX_PAGES = 20
 const MAX_COMMENT_LENGTH = 10000
 
 /** Teambition 业务错误（含 HTTP 200 返回非 200 code / errorCode 的情况）。 */
-export class TbBusinessError extends Error {
+export class TeambitionBusinessError extends Error {
   readonly tbCode?: number
   readonly tbErrorCode?: string
   readonly requiredScopes?: string[]
@@ -32,14 +32,14 @@ export class TbBusinessError extends Error {
     opts?: { tbCode?: number; tbErrorCode?: string; requiredScopes?: string[] },
   ) {
     super(message)
-    this.name = 'TbBusinessError'
+    this.name = 'TeambitionBusinessError'
     this.tbCode = opts?.tbCode
     this.tbErrorCode = opts?.tbErrorCode
     this.requiredScopes = opts?.requiredScopes
   }
 }
 
-interface RawTbEnvelope {
+interface RawTeambitionEnvelope {
   code?: unknown
   errorCode?: unknown
   errorMessage?: unknown
@@ -55,11 +55,11 @@ interface RawTbEnvelope {
  * @param raw 接口原始 JSON 响应
  * @param action 操作描述（用于错误信息）
  */
-function assertTbEnvelope(raw: unknown, action: string): RawTbEnvelope {
+function assertTeambitionEnvelope(raw: unknown, action: string): RawTeambitionEnvelope {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new TbBusinessError(`${action}失败：返回格式异常`)
+    throw new TeambitionBusinessError(`${action}失败：返回格式异常`)
   }
-  const env = raw as RawTbEnvelope
+  const env = raw as RawTeambitionEnvelope
   const code = typeof env.code === 'number' ? env.code : undefined
   const errorCode =
     typeof env.errorCode === 'string' && env.errorCode.trim() ? env.errorCode.trim() : undefined
@@ -78,7 +78,7 @@ function assertTbEnvelope(raw: unknown, action: string): RawTbEnvelope {
         : `errorCode=${errorCode}`
       : `code=${code}`
     const scopeHint = requiredScopes?.length ? `（缺少权限：${requiredScopes.join(', ')}）` : ''
-    throw new TbBusinessError(
+    throw new TeambitionBusinessError(
       `${action}失败 (${codeTag})：${errorMessage || '服务端返回业务错误'}${scopeHint}`,
       { tbCode: code, tbErrorCode: errorCode, requiredScopes },
     )
@@ -88,7 +88,7 @@ function assertTbEnvelope(raw: unknown, action: string): RawTbEnvelope {
 }
 
 /** 读取下一页翻页 token（兼容 nextPageToken 与 pageToken 字段，防同 token 死循环）。 */
-function readNextPageToken(env: RawTbEnvelope, currentToken: string): string {
+function readNextPageToken(env: RawTeambitionEnvelope, currentToken: string): string {
   const raw =
     typeof env.nextPageToken === 'string' && env.nextPageToken
       ? env.nextPageToken
@@ -109,8 +109,8 @@ function asOptionalString(val: unknown): string | undefined {
 }
 
 function buildGroupPath(
-  group: TbTestcaseGroup,
-  groupMap: Map<string, TbTestcaseGroup>,
+  group: TeambitionTestcaseGroup,
+  groupMap: Map<string, TeambitionTestcaseGroup>,
 ): { names: string[]; ids: string[] } {
   const names: string[] = []
   const ids: string[] = []
@@ -126,8 +126,8 @@ function buildGroupPath(
 }
 
 function resolveCaseGroup(
-  cg: TbTestcaseCommongroupRef | undefined,
-  groupMap: Map<string, TbTestcaseGroup>,
+  cg: TeambitionTestcaseCommongroupRef | undefined,
+  groupMap: Map<string, TeambitionTestcaseGroup>,
 ): { module: string; group: string; groupPath: string[]; groupIds: string[] } {
   if (!cg) return { module: '未分组', group: '', groupPath: ['未分组'], groupIds: [] }
   const directId = cg.id || ''
@@ -154,10 +154,10 @@ function resolveCaseGroup(
   }
 }
 
-function pickTestStep(raw: unknown): TbTestStep | null {
+function pickTestStep(raw: unknown): TeambitionTestStep | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
-  const step: TbTestStep = {
+  const step: TeambitionTestStep = {
     desc: r.desc !== undefined && r.desc !== null ? String(r.desc) : '',
     expected: r.expected !== undefined && r.expected !== null ? String(r.expected) : '',
   }
@@ -170,13 +170,13 @@ function pickTestStep(raw: unknown): TbTestStep | null {
 
 function pickTestcase(
   raw: Record<string, unknown>,
-  groupMap: Map<string, TbTestcaseGroup>,
-): TbTestcase | null {
+  groupMap: Map<string, TeambitionTestcaseGroup>,
+): TeambitionTestcase | null {
   const id = asOptionalString(raw.id ?? raw._id)
   if (!id) return null
   const title = raw.title !== undefined && raw.title !== null ? String(raw.title) : ''
 
-  let commongroup: TbTestcaseCommongroupRef | undefined
+  let commongroup: TeambitionTestcaseCommongroupRef | undefined
   if (raw.commongroup && typeof raw.commongroup === 'object') {
     const cg = raw.commongroup as Record<string, unknown>
     commongroup = {
@@ -190,7 +190,7 @@ function pickTestcase(
   const { module, group, groupPath, groupIds } = resolveCaseGroup(commongroup, groupMap)
 
   const steps = Array.isArray(raw.steps)
-    ? raw.steps.map(pickTestStep).filter((s): s is TbTestStep => s !== null)
+    ? raw.steps.map(pickTestStep).filter((s): s is TeambitionTestStep => s !== null)
     : []
 
   const priority =
@@ -248,12 +248,12 @@ export async function listTestplans(
   projectId: string,
   opts?: ListTestplansOptions,
   requestFn: TestcaseRequestFn = request,
-): Promise<TbTestplanSummary[]> {
+): Promise<TeambitionTestplanSummary[]> {
   const pid = String(projectId ?? '').trim()
   if (!pid) throw new Error('projectId 不能为空')
 
   const pageSize = opts?.pageSize && opts.pageSize > 0 ? opts.pageSize : 100
-  const plans: TbTestplanSummary[] = []
+  const plans: TeambitionTestplanSummary[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {
@@ -263,7 +263,7 @@ export async function listTestplans(
     }
     if (pageToken) params.set('pageToken', pageToken)
 
-    const env = assertTbEnvelope(
+    const env = assertTeambitionEnvelope(
       await requestFn(`/v3/project/${pid}/testplan?${params.toString()}`, {
         operatorId: opts?.operatorId,
       }),
@@ -311,14 +311,14 @@ export async function getTestplanGroups(
   if (!pid) throw new Error('projectId 不能为空')
   if (!tpid) throw new Error('testplanId 不能为空')
 
-  const groups: TbTestcaseGroup[] = []
+  const groups: TeambitionTestcaseGroup[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {
     const params = new URLSearchParams({ pageSize: '100' })
     if (pageToken) params.set('pageToken', pageToken)
 
-    const env = assertTbEnvelope(
+    const env = assertTeambitionEnvelope(
       await requestFn(`/v3/project/${pid}/testplan/${tpid}/commongroup?${params.toString()}`, {
         operatorId,
       }),
@@ -341,7 +341,7 @@ export async function getTestplanGroups(
     if (!pageToken) break
   }
 
-  const groupMap = new Map<string, TbTestcaseGroup>()
+  const groupMap = new Map<string, TeambitionTestcaseGroup>()
   for (const g of groups) groupMap.set(g.id, g)
 
   const pathById = new Map<string, string[]>()
@@ -390,7 +390,7 @@ export async function queryTestplanTestcases(
       })
       if (pageToken) params.set('pageToken', pageToken)
 
-      const env = assertTbEnvelope(
+      const env = assertTeambitionEnvelope(
         await requestFn(`/v3/project/${pid}/testcase/query?${params.toString()}`, {
           operatorId: opts?.operatorId,
         }),
@@ -413,7 +413,7 @@ export async function queryTestplanTestcases(
   ])
   const testcases = rawItems
     .map((raw) => pickTestcase(raw, groupMap))
-    .filter((tc): tc is TbTestcase => tc !== null)
+    .filter((tc): tc is TeambitionTestcase => tc !== null)
 
   return { testcases, ...(totalSize !== undefined ? { totalSize } : {}), truncated }
 }
@@ -428,18 +428,18 @@ export async function listTestcaseFlowStatuses(
   projectId: string,
   operatorId?: string,
   requestFn: TestcaseRequestFn = request,
-): Promise<TbTestcaseFlowStatus[]> {
+): Promise<TeambitionTestcaseFlowStatus[]> {
   const pid = String(projectId ?? '').trim()
   if (!pid) throw new Error('projectId 不能为空')
 
-  const statuses: TbTestcaseFlowStatus[] = []
+  const statuses: TeambitionTestcaseFlowStatus[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {
     const params = new URLSearchParams({ pageSize: '100' })
     if (pageToken) params.set('pageToken', pageToken)
 
-    const env = assertTbEnvelope(
+    const env = assertTeambitionEnvelope(
       await requestFn(`/v3/project/${pid}/testcase/flowstatus/list?${params.toString()}`, {
         operatorId,
       }),
@@ -476,13 +476,13 @@ export async function listTestcaseObjectLinks(
   projectId: string,
   operatorId?: string,
   requestFn: TestcaseRequestFn = request,
-): Promise<TbObjectLink[]> {
+): Promise<TeambitionObjectLink[]> {
   const tcid = String(testcaseId ?? '').trim()
   const pid = String(projectId ?? '').trim()
   if (!tcid) throw new Error('testcaseId 不能为空')
   if (!pid) throw new Error('projectId 不能为空')
 
-  const links: TbObjectLink[] = []
+  const links: TeambitionObjectLink[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {
@@ -493,7 +493,7 @@ export async function listTestcaseObjectLinks(
     })
     if (pageToken) params.set('pageToken', pageToken)
 
-    const env = assertTbEnvelope(
+    const env = assertTeambitionEnvelope(
       await requestFn(`/v3/testcase/${tcid}/objectlink/list?${params.toString()}`, { operatorId }),
       '查询用例关联对象',
     )
@@ -545,7 +545,7 @@ export async function updateTestcaseFlowStatus(
   if (!tcid) throw new Error('testcaseId 不能为空')
   if (!fsid) throw new Error('flowStatusId 不能为空')
 
-  const env = assertTbEnvelope(
+  const env = assertTeambitionEnvelope(
     await requestFn(`/v3/project/${pid}/testplan/${tpid}/testcase/${tcid}/flowStatusId`, {
       method: 'PUT',
       body: { flowStatusId: fsid },
@@ -586,7 +586,7 @@ export async function addTestcaseComment(
     throw new Error(`content 超过最大长度 ${MAX_COMMENT_LENGTH} 字符（当前 ${bodyContent.length}）`)
   }
 
-  const env = assertTbEnvelope(
+  const env = assertTeambitionEnvelope(
     await requestFn(`/v3/project/${pid}/testplan/${tpid}/testcase/${tcid}/comment/create`, {
       method: 'POST',
       body: { content: bodyContent },
@@ -599,7 +599,7 @@ export async function addTestcaseComment(
 
 /** 判断错误是否为缺少 testcase:objectlink:create 权限导致的 403 / 00005。 */
 function isPermissionDeniedError(err: unknown): boolean {
-  if (err instanceof TbBusinessError) {
+  if (err instanceof TeambitionBusinessError) {
     return err.tbCode === 403 || err.tbErrorCode === '00005'
   }
   if (err instanceof Error) {
@@ -638,7 +638,7 @@ export async function linkTestcaseToTask(
   if (!tid) throw new Error('taskId 不能为空')
 
   try {
-    const primaryEnv = assertTbEnvelope(
+    const primaryEnv = assertTeambitionEnvelope(
       await requestFn(`/v3/project/${pid}/testplan/${tpid}/testcase/${tcid}/objectlink/create`, {
         method: 'POST',
         body: { linkedId: tid, linkedType: 'task' },
@@ -655,7 +655,7 @@ export async function linkTestcaseToTask(
     if (!isPermissionDeniedError(err)) throw err
     const fallbackReason = err instanceof Error ? err.message : String(err)
 
-    const fallbackEnv = assertTbEnvelope(
+    const fallbackEnv = assertTeambitionEnvelope(
       await requestFn(`/v3/task/${tid}/objectlinks`, {
         method: 'POST',
         body: { linkedId: tcid, linkedType: 'testcase' },

@@ -3,7 +3,11 @@
  * 列出当前登录用户参与的 Teambition 项目（CLI 调试入口 + 核心函数）。
  * 用法: node listMyProjects.js [--q <项目名关键字>]
  */
-import { listUserJoinedProjectIds, queryProjects, type TbProject } from '@easywork/teambition'
+import {
+  listUserJoinedProjectIds,
+  queryProjects,
+  type TeambitionProject,
+} from '@easywork/teambition'
 
 /** 项目列表项（精简到批量修复入口所需字段）。 */
 export interface MyProjectItem {
@@ -23,7 +27,7 @@ export interface ListMyProjectsOptions {
 }
 
 /** 过滤归档/模板项目并按关键字模糊匹配项目名（纯函数）。 */
-export function filterProjects(projects: TbProject[], q?: string): MyProjectItem[] {
+export function filterProjects(projects: TeambitionProject[], q?: string): MyProjectItem[] {
   const kw = String(q ?? '')
     .trim()
     .toLowerCase()

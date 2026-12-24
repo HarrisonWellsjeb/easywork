@@ -10,7 +10,7 @@ import type { ProcessedStore } from '../src/util/processedStore'
 const names = { defect: '已修复未打包', task: '开发完成' }
 const note = 'MR 已合并，自动流转'
 
-const mockTb = (): TeambitionApi => ({
+const mockTeambition = (): TeambitionApi => ({
   getTaskDetail: async () => ({
     result: [
       { id: 'tid', taskId: 'tid', sfcId: 'sfc', projectId: 'pid', executorId: 'exec', tfsId: null },
@@ -65,7 +65,7 @@ const mergeEvent = (
 
 const app = async (overrides: Partial<ServerDeps> = {}) =>
   buildServer(baseConfig(), {
-    teambition: mockTb(),
+    teambition: mockTeambition(),
     store: memStore(),
     log: { info() {}, warn() {}, error() {} },
     listOpenMrs: async () => [],
@@ -164,7 +164,7 @@ test('MR title 含 ticket 但 last commit 不含时仍触发流转', async () =>
 })
 
 test('MR title 与 last commit 的不同 ticket 合并去重', async () => {
-  const tb = mockTb()
+  const tb = mockTeambition()
   let updated = 0
   tb.updateTaskTfs = async () => {
     updated++
@@ -184,7 +184,7 @@ test('MR title 与 last commit 的不同 ticket 合并去重', async () => {
 })
 
 test('多 ticket 全部自动流转', async () => {
-  const tb = mockTb()
+  const tb = mockTeambition()
   let commented = 0
   let updated = 0
   tb.addTaskComment = async () => {
@@ -211,7 +211,7 @@ test('多 ticket 全部自动流转', async () => {
 })
 
 test('已在目标状态时跳过', async () => {
-  const tb = mockTb()
+  const tb = mockTeambition()
   let updated = 0
   tb.updateTaskTfs = async () => {
     updated++
@@ -264,7 +264,7 @@ test('幂等跳过', async () => {
 
 test('流转说明包含 MR 编号', async () => {
   let observedNote = ''
-  const tb = mockTb()
+  const tb = mockTeambition()
   tb.updateTaskTfs = async (_taskId, payload) => {
     observedNote = (payload as { tfsUpdateNote?: string }).tfsUpdateNote ?? ''
     return { ok: true }

@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import type { Discussion } from './discussionTypes'
 
 /**
@@ -15,7 +15,7 @@ export const resolveDiscussion = async (
   discussionId: string,
   resolved: boolean,
 ): Promise<Discussion> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const res = await fetch(
     `${API_BASE}/projects/${projectId}/merge_requests/${mrIid}/discussions/${discussionId}?resolved=${resolved}`,
     {

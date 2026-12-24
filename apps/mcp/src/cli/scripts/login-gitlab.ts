@@ -4,8 +4,8 @@
  *
  * broker 地址来自 EASYWORK_BROKER_URL env（MCP client 配置时注入）或本地残留配置。
  * 单步（stdio）：向 broker 取 authorize URL → 起本地 HTTP server(8765) → 打开浏览器 → 收 code
- * → 调 broker 换 token → 写入。两步（http）：startLoginGitlab 取授权 URL，浏览器回调送达
- * /callback/<loginId> 后由 pollLoginGitlab 换 token 写入。
+ * → 调 broker 换 token → 写入。两步（http）：startLoginGitLab 取授权 URL，浏览器回调送达
+ * /callback/<loginId> 后由 pollLoginGitLab 换 token 写入。
  */
 
 import { createServer } from 'node:http'
@@ -18,7 +18,7 @@ import { httpPublicBaseUrl, waitForLoginCode } from '../../httpTransport'
 const FIXED_PORT = 8765
 
 /** broker exchange 响应（token + broker 下发的 apiBase）。 */
-interface GitlabExchangeResult {
+interface GitLabExchangeResult {
   accessToken: string
   refreshToken: string
   expiresIn: number
@@ -74,11 +74,11 @@ async function fetchAuthorizeUrl(brokerUrl: string, redirect_uri: string): Promi
  * @param code OAuth 授权码
  * @param redirectUri 与取授权 URL 时一致的回调地址
  */
-async function exchangeGitlabCode(
+async function exchangeGitLabCode(
   brokerUrl: string,
   code: string,
   redirectUri: string,
-): Promise<GitlabExchangeResult> {
+): Promise<GitLabExchangeResult> {
   const res = await fetch(`${brokerUrl}/auth/gitlab/exchange`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -88,14 +88,14 @@ async function exchangeGitlabCode(
     const text = await res.text()
     throw new Error(`换取 GitLab access_token 失败：${res.status} ${res.statusText} - ${text}`)
   }
-  return (await res.json()) as GitlabExchangeResult
+  return (await res.json()) as GitLabExchangeResult
 }
 
 /**
  * token 合并写入（保留其他段；读写走 shared 的 ALS 分流：http 会话入内存池，stdio 写文件）。
  * @param tokens broker exchange 返回的 token 集
  */
-function applyGitlabTokens(tokens: GitlabExchangeResult): void {
+function applyGitLabTokens(tokens: GitLabExchangeResult): void {
   const brokerUrl = requireBrokerUrl()
   const existing = readUserTokenFile() ?? {}
   if (!existing.brokerUrl) {
@@ -116,7 +116,7 @@ function applyGitlabTokens(tokens: GitlabExchangeResult): void {
  * GitLab OAuth 登录单步流程（stdio）：取 authorize URL → 本地回调收 code → broker 换 token → 写入。
  * @returns 登录结果（成功标志）
  */
-export async function loginGitlab(): Promise<{ ok: true }> {
+export async function loginGitLab(): Promise<{ ok: true }> {
   const brokerUrl = requireBrokerUrl()
   const redirectUri = `http://127.0.0.1:${FIXED_PORT}/callback`
 
@@ -152,8 +152,8 @@ export async function loginGitlab(): Promise<{ ok: true }> {
 
   // 调 broker 换 access_token
   console.error('收到授权码，正在换取 access_token...')
-  const tokens = await exchangeGitlabCode(brokerUrl, code, redirectUri)
-  applyGitlabTokens(tokens)
+  const tokens = await exchangeGitLabCode(brokerUrl, code, redirectUri)
+  applyGitLabTokens(tokens)
 
   console.error('GitLab 登录成功！')
   return { ok: true }
@@ -164,7 +164,7 @@ export async function loginGitlab(): Promise<{ ok: true }> {
  * 不监听端口不开浏览器；用户授权后浏览器回调送达本服务 /callback/<loginId>。
  * @returns { loginId, authorizeUrl }（authorizeUrl 需转交给用户在浏览器打开）
  */
-export async function startLoginGitlab(): Promise<{ loginId: string; authorizeUrl: string }> {
+export async function startLoginGitLab(): Promise<{ loginId: string; authorizeUrl: string }> {
   const brokerUrl = requireBrokerUrl()
   const loginId = randomUUID()
   const redirectUri = `${httpPublicBaseUrl()}/callback/${loginId}`
@@ -174,16 +174,16 @@ export async function startLoginGitlab(): Promise<{ loginId: string; authorizeUr
 
 /**
  * GitLab OAuth 登录第二步（http）：等待回调 code → broker 换 token → 写入（ALS 自动入会话内存池）。
- * @param loginId startLoginGitlab 返回的登录 id
- * @returns 与 loginGitlab 相同结构的结果
+ * @param loginId startLoginGitLab 返回的登录 id
+ * @returns 与 loginGitLab 相同结构的结果
  */
-export async function pollLoginGitlab(loginId: string): Promise<{ ok: true }> {
+export async function pollLoginGitLab(loginId: string): Promise<{ ok: true }> {
   const brokerUrl = requireBrokerUrl()
   const redirectUri = `${httpPublicBaseUrl()}/callback/${loginId}`
   const code = await waitForLoginCode(loginId)
   console.error('收到授权码，正在换取 access_token...')
-  const tokens = await exchangeGitlabCode(brokerUrl, code, redirectUri)
-  applyGitlabTokens(tokens)
+  const tokens = await exchangeGitLabCode(brokerUrl, code, redirectUri)
+  applyGitLabTokens(tokens)
   console.error('GitLab 登录成功！')
   return { ok: true }
 }

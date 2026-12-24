@@ -9,7 +9,7 @@ import {
   searchScenarioFieldConfig,
   getUserToken,
   listTaskTfs,
-  type TbProjectTask,
+  type TeambitionProjectTask,
 } from '@easywork/teambition'
 import { extractItems } from '../utils/extractItems'
 
@@ -51,7 +51,7 @@ export interface SfcTypeItem {
 }
 
 /** 任务列表项：在包层精简任务上补 tbId / sfcName。 */
-export interface TaskListItem extends TbProjectTask {
+export interface TaskListItem extends TeambitionProjectTask {
   tbId?: string
   sfcName?: string
 }
@@ -133,7 +133,7 @@ export function pickSfcTypes(raw: unknown): SfcTypeItem[] {
  * @param shortIdPrefix 可选，项目短编号前缀
  */
 export function mapTaskItem(
-  task: TbProjectTask,
+  task: TeambitionProjectTask,
   sfcNameMap: Record<string, string>,
   shortIdPrefix?: string,
 ): TaskListItem {

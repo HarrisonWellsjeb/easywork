@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import type { Discussion } from './discussionTypes'
 
 /**
@@ -12,7 +12,7 @@ export const getMergeRequestDiscussions = async (
   projectId: string,
   mrIid: string | number,
 ): Promise<Discussion[]> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const all: Discussion[] = []
   let page = 1
 

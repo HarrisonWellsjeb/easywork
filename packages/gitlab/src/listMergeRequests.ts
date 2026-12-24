@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 
 /** GitLab MR 列表查询作用域。 */
 export type MergeRequestScope = 'created_by_me' | 'assigned_to_me' | 'all'
@@ -76,17 +76,17 @@ export interface ListMergeRequestsResult {
 
 /** 依赖注入（用于测试 mock）。 */
 export interface ListMergeRequestsDeps {
-  getGitlabConfig?: typeof getGitlabConfig
+  getGitLabConfig?: typeof getGitLabConfig
   fetcher?: typeof fetch
 }
 
-interface RawGitlabUser {
+interface RawGitLabUser {
   id?: number
   name?: string
   username?: string
 }
 
-interface RawGitlabMergeRequest {
+interface RawGitLabMergeRequest {
   iid: number
   project_id: number
   title: string
@@ -95,9 +95,9 @@ interface RawGitlabMergeRequest {
   work_in_progress?: boolean
   source_branch: string
   target_branch: string
-  author?: RawGitlabUser | null
-  assignees?: RawGitlabUser[] | null
-  assignee?: RawGitlabUser | null
+  author?: RawGitLabUser | null
+  assignees?: RawGitLabUser[] | null
+  assignee?: RawGitLabUser | null
   references?: { full?: string } | null
   merge_status?: string
   has_conflicts?: boolean
@@ -120,7 +120,7 @@ export function encodeProjectId(projectId: string | number): string {
 }
 
 /** 从 references.full 或 web_url 提取项目路径（如 acme/service-pkg）。 */
-function extractProjectPath(mr: RawGitlabMergeRequest): string {
+function extractProjectPath(mr: RawGitLabMergeRequest): string {
   const fullRef = mr.references?.full
   if (fullRef) {
     const bangIdx = fullRef.lastIndexOf('!')
@@ -139,7 +139,7 @@ function extractProjectPath(mr: RawGitlabMergeRequest): string {
   return String(mr.project_id)
 }
 
-function toUserSummary(user?: RawGitlabUser | null): MergeRequestUserSummary | undefined {
+function toUserSummary(user?: RawGitLabUser | null): MergeRequestUserSummary | undefined {
   if (!user || typeof user.id !== 'number') return undefined
   return {
     id: user.id,
@@ -148,7 +148,7 @@ function toUserSummary(user?: RawGitlabUser | null): MergeRequestUserSummary | u
   }
 }
 
-function toMergeRequestSummary(mr: RawGitlabMergeRequest): MergeRequestSummary {
+function toMergeRequestSummary(mr: RawGitLabMergeRequest): MergeRequestSummary {
   const author = toUserSummary(mr.author)
   const rawAssignees = Array.isArray(mr.assignees) ? mr.assignees : mr.assignee ? [mr.assignee] : []
   const assignees = rawAssignees
@@ -194,7 +194,7 @@ export const listMergeRequests = async (
   }
   const limit = Math.min(Math.floor(rawLimit), MAX_LIMIT)
 
-  const configFn = deps.getGitlabConfig ?? getGitlabConfig
+  const configFn = deps.getGitLabConfig ?? getGitLabConfig
   const fetchFn = deps.fetcher ?? fetch
   const { API_BASE, TOKEN } = await configFn()
 
@@ -241,7 +241,7 @@ export const listMergeRequests = async (
       total = Number(totalHeader)
     }
 
-    const batch = (await res.json()) as RawGitlabMergeRequest[]
+    const batch = (await res.json()) as RawGitLabMergeRequest[]
     for (const mr of batch) {
       items.push(toMergeRequestSummary(mr))
       if (items.length >= limit) break

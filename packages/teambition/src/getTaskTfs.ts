@@ -1,5 +1,5 @@
 import { request } from './request'
-import type { TbTaskTfsListItem, TbTaskTfsNode } from './types'
+import type { TeambitionTaskTfsListItem, TeambitionTaskTfsNode } from './types'
 
 /**
  * 获取任务所在工作流列表（tfs，原始返回）。
@@ -10,7 +10,7 @@ import type { TbTaskTfsListItem, TbTaskTfsNode } from './types'
 export const getTaskTfs = async (
   taskId: string,
   operatorId?: string,
-): Promise<{ result?: TbTaskTfsNode[] }> => {
+): Promise<{ result?: TeambitionTaskTfsNode[] }> => {
   if (!taskId) {
     throw new Error('taskId 不能为空')
   }
@@ -30,7 +30,7 @@ export const getTaskTfs = async (
 export const listTaskTfs = async (
   taskId: string,
   operatorId?: string,
-): Promise<TbTaskTfsListItem[]> => {
+): Promise<TeambitionTaskTfsListItem[]> => {
   const data = await getTaskTfs(taskId, operatorId)
   const nodes = Array.isArray(data?.result) ? data.result : []
 

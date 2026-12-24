@@ -78,7 +78,7 @@ export const loadConfig = (file?: string): WebhookConfig => {
     pollerIntervalMs?: number
     pollerEnabled?: boolean
   }
-  const rawTb = (raw.teambition || {}) as Record<string, string>
+  const rawTeambition = (raw.teambition || {}) as Record<string, string>
   const rawGl = (raw.gitlab || {}) as Record<string, string>
   const rawEmail = raw.email
 
@@ -96,10 +96,10 @@ export const loadConfig = (file?: string): WebhookConfig => {
     processedFile: raw.processedFile ?? DEFAULTS.processedFile,
     gitlab: { webhookSecret: rawGl.webhookSecret },
     teambition: {
-      APP_ID: rawTb.APP_ID,
-      APP_SECRET: rawTb.APP_SECRET,
-      ORG_ID: rawTb.ORG_ID,
-      OPERATOR_ID: rawTb.OPERATOR_ID,
+      APP_ID: rawTeambition.APP_ID,
+      APP_SECRET: rawTeambition.APP_SECRET,
+      ORG_ID: rawTeambition.ORG_ID,
+      OPERATOR_ID: rawTeambition.OPERATOR_ID,
     },
     email: rawEmail
       ? ({

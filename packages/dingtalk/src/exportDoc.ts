@@ -1,4 +1,4 @@
-import { getCorpAccessToken, getDingtalkUserToken } from './config'
+import { getCorpAccessToken, getDingTalkUserToken } from './config'
 import { searchDentries } from './storage'
 
 /** submitExport 的返回。 */
@@ -173,7 +173,7 @@ export function cleanHtmlTags(md: string): string {
  * @throws 若未登录、导出超时、或导出失败
  */
 export async function exportDocToMarkdown(dentryUuid: string): Promise<string> {
-  const { unionId } = await getDingtalkUserToken()
+  const { unionId } = await getDingTalkUserToken()
   if (!unionId) {
     throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   }
@@ -216,7 +216,7 @@ export async function exportDocToMarkdown(dentryUuid: string): Promise<string> {
  * @throws 若未登录、搜索无结果、或导出失败
  */
 export async function exportDocByName(name: string): Promise<string> {
-  const { unionId } = await getDingtalkUserToken()
+  const { unionId } = await getDingTalkUserToken()
   if (!unionId) {
     throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   }

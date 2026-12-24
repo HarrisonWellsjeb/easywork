@@ -1,10 +1,10 @@
 /** @easywork/gitlab — GitLab Open API 客户端(独立包)。 */
 export {
-  getGitlabConfig,
-  getGitlabCredentials,
+  getGitLabConfig,
+  getGitLabCredentials,
   resetSecretsCache,
-  type GitlabConfig,
-  type GitlabCredentials,
+  type GitLabConfig,
+  type GitLabCredentials,
 } from './config'
 export { getMergeMembers } from './getMergeMembers'
 export { getMergeRequest } from './getMergeRequest'
@@ -17,7 +17,7 @@ export { getMergeRequestDiscussions } from './getMergeRequestDiscussions'
 export type { Discussion, DiscussionNote } from './discussionTypes'
 export { createMergeRequestNote } from './createMergeRequestNote'
 export { resolveDiscussion } from './resolveDiscussion'
-export { getUser, type GitlabUser } from './getUser'
+export { getUser, type GitLabUser } from './getUser'
 export {
   listMergeRequests,
   encodeProjectId,

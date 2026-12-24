@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { filterProjects } from './listMyProjects'
-import type { TbProject } from '@easywork/teambition'
+import type { TeambitionProject } from '@easywork/teambition'
 
-const proj = (over: Partial<TbProject> = {}): TbProject => ({
+const proj = (over: Partial<TeambitionProject> = {}): TeambitionProject => ({
   id: 'p-1',
   name: '易work',
   uniqueIdPrefix: 'LTNQ',

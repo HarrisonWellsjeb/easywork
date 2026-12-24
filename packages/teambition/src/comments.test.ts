@@ -8,7 +8,7 @@ import {
   getTaskComments,
   getCommentFileDownloadInfos,
   downloadCommentAttachments,
-  type TbTaskComment,
+  type TeambitionTaskComment,
 } from './comments'
 
 /** 构造 activity/list 响应。 */
@@ -115,7 +115,7 @@ test('downloadCommentAttachments：work 权限 403 时整批 skipped，富文本
       errorMessage: '没有调用该API的权限',
       accessDeniedDetail: { requiredScopes: ['tb-core:teambition:work:get'] },
     })
-    const comments: TbTaskComment[] = [
+    const comments: TeambitionTaskComment[] = [
       {
         id: 'c1',
         creatorId: 'u',
@@ -143,7 +143,7 @@ test('downloadCommentAttachments：work 权限 403 时整批 skipped，富文本
 test('downloadCommentAttachments：正常路径下载评论文件（重名防覆盖）', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tb-comments-'))
   try {
-    const comments: TbTaskComment[] = [
+    const comments: TeambitionTaskComment[] = [
       {
         id: 'c1',
         creatorId: 'u',

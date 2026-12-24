@@ -1,7 +1,7 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import type { MergeMember } from './types'
 
-interface GitlabMemberRaw {
+interface GitLabMemberRaw {
   id: number
   name: string
   username: string
@@ -26,15 +26,15 @@ function parseNextLink(linkHeader: string | null): string | null {
  * 翻页拉取 GitLab 列表接口，跟随 Link header 的 rel="next" 直到取完。
  * @param firstUrl 首页完整 URL（含 query）
  */
-async function fetchAllPages(firstUrl: string, token: string): Promise<GitlabMemberRaw[]> {
-  const out: GitlabMemberRaw[] = []
+async function fetchAllPages(firstUrl: string, token: string): Promise<GitLabMemberRaw[]> {
+  const out: GitLabMemberRaw[] = []
   let url: string | null = firstUrl
   while (url) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
     if (!res.ok) {
       throw new Error(`请求失败：${res.status} ${res.statusText} - ${url}`)
     }
-    const page = (await res.json()) as GitlabMemberRaw[]
+    const page = (await res.json()) as GitLabMemberRaw[]
     if (!Array.isArray(page)) break
     out.push(...page)
     url = parseNextLink(res.headers.get('link'))
@@ -49,13 +49,13 @@ async function fetchAllPages(firstUrl: string, token: string): Promise<GitlabMem
  * 按 id 去重后过滤。两者任一失败不阻断另一个（容错：直接成员接口偶有权限限制）。
  * 自动翻页（per_page=100 + Link header）确保大组不丢成员。
  * @param projectId GitLab 项目 ID
- * @param opts.config 可选，注入 GitLab 配置（测试用）；默认从 getGitlabConfig 读取
+ * @param opts.config 可选，注入 GitLab 配置（测试用）；默认从 getGitLabConfig 读取
  */
 export const getMergeMembers = async (
   projectId: string,
   opts: { config?: { API_BASE: string; TOKEN: string } } = {},
 ): Promise<MergeMember[]> => {
-  const { API_BASE, TOKEN } = opts.config ?? (await getGitlabConfig())
+  const { API_BASE, TOKEN } = opts.config ?? (await getGitLabConfig())
   const perPage = 100
   const allUrl = `${API_BASE}/projects/${projectId}/members/all?per_page=${perPage}`
   const directUrl = `${API_BASE}/projects/${projectId}/members?per_page=${perPage}`
@@ -78,7 +78,7 @@ export const getMergeMembers = async (
   }
 
   // 按 id 去重合并（直接成员优先，因其 access_level 更精确反映本项目授权）
-  const byId = new Map<number, GitlabMemberRaw>()
+  const byId = new Map<number, GitLabMemberRaw>()
   for (const m of directMembers) byId.set(m.id, m)
   for (const m of allMembers) {
     if (!byId.has(m.id)) byId.set(m.id, m)

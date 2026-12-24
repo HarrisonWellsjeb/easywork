@@ -9,7 +9,7 @@ import {
   queryProjects,
   type LinkTestcaseToTaskParams,
   type LinkTestcaseToTaskResult,
-  type TbProject,
+  type TeambitionProject,
 } from '@easywork/teambition'
 import { resolveProjectId } from '../utils/resolveProjectId'
 import { resolveTaskId } from '../utils/taskId'
@@ -33,7 +33,7 @@ export interface LinkTestcaseDefectDeps {
   getTaskDetail: (shortIds: string | string[]) => Promise<unknown>
   linkTestcaseToTask: (params: LinkTestcaseToTaskParams) => Promise<LinkTestcaseToTaskResult>
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: LinkTestcaseDefectDeps = {

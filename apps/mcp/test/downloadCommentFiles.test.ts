@@ -4,11 +4,11 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { CommentFileDownloadItem, TbTaskComment } from '@easywork/teambition'
+import type { CommentFileDownloadItem, TeambitionTaskComment } from '@easywork/teambition'
 import { downloadCommentFiles } from '../src/cli/scripts/downloadCommentFiles'
 
 /** 构造评论（缺省无附件）。 */
-const comment = (over: Partial<TbTaskComment>): TbTaskComment => ({
+const comment = (over: Partial<TeambitionTaskComment>): TeambitionTaskComment => ({
   id: 'c1',
   creatorId: 'u1',
   createTime: '2026-12-21T00:00:00Z',
@@ -19,7 +19,7 @@ const comment = (over: Partial<TbTaskComment>): TbTaskComment => ({
 })
 
 /** 缺省依赖：短编号 LTNQ-1 命中 task-1，评论与 work/query 可注入。 */
-function makeDeps(comments: TbTaskComment[], workItems: CommentFileDownloadItem[] = []) {
+function makeDeps(comments: TeambitionTaskComment[], workItems: CommentFileDownloadItem[] = []) {
   return {
     getDetail: async () => ({ result: [{ taskId: 'task-1' }] }),
     getComments: async () => comments,

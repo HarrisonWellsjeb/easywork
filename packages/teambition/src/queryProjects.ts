@@ -13,7 +13,7 @@ export interface QueryProjectsOptions {
 }
 
 /** 项目精简信息。 */
-export interface TbProject {
+export interface TeambitionProject {
   id: string
   name: string
   /** 任务短编号前缀（如 LTNQ，短编号 = 前缀 + '-' + uniqueId） */
@@ -25,7 +25,7 @@ export interface TbProject {
 const MAX_PAGES = 20
 
 /** 提取项目精简项（缺 id/name 丢弃）。 */
-function pickProject(raw: Record<string, unknown>): TbProject | null {
+function pickProject(raw: Record<string, unknown>): TeambitionProject | null {
   const id = raw.id !== undefined ? String(raw.id) : ''
   const name = raw.name !== undefined ? String(raw.name) : ''
   if (!id || !name) return null
@@ -48,9 +48,9 @@ function pickProject(raw: Record<string, unknown>): TbProject | null {
 export const queryProjects = async (
   opts?: QueryProjectsOptions,
   requestFn: RequestFn = request,
-): Promise<TbProject[]> => {
+): Promise<TeambitionProject[]> => {
   const pageSize = opts?.pageSize && opts.pageSize > 0 ? opts.pageSize : 100
-  const projects: TbProject[] = []
+  const projects: TeambitionProject[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {

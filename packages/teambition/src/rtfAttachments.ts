@@ -7,7 +7,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import type { TbRtfRenderEntry } from './types'
+import type { TeambitionRtfRenderEntry } from './types'
 
 /** 解析后的 rtfValueToken。 */
 export interface ParsedRtfValueToken {
@@ -164,7 +164,7 @@ export const downloadTo = async (
  * @returns 逐项下载报告；无附件时报告为空
  */
 export const downloadRtfAttachments = async (
-  entry: Pick<TbRtfRenderEntry, 'rtfValueToken'>,
+  entry: Pick<TeambitionRtfRenderEntry, 'rtfValueToken'>,
   dir: string,
   fetchFn: typeof fetch = fetch,
   usedNames: Set<string> = new Set(),

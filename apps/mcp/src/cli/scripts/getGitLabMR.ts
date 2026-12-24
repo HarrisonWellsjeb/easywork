@@ -1,5 +1,5 @@
 /**
- * getGitlabMR — 查询单个 GitLab MR 信息（state/title/target_branch/source_branch 等）。
+ * getGitLabMR — 查询单个 GitLab MR 信息（state/title/target_branch/source_branch 等）。
  *
  * projectId 显式传参。
  */
@@ -12,7 +12,7 @@ import { getMergeRequest } from '@easywork/gitlab'
  * @param args.mrIid MR 的 iid（仓库内唯一数字编号）
  * @returns GitLab MR 对象（state/title/target_branch/source_branch 等）
  */
-export async function getGitlabMrInfo(args: {
+export async function getGitLabMrInfo(args: {
   projectId: string
   mrIid: number
 }): Promise<unknown> {

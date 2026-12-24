@@ -4,7 +4,7 @@ const TB_ID_RE = /[A-Z]{4}-\d+/g
 /**
  * 从 MR 标题提取 Teambition 短编号，去重并保留首次出现顺序。
  */
-export const parseTbIds = (title: string | undefined | null): string[] => {
+export const parseTeambitionIds = (title: string | undefined | null): string[] => {
   if (!title) return []
   const matches = title.match(TB_ID_RE)
   if (!matches) return []

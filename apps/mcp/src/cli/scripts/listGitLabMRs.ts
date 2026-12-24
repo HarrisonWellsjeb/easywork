@@ -1,5 +1,5 @@
 /**
- * listGitlabMRs — 查询 GitLab Merge Request 列表（默认跨全部项目，也支持限定当前仓库或指定 projectId）。
+ * listGitLabMRs — 查询 GitLab Merge Request 列表（默认跨全部项目，也支持限定当前仓库或指定 projectId）。
  */
 import {
   listMergeRequests,
@@ -10,10 +10,10 @@ import {
   type MergeRequestState,
 } from '@easywork/gitlab'
 import { encodeProjectId } from '@easywork/gitlab'
-import { resolveGitlabProjectId } from '../utils/getGitlabProjectId'
+import { resolveGitLabProjectId } from '../utils/getGitLabProjectId'
 
 /** 查询 MR 列表入参。 */
-export interface ListGitlabMrsArgs {
+export interface ListGitLabMrsArgs {
   /** 指定 GitLab 项目 ID（如 "54"）或项目路径（如 "acme/service-pkg"）；缺省按 currentProjectOnly 决定 */
   projectId?: string | number
   /** 是否仅查询当前仓库（按 git origin 定位）；默认 false（跨全部项目查询） */
@@ -45,20 +45,20 @@ export interface ListGitlabMrsArgs {
  * @param args 查询筛选条件
  * @returns { items, count, total?, hasMore }
  */
-export async function listGitlabMrs(
-  args: ListGitlabMrsArgs = {},
+export async function listGitLabMrs(
+  args: ListGitLabMrsArgs = {},
 ): Promise<ListMergeRequestsResult> {
   let resolvedProjectId: string | undefined
   if (args.projectId !== undefined && String(args.projectId).trim() !== '') {
     resolvedProjectId = encodeProjectId(args.projectId)
   } else if (args.currentProjectOnly === true) {
-    resolvedProjectId = resolveGitlabProjectId()
+    resolvedProjectId = resolveGitLabProjectId()
   }
 
   const scope = args.scope ?? 'created_by_me'
   const state = args.state ?? 'opened'
   console.error(
-    `listGitlabMrs: project=${resolvedProjectId ?? 'ALL'} scope=${scope} state=${state}`,
+    `listGitLabMrs: project=${resolvedProjectId ?? 'ALL'} scope=${scope} state=${state}`,
   )
 
   return listMergeRequests({

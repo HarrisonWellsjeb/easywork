@@ -1,5 +1,5 @@
 /** 任务工作流节点(taskflowstatus 原始返回项)。 */
-export interface TbTaskTfsNode {
+export interface TeambitionTaskTfsNode {
   id: string
   name: string
   kind: string
@@ -8,7 +8,7 @@ export interface TbTaskTfsNode {
 }
 
 /** 任务可用流程节点(listTaskTfs 过滤+排序后的精简项)。 */
-export interface TbTaskTfsListItem {
+export interface TeambitionTaskTfsListItem {
   id: string
   name: string
   kind: string
@@ -16,7 +16,7 @@ export interface TbTaskTfsListItem {
 }
 
 /** 富文本字段渲染结果(rtf/render 返回的单条 result)。 */
-export interface TbRtfRenderEntry {
+export interface TeambitionRtfRenderEntry {
   taskId: string
   rtfField: string
   html: string

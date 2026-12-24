@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 
 export interface CreateMergeRequestPayload {
   source_branch: string
@@ -18,7 +18,7 @@ export const createMergeRequest = async (
   projectId: string,
   payload: CreateMergeRequestPayload,
 ): Promise<unknown> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const res = await fetch(`${API_BASE}/projects/${projectId}/merge_requests`, {
     method: 'POST',
     headers: {

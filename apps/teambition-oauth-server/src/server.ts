@@ -6,9 +6,9 @@ import { verifyPersonalToken } from './personalTokens'
 import {
   getAppToken,
   exchangeUserId,
-  exchangeDingtalkToken,
-  fetchDingtalkUserInfo,
-  refreshDingtalkToken,
+  exchangeDingTalkToken,
+  fetchDingTalkUserInfo,
+  refreshDingTalkToken,
   getCorpAccessToken,
 } from './oauth'
 import { buildOauthRoutes } from './oauthAs'
@@ -29,18 +29,18 @@ export const FIGMA_OAUTH_SCOPES =
 export interface OauthDeps {
   getAppToken: typeof getAppToken
   exchangeUserId: typeof exchangeUserId
-  exchangeGitlabToken: typeof exchangeGitlabToken
-  refreshGitlabToken: typeof refreshGitlabToken
+  exchangeGitLabToken: typeof exchangeGitLabToken
+  refreshGitLabToken: typeof refreshGitLabToken
   exchangeFigmaToken: typeof exchangeFigmaToken
   refreshFigmaToken: typeof refreshFigmaToken
-  exchangeDingtalkToken: typeof exchangeDingtalkToken
-  fetchDingtalkUserInfo: typeof fetchDingtalkUserInfo
-  refreshDingtalkToken: typeof refreshDingtalkToken
+  exchangeDingTalkToken: typeof exchangeDingTalkToken
+  fetchDingTalkUserInfo: typeof fetchDingTalkUserInfo
+  refreshDingTalkToken: typeof refreshDingTalkToken
   getCorpAccessToken: typeof getCorpAccessToken
 }
 
 /** 用 code 换 GitLab access_token + refresh_token（POST /oauth/token, standard OAuth2）。 */
-export async function exchangeGitlabToken(
+export async function exchangeGitLabToken(
   appId: string,
   appSecret: string,
   code: string,
@@ -77,7 +77,7 @@ export async function exchangeGitlabToken(
 }
 
 /** 用 refresh_token 刷新 GitLab access_token（POST /oauth/token, grant_type=refresh_token）。 */
-export async function refreshGitlabToken(
+export async function refreshGitLabToken(
   appId: string,
   appSecret: string,
   refreshToken: string,
@@ -186,13 +186,13 @@ export async function refreshFigmaToken(
 const defaultDeps: OauthDeps = {
   getAppToken,
   exchangeUserId,
-  exchangeGitlabToken,
-  refreshGitlabToken,
+  exchangeGitLabToken,
+  refreshGitLabToken,
   exchangeFigmaToken,
   refreshFigmaToken,
-  exchangeDingtalkToken,
-  fetchDingtalkUserInfo,
-  refreshDingtalkToken,
+  exchangeDingTalkToken,
+  fetchDingTalkUserInfo,
+  refreshDingTalkToken,
   getCorpAccessToken,
 }
 
@@ -213,8 +213,8 @@ export const buildServer = (
             appKey: config.dingtalk.appKey,
             appSecret: config.dingtalk.appSecret,
             corpId: process.env.DINGTALK_CORP_ID || undefined,
-            exchange: deps.exchangeDingtalkToken,
-            fetchUser: deps.fetchDingtalkUserInfo,
+            exchange: deps.exchangeDingTalkToken,
+            fetchUser: deps.fetchDingTalkUserInfo,
           }
         : undefined,
   })
@@ -329,7 +329,7 @@ export const buildServer = (
         .send({ error: 'GitLab OAuth 未配置（GITLAB_APP_ID/GITLAB_APP_SECRET）' })
     }
     try {
-      const result = await deps.exchangeGitlabToken(
+      const result = await deps.exchangeGitLabToken(
         config.gitlab.appId,
         config.gitlab.appSecret,
         code,
@@ -356,7 +356,7 @@ export const buildServer = (
         .send({ error: 'GitLab OAuth 未配置（GITLAB_APP_ID/GITLAB_APP_SECRET）' })
     }
     try {
-      const result = await deps.refreshGitlabToken(
+      const result = await deps.refreshGitLabToken(
         config.gitlab.appId,
         config.gitlab.appSecret,
         refreshToken,
@@ -425,7 +425,7 @@ export const buildServer = (
         .send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY/DINGTALK_APP_SECRET）' })
     }
     try {
-      const result = await deps.exchangeDingtalkToken(
+      const result = await deps.exchangeDingTalkToken(
         config.dingtalk.appKey,
         config.dingtalk.appSecret,
         authCode,
@@ -450,7 +450,7 @@ export const buildServer = (
         .send({ error: '钉钉 OAuth 未配置（DINGTALK_APP_KEY/DINGTALK_APP_SECRET）' })
     }
     try {
-      const result = await deps.refreshDingtalkToken(
+      const result = await deps.refreshDingTalkToken(
         config.dingtalk.appKey,
         config.dingtalk.appSecret,
         refreshToken,
