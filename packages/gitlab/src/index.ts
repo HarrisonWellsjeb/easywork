@@ -18,3 +18,16 @@ export type { Discussion, DiscussionNote } from './discussionTypes'
 export { createMergeRequestNote } from './createMergeRequestNote'
 export { resolveDiscussion } from './resolveDiscussion'
 export { getUser, type GitLabUser } from './getUser'
+export {
+  listMergeRequests,
+  encodeProjectId,
+  type ListMergeRequestsOptions,
+  type ListMergeRequestsResult,
+  type ListMergeRequestsDeps,
+  type MergeRequestScope,
+  type MergeRequestState,
+  type MergeRequestOrderBy,
+  type MergeRequestSort,
+  type MergeRequestSummary,
+  type MergeRequestUserSummary,
+} from './listMergeRequests'

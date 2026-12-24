@@ -1,5 +1,5 @@
 /**
- * gitlab 域工具（7 个）：登录、成员查询、MR 创建/查询、commit 列表、评审讨论拉取与回复。
+ * gitlab 域工具（8 个）：登录、成员查询、MR 列表/创建/查询、commit 列表、评审讨论拉取与回复。
  * 核心逻辑直接 import 脚本模块（进程内调用，无子进程）。projectId 均为显式传参。
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -8,6 +8,7 @@ import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginGitLab, startLoginGitLab, pollLoginGitLab } from '../cli/scripts/login-gitlab'
 import { listMergeMembers } from '../cli/scripts/gitlabMergeMembers'
+import { listGitLabMrs } from '../cli/scripts/listGitLabMRs'
 import { createGitLabMr, listBranchCommits } from '../cli/scripts/createMr'
 import { getGitLabMrInfo } from '../cli/scripts/getGitLabMR'
 import { getMrThreads } from '../cli/scripts/getMrThreads'
@@ -63,6 +64,43 @@ export function registerGitLabTools(server: McpServer): void {
       inputSchema: { projectId: projectIdSchema },
     },
     async ({ projectId }) => call(() => listMergeMembers(projectId)),
+  )
+
+  server.registerTool(
+    'gl_list_mrs',
+    {
+      description: `列出 GitLab Merge Request（默认跨全部项目查询我创建的 opened MR，无需身处 git 仓库目录；也可传 currentProjectOnly=true 查当前项目或传 projectId 查指定项目）。每条返回 iid、project_id、project、title、state、分支、评审人、blocking_discussions_resolved、web_url 等；拿到 project_id 与 iid 后可直接传给 gl_get_mr / gl_mr_threads / gl_reply_thread。${LOGIN_HINT}`,
+      inputSchema: {
+        scope: z
+          .enum(['created_by_me', 'assigned_to_me', 'all'])
+          .optional()
+          .describe('查询范围：created_by_me（默认，我创建的）/ assigned_to_me（指派给我的）/ all'),
+        state: z
+          .enum(['opened', 'merged', 'closed', 'locked', 'all'])
+          .optional()
+          .describe('MR 状态过滤：opened（默认）/ merged / closed / locked / all'),
+        projectId: z
+          .string()
+          .optional()
+          .describe('可选：限定单个 GitLab 项目 ID（如 "54"）或项目路径（如 "acme/service-pkg"）'),
+        currentProjectOnly: z
+          .boolean()
+          .optional()
+          .describe('是否仅查当前仓库（按 git origin 定位，默认 false 查跨项目全部）'),
+        search: z.string().optional().describe('按标题或描述关键字过滤'),
+        sourceBranch: z.string().optional().describe('按源分支名过滤'),
+        targetBranch: z.string().optional().describe('按目标分支名过滤'),
+        authorUsername: z.string().optional().describe('按作者用户名过滤'),
+        assigneeUsername: z.string().optional().describe('按指派人用户名过滤'),
+        orderBy: z
+          .enum(['updated_at', 'created_at'])
+          .optional()
+          .describe('排序字段：updated_at（默认）/ created_at'),
+        sort: z.enum(['desc', 'asc']).optional().describe('排序方向：desc（默认）/ asc'),
+        limit: z.number().optional().describe('最多返回条数（默认 50，最大 200，自动翻页）'),
+      },
+    },
+    async (args) => call(() => listGitLabMrs(args)),
   )
 
   server.registerTool(
