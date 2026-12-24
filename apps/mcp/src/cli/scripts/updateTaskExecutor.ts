@@ -12,6 +12,7 @@ import {
   type OrgMember,
   type UpdateTaskExecutorResult,
 } from '@easywork/teambition'
+import { resolveTaskId } from '../utils/taskId'
 
 /** tb_update_task_executor 工具入参。 */
 export interface UpdateTaskExecutorToolOptions {
@@ -33,7 +34,7 @@ export interface UpdateTaskExecutorToolOptions {
 export interface UpdateTaskExecutorDeps {
   getTaskDetail: (shortIds: string | string[]) => Promise<unknown>
   getUserToken: () => { teambition: { userId: string } } | null
-  searchOrgMembers: (query: string) => Promise<OrgMember[]>
+  searchOrgMembers: (query: string, opts?: { pageSize?: number }) => Promise<OrgMember[]>
   updateTaskExecutor: (
     taskId: string,
     executorId: string | null,
@@ -51,31 +52,8 @@ const DEFAULT_DEPS: UpdateTaskExecutorDeps = {
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/
 
-function extractTaskId(raw: unknown): string | null {
-  let arr: unknown[] | null = null
-  if (raw && typeof raw === 'object') {
-    const r = raw as { result?: unknown[] }
-    if (Array.isArray(r.result)) arr = r.result
-    else if (Array.isArray(raw)) arr = raw
-  }
-  const t = (arr?.[0] ?? null) as Record<string, unknown> | null
-  if (!t) return null
-  return (t.taskId as string) || (t.id as string) || null
-}
-
-async function resolveTaskId(
-  taskIdArg: string | undefined,
-  tbId: string | undefined,
-  deps: UpdateTaskExecutorDeps,
-): Promise<string> {
-  const tid = taskIdArg?.trim()
-  if (tid) return tid
-  const shortId = tbId?.trim()
-  if (!shortId) throw new Error('必须提供 tbId 或 taskId 之一')
-  const taskId = extractTaskId(await deps.getTaskDetail(shortId))
-  if (!taskId) throw new Error(`按短编号 ${shortId} 未查到任务`)
-  return taskId
-}
+/** 成员搜索单页大小：结果达到该上限视为可能截断，不再自动唯一指派（同名候选可能漏在下一页）。 */
+const MEMBER_SEARCH_PAGE_SIZE = 50
 
 function formatCandidates(members: OrgMember[]): string {
   return members
@@ -105,7 +83,9 @@ async function resolveExecutor(
     return { executorId: trimmed }
   }
 
-  const members = await deps.searchOrgMembers(trimmed)
+  const members = await deps.searchOrgMembers(trimmed, { pageSize: MEMBER_SEARCH_PAGE_SIZE })
+  // 达到单页上限时结果可能被截断，同名候选或许漏在下一页——此时不做唯一候选自动指派，防止误指派
+  const truncated = members.length >= MEMBER_SEARCH_PAGE_SIZE
   if (members.length === 0) {
     throw new Error(`未找到匹配成员「${trimmed}」，请核对姓名或直接传 24 位 userId`)
   }
@@ -115,21 +95,25 @@ async function resolveExecutor(
   if (exact.length > 0) {
     const activeExact = exact.filter((m) => m.isDisabled !== 1)
     const pool = activeExact.length > 0 ? activeExact : exact
-    if (pool.length === 1) {
+    if (pool.length === 1 && !truncated) {
       return { executorId: pool[0].userId, executorName: pool[0].name }
     }
     throw new Error(
-      `姓名「${trimmed}」匹配到多个成员：${formatCandidates(pool)}——请改传精确 userId`,
+      pool.length > 1
+        ? `姓名「${trimmed}」匹配到多个成员${truncated ? '（结果可能被分页截断）' : ''}：${formatCandidates(pool)}——请改传精确 userId`
+        : `姓名「${trimmed}」仅命中一个候选，但搜索结果已达单页上限（同名成员可能未返回）：${formatCandidates(pool)}——请改传精确 userId 以避免误指派`,
     )
   }
 
   const active = members.filter((m) => m.isDisabled !== 1)
   const pool = active.length > 0 ? active : members
-  if (pool.length === 1) {
+  if (pool.length === 1 && !truncated) {
     return { executorId: pool[0].userId, executorName: pool[0].name }
   }
   throw new Error(
-    `关键字「${trimmed}」匹配到多个成员：${formatCandidates(pool)}——请改传精确姓名或 userId`,
+    pool.length > 1
+      ? `关键字「${trimmed}」匹配到多个成员${truncated ? '（结果可能被分页截断）' : ''}：${formatCandidates(pool)}——请改传精确姓名或 userId`
+      : `关键字「${trimmed}」仅命中一个候选，但搜索结果已达单页上限（匹配成员可能未全部返回）：${formatCandidates(pool)}——请改传精确姓名或 userId`,
   )
 }
 
@@ -154,7 +138,7 @@ export async function updateTaskExecutorTool(
   }
 
   const tbId = options.tbId?.trim() || undefined
-  const taskId = await resolveTaskId(options.taskId, tbId, deps)
+  const taskId = await resolveTaskId(options.taskId, tbId, deps.getTaskDetail)
   const { executorId: targetExecutorId, executorName } = await resolveExecutor(
     options.executorId,
     deps,

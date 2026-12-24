@@ -97,6 +97,29 @@ test('tb_update_task_executor：写后回查不一致时抛错', async () => {
   )
 })
 
+test('tb_update_task_executor：成员搜索固定传 pageSize=50，结果达上限时唯一候选也报错防误指派', async () => {
+  let capturedOpts: { pageSize?: number } | undefined
+  const members = Array.from({ length: 50 }, (_, i) => ({
+    userId: String(i + 1).padStart(24, '0'),
+    name: i === 0 ? '张三' : `李四${i}`,
+    isDisabled: 0,
+  }))
+  await assert.rejects(
+    () =>
+      updateTaskExecutorTool(
+        { taskId: TASK_ID, executorId: '张三' },
+        makeDeps({
+          searchOrgMembers: async (_query, opts) => {
+            capturedOpts = opts
+            return members
+          },
+        }),
+      ),
+    /单页上限.*请改传精确 userId/,
+  )
+  assert.deepEqual(capturedOpts, { pageSize: 50 })
+})
+
 test('tb_update_task_executor：未登录传 me / 缺任务标识时报错', async () => {
   await assert.rejects(
     () =>
