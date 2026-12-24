@@ -52,7 +52,7 @@ export const updateTaskExecutor = async (
   const normalized =
     executorId === null || executorId === undefined ? '' : String(executorId).trim()
 
-  const raw = (await requestFn(`/v3/task/${id}/executor`, {
+  const raw = (await requestFn(`/v3/task/${encodeURIComponent(id)}/executor`, {
     method: 'PUT',
     body: { executorId: normalized },
     operatorId: options?.operatorId,

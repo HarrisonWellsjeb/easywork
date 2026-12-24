@@ -6,6 +6,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { resolveProjectRoot } from '../utils/projectRoot'
+import { resolveTaskId } from '../utils/taskId'
 import {
   getTaskDetail,
   addTaskComment,
@@ -70,34 +71,6 @@ const DEFAULT_DEPS: AddTaskCommentDeps = {
 const MENTION_LIMIT = 30
 /** 单附件体积上限（20 MB），防止误传超大文件撑爆内存/请求。 */
 const MAX_UPLOAD_FILE_BYTES = 20 * 1024 * 1024
-
-/** extractTaskId — 从 getTaskDetail 返回提取 taskId（兼容 {result:[...]} 与裸数组，id/taskId 双兜底）。 */
-function extractTaskId(raw: unknown): string | null {
-  let arr: unknown[] | null = null
-  if (raw && typeof raw === 'object') {
-    const r = raw as { result?: unknown[] }
-    if (Array.isArray(r.result)) arr = r.result
-    else if (Array.isArray(raw)) arr = raw
-  }
-  const t = (arr?.[0] ?? null) as Record<string, unknown> | null
-  if (!t) return null
-  return (t.taskId as string) || (t.id as string) || null
-}
-
-/**
- * 解析 taskId：优先直传 taskId，否则按 tbId 短编号实时查询。
- */
-async function resolveTaskId(
-  taskIdArg: string | undefined,
-  tbId: string | undefined,
-  deps: AddTaskCommentDeps,
-) {
-  if (taskIdArg) return taskIdArg
-  if (!tbId) throw new Error('必须提供 tbId 或 taskId 之一')
-  const taskId = extractTaskId(await deps.getTaskDetail(tbId))
-  if (!taskId) throw new Error(`按短编号 ${tbId} 未查到任务`)
-  return taskId
-}
 
 /**
  * 解析附件本地路径：原样存在（绝对路径 / 相对 MCP 进程 cwd）直接用；
@@ -184,7 +157,7 @@ export async function addTaskCommentTool(
     throw new Error(`mentionUserIds 超过单次上限 ${MENTION_LIMIT}（当前 ${mentionUserIds.length}）`)
   }
 
-  const taskId = await resolveTaskId(taskIdArg, tbId, deps)
+  const taskId = await resolveTaskId(taskIdArg, tbId, deps.getTaskDetail)
 
   // 附件内容先上传为评论附件（category=attachment），与显式 fileTokens 合并
   const uploadedTokens: string[] = []
