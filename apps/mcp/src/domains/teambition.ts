@@ -229,14 +229,14 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_update_task_status',
     {
-      description: `流转 Teambition 任务状态（如「阻塞」「开发中」「已完成」，需为该任务流程中的可用状态名）。可选附带一条说明评论（note）。状态不确定时可用 list 模式查询可用状态。${AT_LEAST_ONE}${LOGIN_HINT}`,
+      description: `流转 Teambition 任务状态（如「待合并」「开发中」「已完成」，需为该任务流程中的可用状态名）。可选附带一条说明评论（note）。状态不确定时可用 list 模式查询可用状态。${AT_LEAST_ONE}${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe('任务短编号（形如 LTNQ-19995）'),
         taskId: z.string().optional().describe(TASK_ID_DESC),
         status: z
           .string()
           .optional()
-          .describe('目标状态名（Teambition 看板上的状态，如 阻塞/开发中/已完成）'),
+          .describe('目标状态名（Teambition 看板上的状态，如 待合并/开发中/已完成）'),
         note: z.string().optional().describe('流转时附带的说明（可选，会作为评论发表）'),
         list: z.boolean().optional().describe('仅查询该任务的可用状态列表（只读，不需要 status）'),
       },
