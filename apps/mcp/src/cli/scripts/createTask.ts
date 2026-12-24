@@ -16,8 +16,8 @@ import {
   type CreateTaskPayload,
   type CreatedTask,
   type CustomfieldDefinition,
-  type TbProject,
-  type TbProjectTag,
+  type TeambitionProject,
+  type TeambitionProjectTag,
 } from '@easywork/teambition'
 import { buildTaskUrl } from '../utils/buildTaskUrl'
 import { resolveProjectId } from '../utils/resolveProjectId'
@@ -59,9 +59,9 @@ export interface CreateTaskDeps {
   createRtfToken: (scope: string, markdown: string) => Promise<string>
   getUserToken: () => { teambition: { userId: string } } | null
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
   searchCustomfields: (projectId: string) => Promise<CustomfieldDefinition[]>
-  searchProjectTags: (projectId: string) => Promise<TbProjectTag[]>
+  searchProjectTags: (projectId: string) => Promise<TeambitionProjectTag[]>
   searchScenarioFieldConfig: (projectId: string) => Promise<unknown>
 }
 

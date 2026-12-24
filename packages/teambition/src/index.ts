@@ -26,7 +26,7 @@ export {
   type CustomfieldDefinition,
   type SearchCustomfieldsOptions,
 } from './searchCustomfields'
-export { searchProjectTags, type TbProjectTag } from './searchTags'
+export { searchProjectTags, type TeambitionProjectTag } from './searchTags'
 export {
   createTask,
   type CreateTaskCustomfield,

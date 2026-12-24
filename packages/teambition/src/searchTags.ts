@@ -3,7 +3,7 @@ import { readPaged, assertPageCode } from './pagedResponse'
 import type { RequestFn } from './listUserJoinedProjectIds'
 
 /** 项目标签精简定义。 */
-export interface TbProjectTag {
+export interface TeambitionProjectTag {
   id: string
   name: string
   color?: string
@@ -13,7 +13,7 @@ export interface TbProjectTag {
 const MAX_PAGES = 20
 
 /** 提取标签精简项（缺 id/name 丢弃）。 */
-function pickTag(raw: Record<string, unknown>): TbProjectTag | null {
+function pickTag(raw: Record<string, unknown>): TeambitionProjectTag | null {
   const id = raw.id !== undefined ? String(raw.id) : ''
   const name = raw.name !== undefined ? String(raw.name) : ''
   if (!id || !name) return null
@@ -34,13 +34,13 @@ function pickTag(raw: Record<string, unknown>): TbProjectTag | null {
 export const searchProjectTags = async (
   projectId: string,
   requestFn: RequestFn = request,
-): Promise<TbProjectTag[]> => {
+): Promise<TeambitionProjectTag[]> => {
   const pid = String(projectId ?? '').trim()
   if (!pid) {
     throw new Error('projectId 不能为空')
   }
 
-  const tags: TbProjectTag[] = []
+  const tags: TeambitionProjectTag[] = []
   let pageToken = ''
 
   for (let i = 0; i < MAX_PAGES; i++) {
