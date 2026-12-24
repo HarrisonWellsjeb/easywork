@@ -4,7 +4,7 @@ import type { UserEmailCache } from '../service/userCache'
 import type { Logger } from '../util/log'
 import { sendMailWithRetry } from '../service/sendMailWithRetry'
 import { renderMergeableMail, renderUnresolvedMail } from '../service/mailTemplate'
-import { parseTbIds } from '../webhook/parseTbIds'
+import { parseTeambitionIds } from '../webhook/parseTeambitionIds'
 
 export interface MrDetailRef {
   iid: number
@@ -112,7 +112,7 @@ export const pollMrStatus = async (input: PollMrInput, deps: PollMrDeps): Promis
     .filter((e): e is string => typeof e === 'string' && e.length > 0)
   const authorEmail = cached[mr.author.id]
 
-  const tbIds = parseTbIds(mr.title)
+  const tbIds = parseTeambitionIds(mr.title)
   const projectPath = input.projectId
 
   if (unresolvedCount === 0 && isMergeable) {

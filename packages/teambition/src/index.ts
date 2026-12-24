@@ -30,10 +30,10 @@ export {
   queryProjectTasks,
   type QueryProjectTasksOptions,
   type QueryProjectTasksResult,
-  type TbProjectTask,
+  type TeambitionProjectTask,
 } from './queryProjectTasks'
 export { listUserJoinedProjectIds } from './listUserJoinedProjectIds'
-export { queryProjects, type QueryProjectsOptions, type TbProject } from './queryProjects'
+export { queryProjects, type QueryProjectsOptions, type TeambitionProject } from './queryProjects'
 export { searchOrgMembers, type OrgMember, type SearchOrgMembersOptions } from './searchOrgMembers'
 export { addTaskComment, type AddTaskCommentPayload } from './addTaskComment'
 export {
@@ -68,19 +68,23 @@ export {
   getCommentFileDownloadInfos,
   downloadCommentAttachments,
   parseCommentContent,
-  type TbTaskComment,
+  type TeambitionTaskComment,
   type CommentFileDownloadItem,
 } from './comments'
 export { getUserToken, saveUserToken, type UserTokenFile } from './userToken'
-export type { TbTaskTfsNode, TbTaskTfsListItem, TbRtfRenderEntry } from './types'
 export type {
-  TbTestStep,
-  TbTestcaseGroup,
-  TbTestcaseCommongroupRef,
-  TbTestplanSummary,
-  TbTestcaseFlowStatus,
-  TbObjectLink,
-  TbTestcase,
+  TeambitionTaskTfsNode,
+  TeambitionTaskTfsListItem,
+  TeambitionRtfRenderEntry,
+} from './types'
+export type {
+  TeambitionTestStep,
+  TeambitionTestcaseGroup,
+  TeambitionTestcaseCommongroupRef,
+  TeambitionTestplanSummary,
+  TeambitionTestcaseFlowStatus,
+  TeambitionObjectLink,
+  TeambitionTestcase,
   ListTestplansOptions,
   QueryTestplanTestcasesOptions,
   QueryTestplanTestcasesResult,
@@ -89,7 +93,7 @@ export type {
   LinkTestcaseToTaskResult,
 } from './testcaseTypes'
 export {
-  TbBusinessError,
+  TeambitionBusinessError,
   listTestplans,
   getTestplanGroups,
   queryTestplanTestcases,

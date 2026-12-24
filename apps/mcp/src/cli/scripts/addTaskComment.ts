@@ -44,7 +44,7 @@ export interface AddTaskCommentOptions {
   /** 可选。附件列表（base64 或本地 filePath），逐个上传为评论附件并合并进 fileTokens */
   files?: CommentFileInput[]
   mentionUserIds?: string[]
-  isDingtalkPM?: boolean
+  isDingTalkPM?: boolean
 }
 
 /** 外部依赖集合（用于单元测试注入）。 */
@@ -131,7 +131,7 @@ function resolveCommentFile(file: CommentFileInput): { filename: string; body: B
  * @param options.fileTokens 可选，附件文件 token 列表（已上传的 TB 文件 token）
  * @param options.files 可选，附件列表（支持 { filePath, filename? } 或 { filename, contentBase64 }），逐个上传为评论附件
  * @param options.mentionUserIds 可选，需要 @ 的用户 id 列表
- * @param options.isDingtalkPM 可选，是否钉钉私聊提醒被 @ 成员（默认 true）
+ * @param options.isDingTalkPM 可选，是否钉钉私聊提醒被 @ 成员（默认 true）
  * @param deps 可选，依赖注入（单测用）
  * @returns 评论发送结果对象 + uploadedTokens（本次由 files 上传得到的 token）
  */
@@ -147,7 +147,7 @@ export async function addTaskCommentTool(
     fileTokens,
     files,
     mentionUserIds,
-    isDingtalkPM,
+    isDingTalkPM,
   } = options
 
   if (!content) {
@@ -186,7 +186,7 @@ export async function addTaskCommentTool(
   if (mentionUserIds !== undefined) {
     payload.mentionUserIds = mentionUserIds
     // @ 成员时显式开启钉钉私聊提醒（接口文档默认 true，但应用身份下实测可能不推送）
-    payload.isDingtalkPM = isDingtalkPM !== undefined ? isDingtalkPM : true
+    payload.isDingTalkPM = isDingTalkPM !== undefined ? isDingTalkPM : true
   }
 
   const result = (await deps.addTaskComment(taskId, payload)) as Record<string, unknown>

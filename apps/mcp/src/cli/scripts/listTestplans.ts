@@ -7,8 +7,8 @@ import {
   listUserJoinedProjectIds,
   queryProjects,
   type ListTestplansOptions,
-  type TbProject,
-  type TbTestplanSummary,
+  type TeambitionProject,
+  type TeambitionTestplanSummary,
 } from '@easywork/teambition'
 import { resolveProjectId } from '../utils/resolveProjectId'
 
@@ -24,9 +24,12 @@ export interface ListTestplansToolOptions {
 
 /** 依赖注入（单元测试用）。 */
 export interface ListTestplansDeps {
-  listTestplans: (projectId: string, opts?: ListTestplansOptions) => Promise<TbTestplanSummary[]>
+  listTestplans: (
+    projectId: string,
+    opts?: ListTestplansOptions,
+  ) => Promise<TeambitionTestplanSummary[]>
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: ListTestplansDeps = {
@@ -46,7 +49,7 @@ export async function listTestplansTool(
 ): Promise<{
   projectId: string
   count: number
-  testplans: TbTestplanSummary[]
+  testplans: TeambitionTestplanSummary[]
 }> {
   const { projectId } = await resolveProjectId(options.projectId, {}, deps)
   const includeSuspended = options.includeSuspended ?? false

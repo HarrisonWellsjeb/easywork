@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  TbBusinessError,
+  TeambitionBusinessError,
   listTestplans,
   getTestplanGroups,
   queryTestplanTestcases,
@@ -44,7 +44,8 @@ test('listTestplans：支持翻页与 includeSuspended 参数，遇业务 code!=
         errorCode: '00005',
         errorMessage: 'NoPermission',
       })),
-    (err) => err instanceof TbBusinessError && err.tbCode === 403 && err.tbErrorCode === '00005',
+    (err) =>
+      err instanceof TeambitionBusinessError && err.tbCode === 403 && err.tbErrorCode === '00005',
   )
 })
 

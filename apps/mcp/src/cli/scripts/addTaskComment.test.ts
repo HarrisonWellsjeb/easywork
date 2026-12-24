@@ -85,7 +85,7 @@ test('addTaskCommentTool：支持 filePath（默认与自定义 filename）与 c
     assert.equal(uploadedBodies[1]?.toString('utf8'), '{"status":500}')
     assert.equal(uploadedBodies[2]?.toString('utf8'), 'hello')
     assert.deepEqual(comments[0]?.payload.fileTokens, ['tok-1', 'tok-2', 'tok-3'])
-    assert.equal(comments[0]?.payload.isDingtalkPM, undefined)
+    assert.equal(comments[0]?.payload.isDingTalkPM, undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

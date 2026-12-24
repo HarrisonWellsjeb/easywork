@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readUserTokenFile, writeUserTokenFile, sectionString, secretsFile } from '@easywork/shared'
 
-export interface GitlabCredentials {
+export interface GitLabCredentials {
   TOKEN: string
   /** 可选,覆盖默认内网 API 地址 */
   API_BASE?: string
@@ -9,7 +9,7 @@ export interface GitlabCredentials {
   webhookSecret?: string
 }
 
-export interface GitlabConfig {
+export interface GitLabConfig {
   API_BASE: string
   TOKEN: string
 }
@@ -51,7 +51,7 @@ function secrets(): Record<string, unknown> {
 }
 
 /** 取 gitlab 凭证段(兼容：user-token.json 的 accessToken/secrets.json 的 TOKEN)。 */
-export function getGitlabCredentials(): GitlabCredentials {
+export function getGitLabCredentials(): GitLabCredentials {
   const gl = (secrets().gitlab ?? {}) as Record<string, unknown>
   const rawApiBase = gl.API_BASE ? String(gl.API_BASE) : gl.apiBase ? String(gl.apiBase) : undefined
   return {
@@ -72,7 +72,7 @@ const REFRESH_LEAD_MS = 60 * 1000
  * user-token.json 有 refreshToken 且过期时，自动经 broker 刷新并更新本地文件。
  * 无 refreshToken（旧 secrets.json 模式）直接返回，不刷新。
  */
-export async function getGitlabConfig(): Promise<GitlabConfig> {
+export async function getGitLabConfig(): Promise<GitLabConfig> {
   const raw = secrets()
   const gl = (raw.gitlab ?? {}) as Record<string, unknown>
   const accessToken = String(gl.TOKEN ?? gl.token ?? gl.accessToken ?? '')

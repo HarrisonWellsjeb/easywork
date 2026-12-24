@@ -4,8 +4,8 @@ import {
   getAppToken,
   exchangeUserId,
   buildSsoUrl,
-  exchangeDingtalkToken,
-  refreshDingtalkToken,
+  exchangeDingTalkToken,
+  refreshDingTalkToken,
   getCorpAccessToken,
 } from '../src/oauth'
 
@@ -70,9 +70,9 @@ test('exchangeUserId 正确发送 code + appToken 头，只取 userId', async ()
   })
 })
 
-test('exchangeDingtalkToken 正确发送 clientId/clientSecret + authCode，解析响应', async () => {
+test('exchangeDingTalkToken 正确发送 clientId/clientSecret + authCode，解析响应', async () => {
   const mocked = mockFetch({ accessToken: 'dt-access', refreshToken: 'dt-refresh', expireIn: 7200 })
-  const result = await exchangeDingtalkToken('dt-key', 'dt-secret', 'auth-code-1')
+  const result = await exchangeDingTalkToken('dt-key', 'dt-secret', 'auth-code-1')
   assert.equal(result.accessToken, 'dt-access')
   assert.equal(result.refreshToken, 'dt-refresh')
   assert.equal(result.expiresIn, 7200)
@@ -87,14 +87,14 @@ test('exchangeDingtalkToken 正确发送 clientId/clientSecret + authCode，解�
   })
 })
 
-test('exchangeDingtalkToken 失败时抛错（含响应体）', async () => {
+test('exchangeDingTalkToken 失败时抛错（含响应体）', async () => {
   mockFetch({ message: 'invalid code' }, false, 'Bad Request')
-  await assert.rejects(exchangeDingtalkToken('k', 's', 'bad'), /invalid code/)
+  await assert.rejects(exchangeDingTalkToken('k', 's', 'bad'), /invalid code/)
 })
 
-test('refreshDingtalkToken 正确发送 refreshToken，解析响应', async () => {
+test('refreshDingTalkToken 正确发送 refreshToken，解析响应', async () => {
   const mocked = mockFetch({ accessToken: 'dt-new-access', expireIn: 7200 })
-  const result = await refreshDingtalkToken('dt-key', 'dt-secret', 'dt-refresh')
+  const result = await refreshDingTalkToken('dt-key', 'dt-secret', 'dt-refresh')
   assert.equal(result.accessToken, 'dt-new-access')
   assert.equal(result.expiresIn, 7200)
   const call = mocked.mock.calls[0]

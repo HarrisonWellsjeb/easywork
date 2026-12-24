@@ -6,7 +6,7 @@ import { execSync } from 'node:child_process'
  * 兼容:http://yunqutech.gitlab.com/execution-platform/frontend/web-ui.git
  * @returns URL 编码后的 project_id
  */
-export const resolveGitlabProjectId = (): string => {
+export const resolveGitLabProjectId = (): string => {
   const url = execSync('git remote get-url origin', { encoding: 'utf8' }).trim()
 
   const matched = url.match(/^(?:https?:\/\/|git@)[^/:]+[/:](.+?)(?:\.git)?$/)

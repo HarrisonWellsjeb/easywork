@@ -5,8 +5,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { call } from '../toolResult'
-import { loginDingtalk, startLoginDingtalk, pollLoginDingtalk } from '../cli/scripts/login-dingtalk'
-import { fetchDingtalkDoc } from '../cli/scripts/dingtalkDoc'
+import { loginDingTalk, startLoginDingTalk, pollLoginDingTalk } from '../cli/scripts/login-dingtalk'
+import { fetchDingTalkDoc } from '../cli/scripts/dingtalkDoc'
 import { isHttpMode } from '../httpTransport'
 
 /**
@@ -32,7 +32,7 @@ function handleLogin(
   return stepLogin()
 }
 
-export function registerDingtalkTools(server: McpServer): void {
+export function registerDingTalkTools(server: McpServer): void {
   server.registerTool(
     'dingtalk_login',
     {
@@ -43,7 +43,7 @@ export function registerDingtalkTools(server: McpServer): void {
       },
     },
     async ({ loginId }) =>
-      call(() => handleLogin(loginId, startLoginDingtalk, pollLoginDingtalk, loginDingtalk)),
+      call(() => handleLogin(loginId, startLoginDingTalk, pollLoginDingTalk, loginDingTalk)),
   )
 
   server.registerTool(
@@ -55,6 +55,6 @@ export function registerDingtalkTools(server: McpServer): void {
         url: z.string().describe('钉钉文档 URL / nodeId / 文档名'),
       },
     },
-    async ({ url }) => call(() => fetchDingtalkDoc(url)),
+    async ({ url }) => call(() => fetchDingTalkDoc(url)),
   )
 }

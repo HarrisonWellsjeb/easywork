@@ -5,7 +5,7 @@ import {
   addTestcaseComment,
   listUserJoinedProjectIds,
   queryProjects,
-  type TbProject,
+  type TeambitionProject,
 } from '@easywork/teambition'
 import { resolveProjectId } from '../utils/resolveProjectId'
 
@@ -30,7 +30,7 @@ export interface AddTestcaseCommentDeps {
     content: string,
   ) => Promise<unknown>
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: AddTestcaseCommentDeps = {

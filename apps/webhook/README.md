@@ -118,7 +118,7 @@ webhook-cli set requireToken false                  # 设置 boolean
 | 字段                     | 说明                                            |
 | ------------------------ | ----------------------------------------------- |
 | `port`                   | 监听端口（默认 3000）                           |
-| `requireToken`           | 是否校验 `X-Gitlab-Token`（默认 true）          |
+| `requireToken`           | 是否校验 `X-GitLab-Token`（默认 true）          |
 | `gitlab.webhookSecret`   | GitLab webhook 配置页设置的 Secret Token        |
 | `teambition.APP_ID`      | Teambition Open API 应用 ID                     |
 | `teambition.APP_SECRET`  | Teambition Open API 应用密钥                    |
@@ -180,7 +180,7 @@ webhook 在 MR 进入可合并状态（`merge_status === 'can_be_merged'`）时�
 
 ```
 MR 合并
-  → 校验 X-Gitlab-Token
+  → 校验 X-GitLab-Token
   → 判定为 merge 事件 + state=merged
   → 幂等检查（projectId:mrIid:mergeCommitSha）
   → 解析标题 LTNQ-XXXX

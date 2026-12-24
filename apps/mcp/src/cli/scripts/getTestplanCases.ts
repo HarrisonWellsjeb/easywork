@@ -10,10 +10,10 @@ import {
   queryProjects,
   queryTestplanTestcases,
   type QueryTestplanTestcasesResult,
-  type TbObjectLink,
-  type TbProject,
-  type TbTestcase,
-  type TbTestcaseFlowStatus,
+  type TeambitionObjectLink,
+  type TeambitionProject,
+  type TeambitionTestcase,
+  type TeambitionTestcaseFlowStatus,
 } from '@easywork/teambition'
 import { resolveProjectId } from '../utils/resolveProjectId'
 import { parseStatusNames } from './queryTasks'
@@ -39,9 +39,9 @@ export interface GetTestplanCasesToolOptions {
 }
 
 /** 增强后的执行用例返回项（附 flowStatusName 与可选 objectLinks）。 */
-export interface EnrichedTestcaseItem extends TbTestcase {
+export interface EnrichedTestcaseItem extends TeambitionTestcase {
   flowStatusName?: string
-  objectLinks?: TbObjectLink[]
+  objectLinks?: TeambitionObjectLink[]
   objectLinksError?: string
 }
 
@@ -51,11 +51,14 @@ export interface GetTestplanCasesDeps {
     projectId: string,
     testplanId: string,
   ) => Promise<QueryTestplanTestcasesResult>
-  listTestcaseFlowStatuses: (projectId: string) => Promise<TbTestcaseFlowStatus[]>
-  listTestcaseObjectLinks: (testcaseId: string, projectId: string) => Promise<TbObjectLink[]>
+  listTestcaseFlowStatuses: (projectId: string) => Promise<TeambitionTestcaseFlowStatus[]>
+  listTestcaseObjectLinks: (
+    testcaseId: string,
+    projectId: string,
+  ) => Promise<TeambitionObjectLink[]>
   getUserToken: () => { teambition: { userId: string } } | null
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: GetTestplanCasesDeps = {

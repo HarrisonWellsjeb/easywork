@@ -28,7 +28,7 @@ function parseDentryUuidFromUrl(urlStr: string): string | null {
  * @param input URL（nodes/{id}）、裸 dentryUuid 或文档名
  * @returns { content, fileName }
  */
-export async function fetchDingtalkDoc(
+export async function fetchDingTalkDoc(
   input: string,
 ): Promise<{ content: string; fileName: string }> {
   if (!input) throw new Error('缺少参数：必须传入钉钉文档 URL、dentryUuid 或文档名')

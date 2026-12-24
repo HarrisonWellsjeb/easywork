@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import { getUser } from './getUser'
 
 test('getUser 返回 id/username/name/email 字段', async (t) => {
   let TOKEN: string
   try {
-    TOKEN = (await getGitlabConfig()).TOKEN
+    TOKEN = (await getGitLabConfig()).TOKEN
   } catch {
     t.skip('无 GitLab 凭证（未配置 API 地址/token），跳过 smoke test')
     return

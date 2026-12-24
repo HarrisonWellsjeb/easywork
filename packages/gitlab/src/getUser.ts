@@ -1,6 +1,6 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 
-export interface GitlabUser {
+export interface GitLabUser {
   id: number
   username: string
   name: string
@@ -12,8 +12,8 @@ export interface GitlabUser {
  * 查单个 GitLab 用户（含 email）。需要 admin token 才能拿私有 email。
  * @param userId GitLab 用户 ID
  */
-export const getUser = async (userId: number): Promise<GitlabUser> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+export const getUser = async (userId: number): Promise<GitLabUser> => {
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const res = await fetch(`${API_BASE}/users/${userId}`, {
     method: 'GET',
     headers: { Authorization: `Bearer ${TOKEN}` },

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { listOpenMrsByTbId } from '../src/webhook/openMrs'
+import { listOpenMrsByTeambitionId } from '../src/webhook/openMrs'
 
 const okRes = (arr: unknown[]) => ({
   ok: true,
@@ -9,10 +9,10 @@ const okRes = (arr: unknown[]) => ({
   json: async () => arr,
 })
 
-test('listOpenMrsByTbId：全局 open MR 搜索（in=title），映射精简字段', async () => {
+test('listOpenMrsByTeambitionId：全局 open MR 搜索（in=title），映射精简字段', async () => {
   const calls: Array<{ url: string; headers: Record<string, string> }> = []
-  const mrs = await listOpenMrsByTbId('LTNQ-1', {
-    getGitlabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
+  const mrs = await listOpenMrsByTeambitionId('LTNQ-1', {
+    getGitLabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
     fetcher: async (url, init) => {
       calls.push({ url, headers: init?.headers ?? {} })
       return okRes([
@@ -40,11 +40,11 @@ test('listOpenMrsByTbId：全局 open MR 搜索（in=title），映射精简字�
   ])
 })
 
-test('listOpenMrsByTbId：非 2xx 抛错带状态与响应体', async () => {
+test('listOpenMrsByTeambitionId：非 2xx 抛错带状态与响应体', async () => {
   await assert.rejects(
     () =>
-      listOpenMrsByTbId('LTNQ-1', {
-        getGitlabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
+      listOpenMrsByTeambitionId('LTNQ-1', {
+        getGitLabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
         fetcher: async () =>
           ({
             ok: false,
@@ -58,10 +58,10 @@ test('listOpenMrsByTbId：非 2xx 抛错带状态与响应体', async () => {
   )
 })
 
-test('listOpenMrsByTbId：空短编号返回空列表（不发请求）', async () => {
+test('listOpenMrsByTeambitionId：空短编号返回空列表（不发请求）', async () => {
   let calls = 0
-  const mrs = await listOpenMrsByTbId('', {
-    getGitlabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
+  const mrs = await listOpenMrsByTeambitionId('', {
+    getGitLabConfig: async () => ({ API_BASE: 'http://gitlab/api/v4', TOKEN: 'tok' }),
     fetcher: async () => {
       calls++
       return okRes([]) as never

@@ -15,7 +15,7 @@ const mrLink = '[MR!1](http://gitlab/mr/1)'
 const noopLog = { info() {}, warn() {}, error() {} }
 
 /** 构造 mock teambition 接口；icon 通过 searchScenarioFieldConfig 返回的配置体现。 */
-const mockTb = ({
+const mockTeambition = ({
   icon = 'bug',
   sfcId = 'sfc-1',
   projectId = 'pid-1',
@@ -100,7 +100,7 @@ test('resolveNodeId 按名称匹配 id', () => {
 // ── 单 ticket 自动流转 ──────────────────────────────────────
 
 test('单 ticket 缺陷任务流转到 已修复未打包', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -122,7 +122,10 @@ test('单 ticket 缺陷任务流转到 已修复未打包', async () => {
 })
 
 test('单 ticket 任务类型流转到 开发完成', async () => {
-  const { calls, teambition } = mockTb({ icon: 'task', nodes: [{ id: 'n', name: '开发完成' }] })
+  const { calls, teambition } = mockTeambition({
+    icon: 'task',
+    nodes: [{ id: 'n', name: '开发完成' }],
+  })
   const r = await handleMerge(['LTNQ-2'], {
     teambition,
     statusNames: names,
@@ -135,7 +138,7 @@ test('单 ticket 任务类型流转到 开发完成', async () => {
 })
 
 test('未知任务类型计入 failed', async () => {
-  const { teambition } = mockTb({ icon: 'meeting' })
+  const { teambition } = mockTeambition({ icon: 'meeting' })
   const r = await handleMerge(['LTNQ-3'], {
     teambition,
     statusNames: names,
@@ -149,7 +152,7 @@ test('未知任务类型计入 failed', async () => {
 })
 
 test('目标状态不在可用节点计入 failed', async () => {
-  const { teambition } = mockTb({ icon: 'bug', nodes: [{ id: 'x', name: '修复中' }] })
+  const { teambition } = mockTeambition({ icon: 'bug', nodes: [{ id: 'x', name: '修复中' }] })
   const r = await handleMerge(['LTNQ-4'], {
     teambition,
     statusNames: names,
@@ -161,7 +164,7 @@ test('目标状态不在可用节点计入 failed', async () => {
 })
 
 test('getTaskDetail 抛错计入 failed', async () => {
-  const { teambition } = mockTb({ throws: 'detail' })
+  const { teambition } = mockTeambition({ throws: 'detail' })
   const r = await handleMerge(['LTNQ-5'], {
     teambition,
     statusNames: names,
@@ -174,7 +177,7 @@ test('getTaskDetail 抛错计入 failed', async () => {
 })
 
 test('空 tbIds 返回 total=0', async () => {
-  const { teambition } = mockTb()
+  const { teambition } = mockTeambition()
   const r = await handleMerge([], {
     teambition,
     statusNames: names,
@@ -189,7 +192,7 @@ test('空 tbIds 返回 total=0', async () => {
 // ── 已在目标状态跳过 ────────────────────────────────────────
 
 test('任务已在目标状态时跳过流转', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug', tfsId: 'nid' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug', tfsId: 'nid' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -205,7 +208,7 @@ test('任务已在目标状态时跳过流转', async () => {
 // ── 多 ticket 自动流转 ─────────────────────────────────────
 
 test('多 ticket 全部自动流转状态并留评论', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1', 'LTNQ-2'], {
     teambition,
     statusNames: names,
@@ -226,7 +229,7 @@ test('多 ticket 全部自动流转状态并留评论', async () => {
 })
 
 test('多 ticket 中任务已在目标状态时跳过流转', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug', tfsId: 'nid' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug', tfsId: 'nid' })
   const r = await handleMerge(['LTNQ-1', 'LTNQ-2'], {
     teambition,
     statusNames: names,
@@ -242,7 +245,7 @@ test('多 ticket 中任务已在目标状态时跳过流转', async () => {
 // ── 聚合门（同短编号全部 MR 合并后才流转） ─────────────────
 
 test('聚合门：同短编号还有 open MR → 不流转，评论等待清单', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -266,7 +269,7 @@ test('聚合门：同短编号还有 open MR → 不流转，评论等待清单'
 })
 
 test('聚合门：无 open MR → 正常流转', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -281,7 +284,7 @@ test('聚合门：无 open MR → 正常流转', async () => {
 })
 
 test('聚合门：查询失败 fail-open → 照常流转', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -297,7 +300,7 @@ test('聚合门：查询失败 fail-open → 照常流转', async () => {
 })
 
 test('聚合门：未注入时行为不变（单 MR 合并即流转）', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1'], {
     teambition,
     statusNames: names,
@@ -311,7 +314,7 @@ test('聚合门：未注入时行为不变（单 MR 合并即流转）', async (
 })
 
 test('聚合门：多 ticket 部分等待部分流转', async () => {
-  const { calls, teambition } = mockTb({ icon: 'bug' })
+  const { calls, teambition } = mockTeambition({ icon: 'bug' })
   const r = await handleMerge(['LTNQ-1', 'LTNQ-2'], {
     teambition,
     statusNames: names,
@@ -343,7 +346,7 @@ test('pickStatusNames 项目覆盖优先，未命中回退全局', () => {
 
 test('OYUZ 场景：项目覆盖后 task 流转到项目专属状态', async () => {
   // 全局 task→开发完成 不在 OYUZ 任务流中，覆盖为 已完成 后命中
-  const { calls, teambition } = mockTb({
+  const { calls, teambition } = mockTeambition({
     icon: 'task',
     projectId: '6a4dc311389ccdef3cc7baac',
     nodes: [{ id: 'n-done', name: '已完成' }],
@@ -362,7 +365,7 @@ test('OYUZ 场景：项目覆盖后 task 流转到项目专属状态', async () 
 })
 
 test('OYUZ 场景：无项目覆盖时全局状态不在任务流，计入 failed', async () => {
-  const { teambition } = mockTb({
+  const { teambition } = mockTeambition({
     icon: 'task',
     projectId: '6a4dc311389ccdef3cc7baac',
     nodes: [{ id: 'n-done', name: '已完成' }],
@@ -379,7 +382,7 @@ test('OYUZ 场景：无项目覆盖时全局状态不在任务流，计入 faile
 })
 
 test('项目覆盖只影响对应字段，其余回退全局', async () => {
-  const { calls, teambition } = mockTb({
+  const { calls, teambition } = mockTeambition({
     icon: 'bug',
     projectId: '6a4dc311389ccdef3cc7baac',
     nodes: [{ id: 'nid', name: '已修复未打包' }],

@@ -1,4 +1,4 @@
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import type { MergeRequestCommit } from './getMergeRequestCommits'
 
 export interface CompareBranchesResult {
@@ -17,7 +17,7 @@ export const compareBranches = async (
   from: string,
   to: string,
 ): Promise<CompareBranchesResult> => {
-  const { API_BASE, TOKEN } = await getGitlabConfig()
+  const { API_BASE, TOKEN } = await getGitLabConfig()
   const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
   const res = await fetch(`${API_BASE}/projects/${projectId}/repository/compare?${query}`, {
     method: 'GET',

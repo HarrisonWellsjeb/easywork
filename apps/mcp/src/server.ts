@@ -6,10 +6,10 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { registerTeambitionTools } from './domains/teambition'
-import { registerGitlabTools } from './domains/gitlab'
+import { registerGitLabTools } from './domains/gitlab'
 import { registerReviewTools } from './domains/review'
 import { registerFigmaTools } from './domains/figma'
-import { registerDingtalkTools } from './domains/dingtalk'
+import { registerDingTalkTools } from './domains/dingtalk'
 import { registerOpsTools } from './domains/ops'
 import { ORCHESTRATION_GUIDE } from './orchestrationGuide'
 
@@ -32,10 +32,10 @@ export function createMcpServer(): McpServer {
     { instructions: ORCHESTRATION_GUIDE },
   )
   registerTeambitionTools(server)
-  registerGitlabTools(server)
+  registerGitLabTools(server)
   registerReviewTools(server)
   registerFigmaTools(server)
-  registerDingtalkTools(server)
+  registerDingTalkTools(server)
   registerOpsTools(server)
   // 编排指南 resource：instructions 之外的第二通道，宿主 agent 可按需主动读取
   server.registerResource(

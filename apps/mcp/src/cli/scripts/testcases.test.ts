@@ -5,20 +5,24 @@ import { getTestplanCasesTool, type GetTestplanCasesDeps } from './getTestplanCa
 import { updateTestcaseStatusTool, type UpdateTestcaseStatusDeps } from './updateTestcaseStatus'
 import { addTestcaseCommentTool, type AddTestcaseCommentDeps } from './addTestcaseComment'
 import { linkTestcaseDefectTool, type LinkTestcaseDefectDeps } from './linkTestcaseDefect'
-import type { TbProject, TbTestcase, TbTestcaseFlowStatus } from '@easywork/teambition'
+import type {
+  TeambitionProject,
+  TeambitionTestcase,
+  TeambitionTestcaseFlowStatus,
+} from '@easywork/teambition'
 
-const PROJECTS: TbProject[] = [
+const PROJECTS: TeambitionProject[] = [
   { id: 'p-oyuz', name: '新 QueryX', uniqueIdPrefix: 'OYUZ', isArchived: false, isTemplate: false },
 ]
 
-const FLOW_STATUSES: TbTestcaseFlowStatus[] = [
+const FLOW_STATUSES: TeambitionTestcaseFlowStatus[] = [
   { id: 'fs-review', name: '待评审' },
   { id: 'fs-run', name: '执行中' },
   { id: 'fs-pass', name: '已通过' },
   { id: 'fs-fail', name: '未通过' },
 ]
 
-const SAMPLE_CASES: TbTestcase[] = [
+const SAMPLE_CASES: TeambitionTestcase[] = [
   {
     id: 'tc-1',
     title: '角色列表分页',
@@ -158,7 +162,7 @@ test('updateTestcaseStatusTool：list 模式只读返回状态；名称/ID 均�
   const listRes = (await updateTestcaseStatusTool(
     { projectId: 'OYUZ', testplanId: 'tp-1', list: true },
     deps,
-  )) as { list: boolean; statuses: TbTestcaseFlowStatus[] }
+  )) as { list: boolean; statuses: TeambitionTestcaseFlowStatus[] }
   assert.equal(listRes.list, true)
   assert.equal(listRes.statuses.length, 4)
   assert.equal(updated.length, 0)

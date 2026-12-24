@@ -6,7 +6,7 @@
  * 富文本评论的 html 正文自动转 markdown（省 token）；markdown 评论原样返回。
  */
 import { getTaskDetail, getTaskComments } from '@easywork/teambition'
-import type { TbTaskComment } from '@easywork/teambition'
+import type { TeambitionTaskComment } from '@easywork/teambition'
 import { htmlToMarkdown } from '../utils/htmlToMarkdown'
 
 /** getTaskComments options。 */
@@ -30,7 +30,7 @@ export interface GetTaskCommentsResult {
   taskId: string
   /** 评论数 */
   count: number
-  comments: TbTaskComment[]
+  comments: TeambitionTaskComment[]
 }
 
 /**
@@ -58,7 +58,7 @@ export async function getTaskCommentsForTask(
   console.error(`taskId : ${taskId}`)
 
   const raw = await getComments(taskId)
-  const comments: TbTaskComment[] = raw.map((c) =>
+  const comments: TeambitionTaskComment[] = raw.map((c) =>
     LOOKS_HTML.test(c.content) ? { ...c, content: htmlToMarkdown(c.content) } : c,
   )
   console.error(`评论数 : ${comments.length}`)

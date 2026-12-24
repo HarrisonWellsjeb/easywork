@@ -1,5 +1,5 @@
 /**
- * downloadTbFiles — 提取 Teambition 任务富文本字段的正文（markdown）与附件直链（不落盘）。
+ * downloadTaskFiles — 提取 Teambition 任务富文本字段的正文（markdown）与附件直链（不落盘）。
  *
  * 数据源：富文本渲染接口（getRtfRender）返回的 rtfValueToken——html 正文转 markdown
  * （html 直出太费 token），attachments（OSS 签名链接，内网地址已转公网）提取附件直链，
@@ -14,8 +14,8 @@ import {
 } from '@easywork/teambition'
 import { htmlToMarkdown } from '../utils/htmlToMarkdown'
 
-/** downloadTbFiles options。 */
-export interface DownloadTbFilesOptions {
+/** downloadTaskFiles options。 */
+export interface DownloadTaskFilesOptions {
   /** 必填。任务短编号（形如 LTNQ-19995） */
   task: string
   /** 可选。逗号分隔的富文本字段（note / cf:<cfId> / 裸 cfId 自动补前缀）；缺省拉取 note + 全部 rtf 自定义字段 */
@@ -23,7 +23,7 @@ export interface DownloadTbFilesOptions {
 }
 
 /** 单个附件直链（下载由调用方自行完成）。 */
-export interface TbFileLink {
+export interface TaskFileLink {
   /** 文件名（优先取签名 URL 的 response-content-disposition，其次附件路径 basename） */
   name: string
   /** OSS 公网签名下载直链（有时效，获取后尽快下载） */
@@ -32,21 +32,21 @@ export interface TbFileLink {
   field: string
 }
 
-/** downloadTbFiles 返回（逐字段正文与直链汇总）。 */
-export interface DownloadTbFilesResult {
+/** downloadTaskFiles 返回（逐字段正文与直链汇总）。 */
+export interface DownloadTaskFilesResult {
   taskId: string
   /** 请求过的富文本字段（归一化后） */
   fields: string[]
   /** 各富文本字段正文（markdown，html 已转换；空内容字段不产生条目） */
   contents: Array<{ field: string; content: string }>
   /** 附件直链列表（跨字段保持键序，name 重名不去重，由调用方落盘时自行处理） */
-  files: TbFileLink[]
+  files: TaskFileLink[]
   /** 跳过项：字段 + 原因（渲染接口无内容等） */
   skipped: Array<{ field: string; reason: string }>
 }
 
 /** 依赖注入（测试替换用；缺省绑定 @easywork/teambition 实现）。 */
-export interface DownloadTbFilesDeps {
+export interface DownloadTaskFilesDeps {
   getDetail?: typeof getTaskDetail
   getRtfRender?: typeof getRtfRender
 }
@@ -76,13 +76,13 @@ export const resolveFields = (
 /**
  * 提取任务富文本附件直链：查任务详情 → 解析 rtf 字段清单 → 逐字段调渲染接口提取直链。
  * 过程信息走 stderr；结果以返回值交给域层（不落盘，下载由调用方完成）。
- * @param options 见 DownloadTbFilesOptions
+ * @param options 见 DownloadTaskFilesOptions
  * @returns 逐字段直链汇总（files/skipped）
  */
-export async function downloadTbFiles(
-  options: DownloadTbFilesOptions,
-  deps: DownloadTbFilesDeps = {},
-): Promise<DownloadTbFilesResult> {
+export async function downloadTaskFiles(
+  options: DownloadTaskFilesOptions,
+  deps: DownloadTaskFilesDeps = {},
+): Promise<DownloadTaskFilesResult> {
   const task = String(options.task ?? '').trim()
   if (!task) {
     throw new Error('缺少必填参数：task（任务短编号，形如 LTNQ-19995）')
@@ -104,7 +104,7 @@ export async function downloadTbFiles(
   console.error(`字段   : ${fields.join(', ')}`)
 
   // 2. 逐字段：渲染接口拿 rtfValueToken → 正文转 markdown + 提取附件直链（顺序执行，字段间互不依赖）
-  const result: DownloadTbFilesResult = { taskId, fields, contents: [], files: [], skipped: [] }
+  const result: DownloadTaskFilesResult = { taskId, fields, contents: [], files: [], skipped: [] }
   for (const field of fields) {
     const entry = await render(taskId, field)
     if (!entry?.rtfValueToken) {

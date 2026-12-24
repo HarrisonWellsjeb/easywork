@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { getGitlabConfig } from './config'
+import { getGitLabConfig } from './config'
 import { getMergeRequestDetail } from './getMergeRequestDetail'
 
 test('getMergeRequestDetail 返回完整 MR 详情', async (t) => {
   let TOKEN: string
   try {
-    TOKEN = (await getGitlabConfig()).TOKEN
+    TOKEN = (await getGitLabConfig()).TOKEN
   } catch {
     t.skip('无 GitLab 凭证（未配置 API 地址/token），跳过 smoke test')
     return

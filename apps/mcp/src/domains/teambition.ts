@@ -8,12 +8,12 @@ import { z } from 'zod'
 import { call } from '../toolResult'
 import { isHttpMode } from '../httpTransport'
 import { loginTeambition, startLoginTeambition, pollLoginTeambition } from '../cli/scripts/login'
-import { getTbTasks } from '../cli/scripts/getTbTask'
+import { getTeambitionTasks } from '../cli/scripts/getTeambitionTasks'
 import { listMyProjectsTool } from '../cli/scripts/listMyProjects'
 import { searchSprintsTool } from '../cli/scripts/searchSprints'
 import { queryTasksTool } from '../cli/scripts/queryTasks'
 import { resolveUserIdTool } from '../cli/scripts/resolveUserId'
-import { downloadTbFiles } from '../cli/scripts/downloadTbFiles'
+import { downloadTaskFiles } from '../cli/scripts/downloadTaskFiles'
 import { downloadCommentFiles } from '../cli/scripts/downloadCommentFiles'
 import { getTaskCommentsForTask } from '../cli/scripts/getTaskComments'
 import { addTaskCommentTool } from '../cli/scripts/addTaskComment'
@@ -82,7 +82,7 @@ export function registerTeambitionTools(server: McpServer): void {
         shortIds: z.string().describe(TB_ID_DESC),
       },
     },
-    async ({ shortIds }) => call(() => getTbTasks({ shortIds })),
+    async ({ shortIds }) => call(() => getTeambitionTasks({ shortIds })),
   )
   server.registerTool(
     'tb_list_my_projects',
@@ -157,7 +157,7 @@ export function registerTeambitionTools(server: McpServer): void {
           ),
       },
     },
-    async ({ task, fields }) => call(() => downloadTbFiles({ task, fields })),
+    async ({ task, fields }) => call(() => downloadTaskFiles({ task, fields })),
   )
 
   server.registerTool(
@@ -185,7 +185,7 @@ export function registerTeambitionTools(server: McpServer): void {
   server.registerTool(
     'tb_add_task_comment',
     {
-      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步、缺陷附带截图/日志等场景。可用 files 附带附件，支持两种形态：{ filePath, filename? }（本地文件路径，推荐用于截图/大文件，避免 base64 占用上下文）或 { filename, contentBase64 }，自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）。${AT_LEAST_ONE}${LOGIN_HINT}`,
+      description: `在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步、缺陷附带截图/日志等场景。可用 files 附带附件，支持两种形态：{ filePath, filename? }（本地文件路径，推荐用于截图/大文件，避免 base64 占用上下文）或 { filename, contentBase64 }，自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）。${AT_LEAST_ONE}${LOGIN_HINT}`,
       inputSchema: {
         tbId: z.string().optional().describe('任务短编号（形如 LTNQ-19995）'),
         taskId: z.string().optional().describe(TASK_ID_DESC),
@@ -218,7 +218,7 @@ export function registerTeambitionTools(server: McpServer): void {
           .array(z.string())
           .optional()
           .describe(
-            '被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingtalkPM，默认 true）',
+            '被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）',
           ),
       },
     },

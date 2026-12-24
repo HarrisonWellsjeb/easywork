@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { getTaskCommentsForTask } from './getTaskComments'
-import type { TbTaskComment } from '@easywork/teambition'
+import type { TeambitionTaskComment } from '@easywork/teambition'
 
-const comment = (over: Partial<TbTaskComment>): TbTaskComment => ({
+const comment = (over: Partial<TeambitionTaskComment>): TeambitionTaskComment => ({
   id: 'c1',
   creatorId: 'u1',
   createTime: '2026-12-21T00:00:00Z',
@@ -13,7 +13,7 @@ const comment = (over: Partial<TbTaskComment>): TbTaskComment => ({
   ...over,
 })
 
-const makeDeps = (comments: TbTaskComment[]) => ({
+const makeDeps = (comments: TeambitionTaskComment[]) => ({
   getDetail: (async () => ({ result: [{ taskId: 'task-1' }] })) as never,
   getComments: (async () => comments) as never,
 })

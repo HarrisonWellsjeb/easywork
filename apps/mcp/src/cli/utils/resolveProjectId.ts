@@ -1,14 +1,18 @@
 /**
  * 解析 Teambition 项目 ID 与短编号前缀（支持直接传 projectId 或纯字母短编号前缀如 OYUZ）。
  */
-import { listUserJoinedProjectIds, queryProjects, type TbProject } from '@easywork/teambition'
+import {
+  listUserJoinedProjectIds,
+  queryProjects,
+  type TeambitionProject,
+} from '@easywork/teambition'
 
 const PREFIX_RE = /^[A-Za-z]+$/
 
 /** 项目解析依赖（测试注入用）。 */
 export interface ResolveProjectDeps {
   listUserJoinedProjectIds: () => Promise<string[]>
-  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TbProject[]>
+  queryProjects: (opts?: { projectIds?: string[] }) => Promise<TeambitionProject[]>
 }
 
 const DEFAULT_DEPS: ResolveProjectDeps = {

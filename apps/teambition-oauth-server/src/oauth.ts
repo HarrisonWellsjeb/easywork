@@ -81,8 +81,8 @@ export async function exchangeUserId(
   return { userId: r.userId }
 }
 
-/** exchangeDingtalkToken 的返回。 */
-interface DingtalkTokenResult {
+/** exchangeDingTalkToken 的返回。 */
+interface DingTalkTokenResult {
   accessToken: string
   refreshToken: string
   expiresIn: number
@@ -92,11 +92,11 @@ interface DingtalkTokenResult {
  * 用 appKey + appSecret + authCode 换取钉钉用户 token（POST /v1.0/oauth2/userAccessToken, grantType=authorization_code）。
  * @returns { accessToken, refreshToken, expiresIn }
  */
-export async function exchangeDingtalkToken(
+export async function exchangeDingTalkToken(
   appKey: string,
   appSecret: string,
   authCode: string,
-): Promise<DingtalkTokenResult> {
+): Promise<DingTalkTokenResult> {
   const res = await fetch('https://api.dingtalk.com/v1.0/oauth2/userAccessToken', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -124,8 +124,8 @@ export async function exchangeDingtalkToken(
   }
 }
 
-/** refreshDingtalkToken 的返回。 */
-interface DingtalkRefreshResult {
+/** refreshDingTalkToken 的返回。 */
+interface DingTalkRefreshResult {
   accessToken: string
   expiresIn: number
 }
@@ -134,11 +134,11 @@ interface DingtalkRefreshResult {
  * 用 refreshToken 刷新钉钉用户 token（POST /v1.0/oauth2/userAccessToken, grantType=refresh_token）。
  * @returns { accessToken, expiresIn }
  */
-export async function refreshDingtalkToken(
+export async function refreshDingTalkToken(
   appKey: string,
   appSecret: string,
   refreshToken: string,
-): Promise<DingtalkRefreshResult> {
+): Promise<DingTalkRefreshResult> {
   const res = await fetch('https://api.dingtalk.com/v1.0/oauth2/userAccessToken', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -196,7 +196,7 @@ export async function getCorpAccessToken(
  * 用钉钉用户 accessToken 拉当前用户信息（授权页钉钉扫码登录的身份源）。
  * @returns { nick, unionId, corpId? }——nick 作为接入身份名，corpId 供企业校验
  */
-export async function fetchDingtalkUserInfo(
+export async function fetchDingTalkUserInfo(
   accessToken: string,
 ): Promise<{ nick: string; unionId: string; corpId?: string }> {
   const res = await fetch('https://api.dingtalk.com/v1.0/contact/users/me', {

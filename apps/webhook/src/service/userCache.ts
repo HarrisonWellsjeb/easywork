@@ -1,4 +1,4 @@
-export interface GitlabUserRef {
+export interface GitLabUserRef {
   id: number
   email: string
   username: string
@@ -7,7 +7,7 @@ export interface GitlabUserRef {
 
 export interface UserEmailCacheDeps {
   /** 远程拉取用户信息（注入 getUser 或 mock） */
-  fetcher: (userId: number) => Promise<GitlabUserRef>
+  fetcher: (userId: number) => Promise<GitLabUserRef>
 }
 
 export interface UserEmailCache {

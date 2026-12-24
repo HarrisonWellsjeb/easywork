@@ -214,10 +214,10 @@ export async function fetchFile(
  * @throws 若未登录、搜索无结果、解析失败、或下载失败
  */
 export async function downloadFileByName(name: string): Promise<{ name: string; buffer: Buffer }> {
-  const { getCorpAccessToken, getDingtalkUserToken } = await import('./config')
+  const { getCorpAccessToken, getDingTalkUserToken } = await import('./config')
   const { resolveDentryId } = await import('./exportDoc')
 
-  const { unionId } = await getDingtalkUserToken()
+  const { unionId } = await getDingTalkUserToken()
   if (!unionId) throw new Error('缺少 unionId。请重新调 dingtalk_login 工具。')
   const { accessToken: corpToken } = await getCorpAccessToken()
 

@@ -10,7 +10,7 @@ export interface QueryProjectTasksOptions {
 }
 
 /** 项目任务精简项（短编号 tbId 由调用方按项目前缀组装）。 */
-export interface TbProjectTask {
+export interface TeambitionProjectTask {
   taskId: string
   /** 任务数字 ID（短编号 = 项目前缀 + '-' + uniqueId，如 LTNQ-19995） */
   uniqueId: string
@@ -27,7 +27,7 @@ export interface TbProjectTask {
 
 /** 查询结果。 */
 export interface QueryProjectTasksResult {
-  tasks: TbProjectTask[]
+  tasks: TeambitionProjectTask[]
   /** 服务端报告的符合条件的任务总数 */
   totalSize?: number
   /** 达到翻页上限被截断时为 true */
@@ -43,7 +43,7 @@ export type RequestFn = (
 const MAX_PAGES = 20
 
 /** 提取任务精简项（taskId 兼容 id/taskId 双兜底，脏数据丢弃）。 */
-function pickTask(raw: Record<string, unknown>): TbProjectTask | null {
+function pickTask(raw: Record<string, unknown>): TeambitionProjectTask | null {
   const taskId =
     raw.taskId !== undefined ? String(raw.taskId) : raw.id !== undefined ? String(raw.id) : ''
   const uniqueId = raw.uniqueId !== undefined ? String(raw.uniqueId) : ''
@@ -79,7 +79,7 @@ export const queryProjectTasks = async (
   if (!projectId) throw new Error('projectId 不能为空')
 
   const pageSize = opts?.pageSize && opts.pageSize > 0 ? opts.pageSize : 100
-  const tasks: TbProjectTask[] = []
+  const tasks: TeambitionProjectTask[] = []
   let totalSize: number | undefined
   let pageToken = ''
   let truncated = false

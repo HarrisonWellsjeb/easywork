@@ -1,6 +1,6 @@
 import { readUserTokenFile, writeUserTokenFile } from '@easywork/shared'
 
-export interface DingtalkConfig {
+export interface DingTalkConfig {
   /** 用户级 accessToken（OAuth userAccessToken） */
   accessToken: string
   /** 用户 unionId（文档导出 operatorId 用） */
@@ -29,7 +29,7 @@ function secrets(): Record<string, unknown> {
  * @returns { accessToken, unionId }
  * @throws 若未登录（无 dingtalk 段）
  */
-export async function getDingtalkUserToken(): Promise<DingtalkConfig> {
+export async function getDingTalkUserToken(): Promise<DingTalkConfig> {
   const raw = secrets()
   const dt = (raw.dingtalk ?? {}) as Record<string, unknown>
   const accessToken = String(dt.accessToken ?? '')
