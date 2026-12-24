@@ -22,9 +22,19 @@ export {
 export { searchScenarioFieldConfig } from './searchScenarioFieldConfig'
 export {
   searchCustomfields,
+  type CustomfieldChoice,
   type CustomfieldDefinition,
   type SearchCustomfieldsOptions,
 } from './searchCustomfields'
+export { searchProjectTags, type TbProjectTag } from './searchTags'
+export {
+  createTask,
+  type CreateTaskCustomfield,
+  type CreateTaskCustomfieldValue,
+  type CreateTaskPayload,
+  type CreatedTask,
+  type CreateTaskRequestFn,
+} from './createTask'
 export { searchSprint, type SearchSprintOptions } from './searchSprint'
 export {
   queryProjectTasks,
