@@ -56,8 +56,10 @@ function buildQuery(query: RequestOptions['query']): string {
  * 发起 Figma REST API 请求，注入 Authorization: Bearer。
  * 网络层错误（fetch failed / abort）按 opts.retries 重试：重试耗尽后，最后一次为
  * 超时 abort 时抛 FigmaApiError(0, 'TIMEOUT')（responseBody 为 `TIMEOUT after <ms>`），
- * 其余抛 FigmaApiError(0, 'NETWORK_ERROR')；HTTP 错误（非 2xx，FigmaApiError）不重试直接抛出。
- * @param path 形如 /files/:key 的路径（不含 base）
+ * 其余抛 FigmaApiError(0, 'NETWORK_ERROR')；HTTP 错误（非 2xx，FigmaApiError）不重试直接抛出，
+ * 唯一例外 429 限流：按响应头 Retry-After（秒）退避后重试，计入 retries 次数。
+ * @param path 形如 /files/:key 的路径（不含 base，自动拼 API_BASE）；
+ *   或以 https:// 开头的完整 URL（v2 folders 等非 v1 端点用，query 参数仍经 opts.query 拼接）
  * @param opts method/body/headers/query/timeout/retries/retryDelay
  * @returns 解析后的 JSON 响应
  */
@@ -70,7 +72,7 @@ export const request = async <T = unknown>(path: string, opts: RequestOptions = 
     ...headers,
   }
 
-  const url = `${API_BASE}${path}${buildQuery(query)}`
+  const url = `${path.startsWith('https://') ? '' : API_BASE}${path}${buildQuery(query)}`
   let lastError: unknown
   let lastTimedOut = false
 
@@ -92,6 +94,14 @@ export const request = async <T = unknown>(path: string, opts: RequestOptions = 
         // 403 Invalid scope：token 缺少所需 scope（refresh 无法升级，需重新授权）
         if (res.status === 403 && text.includes('Invalid scope')) {
           throw new FigmaScopeError(path, text)
+        }
+        // 429 限流：按官方建议读 Retry-After（秒）退避重试，耗尽后抛出
+        if (res.status === 429 && attempt < retries) {
+          const retryAfter = Number(res.headers.get('retry-after'))
+          await sleep(
+            Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : retryDelay,
+          )
+          continue
         }
         throw new FigmaApiError(res.status, res.statusText, path, text)
       }

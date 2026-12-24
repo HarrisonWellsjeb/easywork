@@ -19,10 +19,11 @@ import { buildOauthRoutes } from './oauthAs'
  * - file_comments:read       读评论
  * - file_dev_resources:read  读 Dev resources
  * - file_metadata:read       读文件元数据（GET /files/:key/meta，原型/设计稿文件夹判定）
+ * - folders:read             列目录与目录内文件（v2 folders 端点，仅 private app 可授）
  * 升级 scope 后旧授权 token 不自动升级，客户端遇 403 Invalid scope 需引导重新 login。
  */
 export const FIGMA_OAUTH_SCOPES =
-  'file_content:read file_comments:read file_dev_resources:read file_metadata:read'
+  'file_content:read file_comments:read file_dev_resources:read file_metadata:read folders:read'
 
 /** OAuth 依赖接口（便于测试注入 mock）。 */
 export interface OauthDeps {
@@ -383,7 +384,7 @@ export const buildServer = (
         code,
         redirectUri,
       )
-      return result
+      return { ...result, ...(config.figma.teamId ? { teamId: config.figma.teamId } : {}) }
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message })
     }
@@ -407,7 +408,7 @@ export const buildServer = (
         refreshToken,
         redirectUri,
       )
-      return result
+      return { ...result, ...(config.figma.teamId ? { teamId: config.figma.teamId } : {}) }
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message })
     }

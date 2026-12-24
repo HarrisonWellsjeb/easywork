@@ -134,6 +134,7 @@ GITLAB_APP_SECRET=填入或留空
 GITLAB_API_BASE=填入你的GitLab实例地址
 FIGMA_APP_ID=填入或留空
 FIGMA_APP_SECRET=填入或留空
+FIGMA_TEAM_ID=填入或留空（Figma团队ID，文件浏览器team页URL中team/后的数字；目录枚举用）
 DINGTALK_APP_KEY=填入或留空
 DINGTALK_APP_SECRET=填入或留空
 PORT=3001
@@ -160,7 +161,7 @@ if [[ "$FIRST_RUN" == "true" ]]; then
 fi
 
 # ── 补齐升级新增的 .env key（旧部署保留 .env，缺 key 追加）──
-for kv in "OAUTH_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3001" "EASYWORK_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3002" "TB_ORG_ID=填入组织ID"; do
+for kv in "OAUTH_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3001" "EASYWORK_PUBLIC_URL=http://$(hostname -I 2>/dev/null | awk '{print $1}'):3002" "TB_ORG_ID=填入组织ID" "FIGMA_TEAM_ID=填入或留空"; do
   key="${kv%%=*}"
   if ! grep -q "^${key}=" .env; then
     echo "$kv" >> .env

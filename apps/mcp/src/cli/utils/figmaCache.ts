@@ -14,8 +14,8 @@
  *    信任窗口——TTL 过期后即使本地版本一致也强制拉 API 核实，文件改动最迟 TTL 后自愈。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { FigmaApiError, request } from '@easywork/figma'
 import { join, resolve } from 'node:path'
-import { request } from '@easywork/figma'
 import { tmpdir } from 'node:os'
 import { resolveProjectRoot } from './projectRoot'
 
@@ -39,6 +39,8 @@ export interface FigmaFileMetaCache {
 
 /** 节点树缓存文件外层结构（含校验字段 + 原始响应）。 */
 interface TreeCacheFile {
+  /** 大文件降级标记：树为 depth=2 名称索引（TEXT 不可搜） */
+  namesOnly?: boolean
   version: string
   lastModified: string
   data: unknown
@@ -57,7 +59,7 @@ export interface TreeFreshness {
   lastModified?: string
 }
 
-function figmaRootDir(): string {
+export function figmaRootDir(): string {
   // stdio：cwd 在用户项目内（有 .git）→ 项目盘缓存（原行为）；
   // remote：server 部署目录无 .git → 进程临时目录（缓存仅为性能优化数据，非凭据）
   const root = resolveProjectRoot()
@@ -231,6 +233,123 @@ export async function loadNodeTree(
     },
     folderName,
     version,
+  }
+}
+
+/**
+ * 加载 Figma 文件全树（GET /files/:key，不带 depth）：搜索/分析类工具用。
+ * 缓存与 loadNodeTree 同构（版本感知：file-meta TTL + version/lastModified 校验），
+ * 落 `<项目根>/.yunqudev/figma/<fileKey>/file/tree.json`。
+ * @returns { tree, folderName, version } tree.document 为文件 document 根（含全部页面）
+ */
+export async function loadFileTree(
+  fileKey: string,
+  fetcher: typeof request = request,
+): Promise<{
+  tree: FigmaNodeTree
+  fileName: string
+  folderName: string
+  version: string
+  namesOnly?: boolean
+}> {
+  const cacheFile = treeCachePath(fileKey, 'file')
+  const cachedMeta = readFileMetaCache(fileKey)
+  const cachedTreeRaw = existsSync(cacheFile) ? safeReadJson<TreeCacheFile>(cacheFile) : null
+
+  if (
+    cachedTreeRaw &&
+    cachedMeta &&
+    isMetaFresh(cachedMeta) &&
+    cachedTreeRaw.version === cachedMeta.version &&
+    cachedTreeRaw.lastModified === cachedMeta.lastModified
+  ) {
+    process.stderr.write(`从缓存读取：${cacheFile}\n`)
+    const cached = cachedTreeRaw.data
+    const cachedName =
+      cached && typeof cached === 'object' && 'name' in cached ? String(cached.name) : fileKey
+    return {
+      tree: extractFileTree(cachedTreeRaw.data),
+      fileName: cachedName,
+      folderName: cachedMeta.folderName,
+      version: cachedMeta.version,
+      ...(cachedTreeRaw.namesOnly ? { namesOnly: true } : {}),
+    }
+  }
+
+  process.stderr.write('缓存缺失或已过期，请求 Figma API...\n')
+  // 全量拉取；超大文件（Figma 上限，400 Request too large）降级 depth=2 名称索引
+  // （页面 + 顶层画板名，覆盖名称/画板定位场景；TEXT 文本搜索仅全量模式可用）
+  let namesOnly = false
+  let data: Record<string, unknown> & {
+    version?: string
+    lastModified?: string
+    document?: Record<string, unknown>
+    components?: Record<string, unknown>
+    componentSets?: Record<string, unknown>
+  }
+  try {
+    data = (await fetcher(`/files/${fileKey}`, { timeout: FILE_REQUEST_TIMEOUT })) as typeof data
+  } catch (err) {
+    if (
+      err instanceof FigmaApiError &&
+      err.status === 400 &&
+      err.responseBody.includes('Request too large')
+    ) {
+      namesOnly = true
+      process.stderr.write('全量树超过 Figma 响应上限，降级为 depth=2 名称索引...\n')
+      data = (await fetcher(`/files/${fileKey}`, {
+        query: { depth: 2 },
+        timeout: FILE_REQUEST_TIMEOUT,
+      })) as typeof data
+    } else {
+      throw err
+    }
+  }
+
+  const version = String(data.version ?? '')
+  const lastModified = String(data.lastModified ?? '')
+  try {
+    mkdirSync(resolve(cacheFile, '..'), { recursive: true })
+    writeFileSync(
+      cacheFile,
+      JSON.stringify(
+        {
+          version,
+          lastModified,
+          ...(namesOnly ? { namesOnly } : {}),
+          data,
+        } satisfies TreeCacheFile,
+        null,
+        2,
+      ),
+      'utf8',
+    )
+    process.stderr.write(`已回写缓存：${cacheFile}\n`)
+  } catch (err) {
+    process.stderr.write(`回写缓存失败（非阻断）：${(err as Error).message}\n`)
+  }
+
+  const folderName = await getFolderName(fileKey, { version, lastModified }, fetcher)
+  return {
+    tree: extractFileTree(data),
+    fileName: String(data.name ?? fileKey),
+    folderName,
+    version,
+    ...(namesOnly ? { namesOnly } : {}),
+  }
+}
+
+/** 从缓存 data（原始 /files/:key 响应）提取文件树。 */
+function extractFileTree(data: unknown): FigmaNodeTree {
+  const d = data as {
+    document?: Record<string, unknown>
+    components?: Record<string, unknown>
+    componentSets?: Record<string, unknown>
+  }
+  return {
+    document: d.document,
+    ...(d.components ? { components: d.components } : {}),
+    ...(d.componentSets ? { componentSets: d.componentSets } : {}),
   }
 }
 

@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 34 个原子工具全名单。 */
+/** 预期的 36 个原子工具全名单。 */
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_list_my_projects',
@@ -45,6 +45,8 @@ const EXPECTED_TOOLS = [
   'figma_to_code',
   'figma_inspect',
   'figma_export_image',
+  'figma_list_files',
+  'figma_search_nodes',
   'dingtalk_login',
   'dingtalk_doc',
   'deploy_queryx',
@@ -60,7 +62,7 @@ async function makePair(): Promise<Client> {
   return client
 }
 
-test('全部 34 个原子工具注册', async () => {
+test('全部 36 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()

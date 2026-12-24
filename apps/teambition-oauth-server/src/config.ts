@@ -15,6 +15,8 @@ export interface ServerConfig {
   figma: {
     appId: string
     appSecret: string
+    /** Figma 团队 ID（可选；/auth/figma/exchange 下发落盘，客户端目录枚举用）。获取：文件浏览器 team 页 URL 中 team/ 后数字 */
+    teamId: string
   }
   dingtalk: {
     appKey: string
@@ -49,6 +51,7 @@ export function loadConfig(): ServerConfig {
     figma: {
       appId: process.env.FIGMA_APP_ID || '',
       appSecret: process.env.FIGMA_APP_SECRET || '',
+      teamId: process.env.FIGMA_TEAM_ID || '',
     },
     dingtalk: {
       appKey: process.env.DINGTALK_APP_KEY || '',

@@ -10,6 +10,8 @@ import { figmaToCode } from '../cli/scripts/figmaToCode'
 import { figmaInspect } from '../cli/scripts/figmaInspect'
 import { figmaExportImage } from '../cli/scripts/figmaExportImage'
 import { figmaAnalyze } from '../cli/scripts/figmaAnalyze'
+import { figmaListFiles } from '../cli/scripts/figmaListFiles'
+import { figmaSearchNodes } from '../cli/scripts/figmaSearchNodes'
 import { isHttpMode } from '../httpTransport'
 
 /**
@@ -128,6 +130,64 @@ export function registerFigmaTools(server: McpServer): void {
           ...(fileKey ? { fileKey } : {}),
           ...(scale != null ? { scale } : {}),
           ...(format ? { format } : {}),
+        }),
+      ),
+  )
+
+  server.registerTool(
+    'figma_list_files',
+    {
+      description:
+        '列出 Figma 团队目录下的文件清单（原型/设计稿文件）：按 teamId 枚举团队目录树，返回 files 数组（fileKey、文件名、所在目录路径、lastModified、缩略图）。keyword 过滤文件名与目录路径；快照缓存 6 小时，refresh 强制刷新。teamId 缺省用登录态（broker 的 FIGMA_TEAM_ID 下发），也可直接粘贴文件浏览器 team 页 URL。需要 folders:read 授权（403 Invalid scope 时先 figma_login）。同目录多版本文件共存时按文件名版本号与 lastModified 挑选、按 folderPath 区分原型/设计稿。拿到 fileKey 后用 figma_search_nodes 定位具体画板，或拼链接调 figma_analyze / figma_inspect。',
+      inputSchema: {
+        teamId: z
+          .string()
+          .optional()
+          .describe('Figma 团队 ID 或 team 页 URL；缺省用登录态默认团队'),
+        keyword: z.string().optional().describe('文件名/目录路径关键词（不区分大小写）'),
+        refresh: z.boolean().optional().describe('强制刷新目录快照（跳过 6 小时缓存）'),
+      },
+    },
+    async ({ teamId, keyword, refresh }) =>
+      call(() =>
+        figmaListFiles({
+          ...(teamId ? { teamId } : {}),
+          ...(keyword ? { keyword } : {}),
+          ...(refresh != null ? { refresh } : {}),
+        }),
+      ),
+  )
+
+  server.registerTool(
+    'figma_search_nodes',
+    {
+      description:
+        '在 Figma 文件内按关键词搜索节点：返回命中节点的 id、名称、类型、页面、面包屑路径与直链 url（关键词匹配节点名称与 TEXT 文本，不区分大小写，任一命中即返回）。types 过滤节点类型（如 FRAME/COMPONENT/TEXT）。全树单请求拉取（版本感知缓存，1 小时信任窗口），重复查询零 API 调用。命中节点 url 可直接用于 figma_analyze / figma_inspect / figma_export_image / figma_to_code；配合 figma_list_files 可从文件名一路定位到画板。',
+      inputSchema: {
+        url: z
+          .string()
+          .optional()
+          .describe('Figma 链接（design/file/proto，无需 node-id）；与 fileKey 二选一'),
+        fileKey: z
+          .string()
+          .optional()
+          .describe('Figma fileKey（figma_list_files 返回）；与 url 二选一'),
+        keywords: z
+          .array(z.string())
+          .min(1)
+          .describe('关键词列表（节点名称或 TEXT 文本任一命中即返回）'),
+        types: z.array(z.string()).optional().describe('节点类型白名单（如 FRAME/COMPONENT/TEXT）'),
+        limit: z.number().optional().describe('返回条数上限，默认 50'),
+      },
+    },
+    async ({ url, fileKey, keywords, types, limit }) =>
+      call(() =>
+        figmaSearchNodes({
+          keywords,
+          ...(url ? { url } : {}),
+          ...(fileKey ? { fileKey } : {}),
+          ...(types ? { types } : {}),
+          ...(limit != null ? { limit } : {}),
         }),
       ),
   )

@@ -24,6 +24,8 @@ interface FigmaTokenResponse {
   refreshToken: string
   expiresIn: number
   scope?: string
+  /** broker 下发的 Figma 团队 ID（FIGMA_TEAM_ID 配置时才有），目录枚举用 */
+  teamId?: string
 }
 
 /** 平台无关打开浏览器。 */
@@ -91,10 +93,13 @@ function applyFigmaTokens(brokerUrl: string, token: FigmaTokenResponse): { succe
   if (!existing.brokerUrl) {
     existing.brokerUrl = brokerUrl
   }
+  const prevTeamId = (existing.figma as { teamId?: string } | undefined)?.teamId
   existing.figma = {
     accessToken: token.accessToken,
     refreshToken: token.refreshToken,
     expireAt: Date.now() + token.expiresIn * 1000,
+    // broker 未下发时保留本地已有 teamId（避免旧 broker 部署把配置冲掉）
+    ...(token.teamId || prevTeamId ? { teamId: token.teamId ?? prevTeamId } : {}),
   }
   writeUserTokenFile(existing)
   // 登录态变更：使 figma 包内的配置缓存失效（同进程后续调用立即生效）
