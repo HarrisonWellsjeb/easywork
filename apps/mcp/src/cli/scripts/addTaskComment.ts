@@ -4,7 +4,8 @@
  * 用法: node addTaskComment.js --tb-id <短编号> --content <评论内容>
  */
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, resolve } from 'node:path'
+import { resolveProjectRoot } from '../utils/projectRoot'
 import {
   getTaskDetail,
   addTaskComment,
@@ -98,14 +99,26 @@ async function resolveTaskId(
   return taskId
 }
 
+/**
+ * 解析附件本地路径：原样存在（绝对路径 / 相对 MCP 进程 cwd）直接用；
+ * 否则相对项目根（resolveProjectRoot）兜底一次——MCP 进程 cwd 不可靠，宿主 agent 常传项目内相对路径。
+ * 两处都不存在时返回原路径，由调用方按用户原始输入报错。
+ */
+function resolveAttachmentPath(filePath: string): string {
+  if (existsSync(filePath)) return filePath
+  const fromProjectRoot = resolve(resolveProjectRoot(), filePath)
+  return existsSync(fromProjectRoot) ? fromProjectRoot : filePath
+}
+
 /** 读取单条附件入参为 { filename, body }，兼容 filePath 与 contentBase64 两种形态。 */
 function resolveCommentFile(file: CommentFileInput): { filename: string; body: Buffer } {
   const filePath = typeof file?.filePath === 'string' ? file.filePath.trim() : ''
   if (filePath) {
-    if (!existsSync(filePath)) {
+    const resolvedPath = resolveAttachmentPath(filePath)
+    if (!existsSync(resolvedPath)) {
       throw new Error(`附件文件不存在：${filePath}`)
     }
-    const stat = statSync(filePath)
+    const stat = statSync(resolvedPath)
     if (!stat.isFile()) {
       throw new Error(`附件路径不是普通文件：${filePath}`)
     }
@@ -117,8 +130,8 @@ function resolveCommentFile(file: CommentFileInput): { filename: string; body: B
         `附件文件超过大小上限 ${MAX_UPLOAD_FILE_BYTES / (1024 * 1024)}MB：${filePath}（${stat.size} 字节）`,
       )
     }
-    const filename = String(file.filename ?? '').trim() || basename(filePath)
-    return { filename, body: readFileSync(filePath) }
+    const filename = String(file.filename ?? '').trim() || basename(resolvedPath)
+    return { filename, body: readFileSync(resolvedPath) }
   }
 
   const filename = String(file?.filename ?? '').trim()

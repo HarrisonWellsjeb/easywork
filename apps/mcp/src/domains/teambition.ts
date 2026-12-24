@@ -195,7 +195,9 @@ export function registerTeambitionTools(server: McpServer): void {
               z.object({
                 filePath: z
                   .string()
-                  .describe('本地文件路径（推荐，自动读取并校验大小，避免 base64 膨胀）'),
+                  .describe(
+                    '本地文件路径（推荐，自动读取并校验大小，避免 base64 膨胀）；绝对路径最稳，相对路径依次按 MCP 进程 cwd、项目根兜底解析',
+                  ),
                 filename: z
                   .string()
                   .optional()

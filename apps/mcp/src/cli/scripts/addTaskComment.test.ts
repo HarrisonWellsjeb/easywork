@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addTaskCommentTool, type AddTaskCommentDeps } from './addTaskComment'
@@ -87,6 +87,35 @@ test('addTaskCommentTool：支持 filePath（默认与自定义 filename）与 c
     assert.deepEqual(comments[0]?.payload.fileTokens, ['tok-1', 'tok-2', 'tok-3'])
     assert.equal(comments[0]?.payload.isDingtalkPM, undefined)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('addTaskCommentTool：filePath 相对路径在 cwd 未命中时按项目根（YQ_PROJECT_ROOT）兜底解析', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tb-comment-relpath-'))
+  mkdirSync(join(dir, '.git'), { recursive: true })
+  mkdirSync(join(dir, 'shots'), { recursive: true })
+  writeFileSync(join(dir, 'shots', 'ok.png'), Buffer.from([0x89, 0x50]))
+  const prevRoot = process.env.YQ_PROJECT_ROOT
+  process.env.YQ_PROJECT_ROOT = dir
+
+  try {
+    const { deps, uploadTokens } = makeDeps()
+    const res = (await addTaskCommentTool(
+      {
+        taskId: 'task-1',
+        content: '相对路径兜底',
+        files: [{ filePath: join('shots', 'ok.png') }],
+      },
+      deps,
+    )) as { uploadedTokens?: string[] }
+
+    assert.deepEqual(res.uploadedTokens, ['tok-1'])
+    assert.equal(uploadTokens[0]?.fileName, 'ok.png')
+    assert.equal(uploadTokens[0]?.fileSize, 2)
+  } finally {
+    if (prevRoot === undefined) delete process.env.YQ_PROJECT_ROOT
+    else process.env.YQ_PROJECT_ROOT = prevRoot
     rmSync(dir, { recursive: true, force: true })
   }
 })
