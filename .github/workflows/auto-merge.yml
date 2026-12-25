@@ -31,5 +31,5 @@ jobs:
           fi
           for PR in $PRS; do
             # 已开启 auto-merge 时 gh 报错，属幂等噪音
-            gh pr merge --auto --squash --repo "$REPO" "$PR" && echo "PR #$PR 已开启 auto-merge" || echo "PR #$PR 开启失败（可能已开启），跳过"
+            gh pr merge --auto --squash --delete-branch --repo "$REPO" "$PR" && echo "PR #$PR 已开启 auto-merge" || echo "PR #$PR 开启失败（可能已开启），跳过"
           done
