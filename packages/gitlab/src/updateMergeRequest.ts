@@ -1,5 +1,6 @@
 import { getGitLabConfig } from './config'
-import type { MergeMember, MergeRequestInfo } from './types'
+import { pickOptionalMrFields } from './mergeRequestFields'
+import type { MergeRequestInfo } from './types'
 
 /** MR 状态变更事件。 */
 export type MergeRequestStateEvent = 'close' | 'reopen'
@@ -34,22 +35,6 @@ function encodeProject(projectId: string | number): string {
   const raw = String(projectId).trim()
   if (!raw) throw new Error('projectId 不能为空')
   return raw.includes('/') ? encodeURIComponent(raw) : raw
-}
-
-function pickMember(raw: unknown): MergeMember | null {
-  if (!raw || typeof raw !== 'object') return null
-  const r = raw as Record<string, unknown>
-  if (typeof r.id !== 'number') return null
-  return {
-    id: r.id,
-    name: typeof r.name === 'string' ? r.name : '',
-    username: typeof r.username === 'string' ? r.username : '',
-  }
-}
-
-function pickMembers(raw: unknown): MergeMember[] | undefined {
-  if (!Array.isArray(raw)) return undefined
-  return raw.map(pickMember).filter((m): m is MergeMember => m !== null)
 }
 
 /**
@@ -109,21 +94,6 @@ export const updateMergeRequest = async (
   }
 
   const data = (await res.json()) as Record<string, unknown>
-  const assignee = data.assignee === null ? null : pickMember(data.assignee)
-  const assignees = pickMembers(data.assignees)
-  const reviewers = pickMembers(data.reviewers)
-  const removeSourceBranch =
-    typeof data.force_remove_source_branch === 'boolean'
-      ? data.force_remove_source_branch
-      : typeof data.should_remove_source_branch === 'boolean'
-        ? data.should_remove_source_branch
-        : typeof data.remove_source_branch === 'boolean'
-          ? data.remove_source_branch
-          : undefined
-  const labels = Array.isArray(data.labels)
-    ? data.labels.filter((l): l is string => typeof l === 'string')
-    : undefined
-
   return {
     iid: typeof data.iid === 'number' ? data.iid : iid,
     ...(typeof data.project_id === 'number' ? { project_id: data.project_id } : {}),
@@ -131,13 +101,6 @@ export const updateMergeRequest = async (
     title: String(data.title ?? ''),
     target_branch: String(data.target_branch ?? ''),
     source_branch: String(data.source_branch ?? ''),
-    ...(typeof data.description === 'string' ? { description: data.description } : {}),
-    ...(typeof data.web_url === 'string' ? { web_url: data.web_url } : {}),
-    ...(data.assignee !== undefined ? { assignee } : {}),
-    ...(assignees !== undefined ? { assignees } : {}),
-    ...(reviewers !== undefined ? { reviewers } : {}),
-    ...(typeof data.squash === 'boolean' ? { squash: data.squash } : {}),
-    ...(removeSourceBranch !== undefined ? { remove_source_branch: removeSourceBranch } : {}),
-    ...(labels !== undefined ? { labels } : {}),
+    ...pickOptionalMrFields(data),
   }
 }
