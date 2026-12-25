@@ -1,0 +1,35 @@
+# CI 全绿后自动开启 auto-merge（含 fork PR）。
+# 放在 workflow_run 里跑：fork PR 自身的 GITHUB_TOKEN 只读，而 workflow_run 事件
+# 在 base 仓库上下文执行，GITHUB_TOKEN 可写，无需任何 PAT secret。
+# 监听 CI（不走 check_run）避免自触发循环；push 触发的 CI 无关联 PR，按事件过滤。
+name: Auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 对 head SHA 关联的 open PR 开启 auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          PRS="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open" and .draft == false) | .number] | unique | .[]')"
+          if [ -z "$PRS" ]; then
+            echo "head $SHA 无关联 open PR，跳过"
+            exit 0
+          fi
+          for PR in $PRS; do
+            # 已开启 auto-merge 时 gh 报错，属幂等噪音
+            gh pr merge --auto --squash --repo "$REPO" "$PR" && echo "PR #$PR 已开启 auto-merge" || echo "PR #$PR 开启失败（可能已开启），跳过"
+          done
