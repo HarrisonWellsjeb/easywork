@@ -1,4 +1,8 @@
 # CodeRabbit AI 审查配置：中文输出，chill 档（少 nitpick，只报实质问题）
+# <10 stars 无自动审查：改由打 ai-review 标签触发（见 auto-merge workflow）
 language: zh-CN
 reviews:
   profile: chill
+  auto_review:
+    enabled: false
+    labels: ['ai-review']
