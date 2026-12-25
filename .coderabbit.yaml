@@ -1,0 +1,4 @@
+# CodeRabbit AI 审查配置：中文输出，chill 档（少 nitpick，只报实质问题）
+language: zh-CN
+reviews:
+  profile: chill
