@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 39 个原子工具全名单。 */
+/** 预期的 40 个原子工具全名单。 */
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_list_my_projects',
@@ -26,6 +26,7 @@ const EXPECTED_TOOLS = [
   'tb_download_comment_files',
   'tb_add_task_comment',
   'tb_update_task_status',
+  'tb_update_task',
   'tb_update_task_executor',
   'tb_update_defect_reason',
   'tb_list_testplans',
@@ -65,11 +66,23 @@ async function makePair(): Promise<Client> {
   return client
 }
 
-test('全部 39 个原子工具注册', async () => {
+test('全部 40 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()
   assert.deepEqual(names, [...EXPECTED_TOOLS].sort())
+
+  const byName = new Map(res.tools.map((t) => [t.name, t]))
+  const updateTaskSchema = byName.get('tb_update_task')?.inputSchema
+  const updateTaskProps = (updateTaskSchema?.properties ?? {}) as Record<string, unknown>
+  const updateTaskRequired = (updateTaskSchema?.required ?? []) as string[]
+  assert.ok(
+    'tbId' in updateTaskProps &&
+      'taskId' in updateTaskProps &&
+      'content' in updateTaskProps &&
+      'note' in updateTaskProps,
+  )
+  assert.equal(updateTaskRequired.length, 0)
 })
 
 test('工具描述不为空（description 自洽是原子工具的核心约定）', async () => {
