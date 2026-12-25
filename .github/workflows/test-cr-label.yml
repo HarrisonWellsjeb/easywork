@@ -1,0 +1,26 @@
+# 临时实验：验证 github-actions 机器人给 PR 打 ai-review 标签能否触发 CodeRabbit 审查。实验后删除。
+name: Test CR label
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR 编号
+        required: true
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 给 PR 打 ai-review 标签
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+        run: |
+          set -euo pipefail
+          gh issue edit "$PR" --repo "$REPO" --add-label ai-review
+          gh issue view "$PR" --repo "$REPO" --json labels --jq '[.labels[].name]'
