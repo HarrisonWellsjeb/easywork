@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           for i in $(seq 1 12); do
             CID=$(gh api "repos/$REPO/issues/$PR/comments" \
-              --jq '[.[] | select(.user.login == "coderabbitai") | select(.body | contains("Trigger review")) | .id] | first // empty')
+              --jq '[.[] | select(.user.login | startswith("coderabbitai")) | select(.body | contains("Trigger review")) | .id] | first // empty')
             [ -n "$CID" ] && break
             echo "等待 CodeRabbit skip 评论出现…"
             sleep 10
