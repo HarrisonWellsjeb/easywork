@@ -1,7 +1,10 @@
-# CI 全绿后自动开启 auto-merge（含 fork PR）。
+# CI 全绿后自动触发 CodeRabbit 审查并开启 auto-merge（含 fork PR）。
 # 放在 workflow_run 里跑：fork PR 自身的 GITHUB_TOKEN 只读，而 workflow_run 事件
 # 在 base 仓库上下文执行，GITHUB_TOKEN 可写，无需任何 PAT secret。
 # 监听 CI（不走 check_run）避免自触发循环；push 触发的 CI 无关联 PR，按事件过滤。
+# <10 stars 的 OSS 仓库 CodeRabbit 只留 skip check，需评论 @coderabbitai review 触发；
+# 等新审查完成（started_at 晚于评论时间且非 skip）再开 auto-merge，防止 skip 状态
+# 被当成通过而提前合并；等待超时则直接开启，由必过 check 拦截后续状态。
 name: Auto-merge
 
 on:
@@ -18,18 +21,41 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: 对 head SHA 关联的 open PR 开启 auto-merge
+      - name: 触发 CodeRabbit 审查，完成后开启 auto-merge
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          set -euo pipefail
           PRS="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open" and .draft == false) | .number] | unique | .[]')"
           if [ -z "$PRS" ]; then
             echo "head $SHA 无关联 open PR，跳过"
             exit 0
           fi
           for PR in $PRS; do
+            POSTED_AT=$(date -u +%s)
+            gh pr comment "$PR" --repo "$REPO" --body "@coderabbitai review" >/dev/null \
+              && echo "PR #$PR：已评论 @coderabbitai review 触发审查" \
+              || echo "PR #$PR：评论失败，继续走 auto-merge"
+
+            ok=0
+            for i in $(seq 1 18); do
+              read -r STARTED STATUS CONCLUSION < <(gh api "repos/$REPO/commits/$SHA/check-runs" \
+                --jq '[.check_runs[] | select(.name == "CodeRabbit")] | sort_by(.started_at) | last | "\(.started_at // "") \(.status // "") \(.conclusion // "")"' \
+                2>/dev/null || echo "  ")
+              EPOCH=$(date -u -d "$STARTED" +%s 2>/dev/null || echo 0)
+              if [ "$STATUS" = "completed" ] && [ "$CONCLUSION" != "skipped" ] && [ "$EPOCH" -gt "$POSTED_AT" ]; then
+                ok=1
+                echo "PR #$PR：CodeRabbit 审查完成（$CONCLUSION）"
+                break
+              fi
+              sleep 10
+            done
+            [ "$ok" = 1 ] || echo "PR #$PR：等待审查超时（3 分钟），直接开启 auto-merge，由必过 check 兜底"
+
             # 已开启 auto-merge 时 gh 报错，属幂等噪音
-            gh pr merge --auto --squash --delete-branch --repo "$REPO" "$PR" && echo "PR #$PR 已开启 auto-merge" || echo "PR #$PR 开启失败（可能已开启），跳过"
+            gh pr merge --auto --squash --delete-branch --repo "$REPO" "$PR" \
+              && echo "PR #$PR 已开启 auto-merge" \
+              || echo "PR #$PR 开启失败（可能已开启），跳过"
           done
