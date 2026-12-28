@@ -1,0 +1,11 @@
+# 临时探针目标：被 cron-probe-reuse.yml 调用。实验后删除。
+name: Cron probe target
+
+on:
+  workflow_call:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "reuse probe $(date -u)"

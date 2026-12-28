@@ -1,0 +1,11 @@
+# 临时探针：验证 schedule + 可复用 workflow 调用是否工作。实验后删除。
+name: Cron probe reuse
+
+on:
+  schedule:
+    - cron: '*/4 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    uses: ./.github/workflows/cron-probe-target.yml
