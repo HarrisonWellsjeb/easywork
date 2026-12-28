@@ -8,6 +8,10 @@ on:
     - cron: '*/5 * * * *'
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
   enable:
     uses: ./.github/workflows/auto-merge-impl.yml
