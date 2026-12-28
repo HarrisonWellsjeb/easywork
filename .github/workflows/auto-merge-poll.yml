@@ -1,0 +1,13 @@
+# 定时兜底：每 5 分钟扫一遍 open PR——人工点完 Trigger review、CodeRabbit 真实
+# 审查落地后，由本 workflow 开启 auto-merge 完成合并（GitHub cron 高峰期可能有延迟）。
+# 支持手动触发立即检查。
+name: Auto-merge poll
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  enable:
+    uses: ./.github/workflows/auto-merge-impl.yml
