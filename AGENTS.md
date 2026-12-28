@@ -49,3 +49,7 @@
 - 所有源码为 `.ts`（无 `.js`/`.mjs` 源码文件）。函数签名需写 JSDoc。
 - ESLint + Prettier 必须在提交前通过 — 执行 `pnpm verify` 统一检查。
 - mcp 发版流程见「构建与发布注意事项」：版本号 + tag 触发 CI，本地不 publish。
+
+## GitHub PR 自动化
+
+外部 PR 由仓库 CI 自动处理，宿主 agent 无需介入：`verify` 门禁（typecheck/test/lint/format）全绿后自动 squash 合并并删除分支（`.github/workflows/auto-merge.yml`）；首次贡献者的 CI 运行需仓库所有者在 Actions 页批准一次。AI 审查已停用（`.coderabbit.yaml`）。
