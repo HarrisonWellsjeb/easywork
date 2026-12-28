@@ -32,9 +32,8 @@ jobs:
             echo "无 open 非草稿 PR"
             exit 0
           fi
-          for entry in $PRS; do
-            PR=${entry%% *}
-            SHA=${entry##* }
+          while read -r PR SHA; do
+            [ -n "$PR" ] || continue
             RUNS=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq \
               '{verify: ([.check_runs[] | select(.name == "verify")] | last | .conclusion // ""),
                 reviewed: ([.check_runs[] | select(.name == "CodeRabbit" and .status == "completed" and .conclusion != "skipped")] | length)}')
@@ -48,4 +47,4 @@ jobs:
             else
               echo "PR #$PR：verify=$VERIFY reviewed=$REVIEWED，未满足（等待人工触发审查），跳过"
             fi
-          done
+          done <<< "$PRS"
