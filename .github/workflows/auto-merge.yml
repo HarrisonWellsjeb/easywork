@@ -1,40 +1,59 @@
-# CI 全绿后自动开启 auto-merge（含 fork PR）。
-# 放在 workflow_run 里跑：fork PR 自身的 GITHUB_TOKEN 只读，而 workflow_run 事件
-# 在 base 仓库上下文执行，GITHUB_TOKEN 可写，无需任何 PAT secret。
-# 监听 CI（不走 check_run）避免自触发循环；push 触发的 CI 无关联 PR，按事件过滤。
-# CodeRabbit 审查：bot actor 的命令/复选框/标签均被其过滤（已实测），
-# <10 stars 的自动触发需人工或 PAT 方案，见 README。
+# 对「CI 绿 + CodeRabbit 真实审查完成」的 open PR 自动开启 squash auto-merge。
+# - 触发：CI 完成后立即评估（workflow_run，base 仓库上下文拿写权限，fork PR 也
+#   可用）+ 每 5 分钟 schedule 兜底（等人工点 Trigger review 后的延迟合并）。
+# - fork 安全：PR 发现用 gh pr list（/commits/{sha}/pulls 不返回 fork PR）。
+# - 「真实审查」判定：该 head SHA 上存在 CodeRabbit 的 completed 且非 skipped 的
+#   check run——<10 stars 仓库 CodeRabbit 只留 skip check，需人工点 Trigger review
+#   或评论 @coderabbitai review 后才产生真实审查；bot actor 触发已被其过滤（实测）。
+# - 审查 check 为 failure 时同样开启 auto-merge，由必过 check 阻止实际合并，留人工处置。
 name: Auto-merge
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+  schedule:
+    - cron: '*/5 * * * *'
 
 permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
 jobs:
   enable:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    if: github.event_name == 'schedule' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     steps:
-      - name: 对 head SHA 关联的 open PR 开启 auto-merge
+      - name: 对 CI 绿且真实审查完成的 open PR 开启 auto-merge
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          PRS="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open" and .draft == false) | .number] | unique | .[]')"
+          PRS=$(gh pr list --repo "$REPO" --state open --json number,headRefOid,isDraft \
+            --jq '[.[] | select(.isDraft == false)] | map("\(.number) \(.headRefOid)") | .[]')
           if [ -z "$PRS" ]; then
-            echo "head $SHA 无关联 open PR，跳过"
+            echo "无 open 非草稿 PR"
             exit 0
           fi
-          for PR in $PRS; do
-            # 已开启 auto-merge 时 gh 报错，属幂等噪音
-            gh pr merge --auto --squash --delete-branch --repo "$REPO" "$PR" \
-              && echo "PR #$PR 已开启 auto-merge" \
-              || echo "PR #$PR 开启失败（可能已开启），跳过"
+          for entry in $PRS; do
+            PR=${entry%% *}
+            SHA=${entry##* }
+            RUNS=$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq \
+              '{verify: ([.check_runs[] | select(.name == "verify")] | last | .conclusion // ""),
+                reviewed: ([.check_runs[] | select(.name == "CodeRabbit" and .status == "completed" and .conclusion != "skipped")] | length)}')
+            VERIFY=$(jq -r .verify <<<"$RUNS")
+            REVIEWED=$(jq -r .reviewed <<<"$RUNS")
+            if [ "$VERIFY" = "success" ] && [ "$REVIEWED" -ge 1 ]; then
+              # 已开启 auto-merge 时 gh 报错，属幂等噪音
+              gh pr merge --auto --squash --delete-branch --repo "$REPO" "$PR" \
+                && echo "PR #$PR：CI 绿 + 真实审查完成，已开启 auto-merge" \
+                || echo "PR #$PR：开启失败（可能已开启/已合并），跳过"
+            else
+              echo "PR #$PR：verify=$VERIFY reviewed=$REVIEWED，未满足（等待人工触发审查），跳过"
+            fi
           done
