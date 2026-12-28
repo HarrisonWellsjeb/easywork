@@ -1,4 +1,4 @@
-# 立即路径：PR 的 CI 全绿后马上评估一次 auto-merge（审查已完成的 PR 即刻排队合并）。
+# 立即路径 1：PR 的 CI 全绿后马上评估一次 auto-merge（审查先于 CI 完成的场景）。
 name: Auto-merge
 
 on:
@@ -13,4 +13,10 @@ permissions:
 jobs:
   enable:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
-    uses: ./.github/workflows/auto-merge-impl.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/scripts/auto-merge.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
