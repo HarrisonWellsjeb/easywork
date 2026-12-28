@@ -7,6 +7,9 @@ node_modules
 # mcp bundle 产物(发布时构建,不入库)
 apps/mcp/dist
 
+# skills 安装器 bundle 产物(发布时构建,不入库;载荷源头在仓库根 skills/)
+apps/skills/dist
+
 # webhook 运行时态(不入库)
 apps/webhook/data
 

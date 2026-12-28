@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 40 个原子工具全名单。 */
+/** 预期的 41 个原子工具全名单（40 域工具 + guide_flow）。 */
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_list_my_projects',
@@ -54,6 +54,7 @@ const EXPECTED_TOOLS = [
   'dingtalk_login',
   'dingtalk_doc',
   'deploy_queryx',
+  'guide_flow',
 ]
 
 /** 建一对连好的 client/server（进程内，不经 stdio）。 */
@@ -66,7 +67,7 @@ async function makePair(): Promise<Client> {
   return client
 }
 
-test('全部 40 个原子工具注册', async () => {
+test('全部 41 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()
@@ -98,18 +99,23 @@ test('工具描述不为空（description 自洽是原子工具的核心约定�
   }
 })
 
-test('编排指南随 initialize instructions 必达，resource 通道保留', async () => {
+test('instructions 只放场景索引（<2000 字符防宿主截断），全文经 guide_flow/resource', async () => {
   const client = await makePair()
-  // instructions 通道：initialize 握手自动下发，宿主无需主动读 resource
+  // instructions 通道：initialize 握手自动下发，但宿主普遍截断（Claude Code 4096 / Grok ~2048），只放索引
   const instructions = client.getInstructions()
   assert.ok(
-    instructions && instructions.includes('tb_add_task_comment'),
-    'instructions 未含编排指南',
+    instructions && instructions.includes('guide_flow'),
+    'instructions 未含 guide_flow 引导',
   )
-  // resource 通道：仍可按需读取
+  assert.ok(
+    instructions !== undefined && instructions.length < 2000,
+    `instructions 过长（${instructions?.length ?? 0} 字符），会被宿主截断`,
+  )
+  // resource 通道：全文仍可按需读取
   const res = await client.readResource({ uri: 'orchestration://guide' })
   const text = res.contents.map((c) => ('text' in c ? c.text : '')).join('')
   assert.ok(text.includes('MR 留痕'))
+  assert.ok(text.includes('批量缺陷修复'))
 })
 
 test('tb_get_task 缺必填参数 → 工具级错误', async () => {

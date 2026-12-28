@@ -1,6 +1,6 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **40 个原子工具**，以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **41 个原子工具**（40 个域工具 + `guide_flow` 场景编排指南），以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 
@@ -14,6 +14,23 @@ easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code rev
 | figma      | `figma_login` / `figma_analyze` / `figma_to_code` / `figma_inspect` / `figma_export_image`                                                                                                                                                                                                                                                                                                                                                                                                 | 登录、原型分析（需求澄清）、设计稿确定性转 React 代码（画板自动拆分）、逐节点视觉规格文本、节点渲染图片                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | dingtalk   | `dingtalk_login` / `dingtalk_doc`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 登录、钉钉文档导出 Markdown                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ops        | `deploy_queryx`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | SSH 到指定服务器重建 queryx 服务                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| guide      | `guide_flow`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 返回 skills 约定中指定场景的完整工具编排（工具顺序、参数取值、留痕格式、产物路径）；省略 name 列出全部场景                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+
+## 场景编排与 skills 约定
+
+跨工具的场景流程**不进工具实现**，统一维护在仓库根 [`skills/`](../../skills/TOOL_CONTRACT.md)（约定与实现分离，每场景一个 `SKILL.md`，Agent Skills 开放标准格式）。`easywork-mcp` 是约定的参考实现；任何按约定提供同名工具的 server 都可复用同一套 skills。
+
+全文分三个同源通道下发（正文只存一份，无双份维护）：
+
+| 通道                             | 内容                                 | 为什么                                                                        |
+| -------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
+| initialize instructions          | 场景索引（每场景一句话，<2000 字符） | 宿主普遍截断 instructions（Claude Code 4096 / Grok ~2048 字符），不能承载全文 |
+| `guide_flow(name)` 工具          | 单场景完整编排                       | tools 是唯一全宿主必达通道；执行场景前 agent 按需取全文                       |
+| `orchestration://guide` resource | 全部场景拼接                         | 第二通道，支持 resources 的宿主 / 人类按需读                                  |
+
+另发布 `easywork-skills` npm 包（`npx easywork-skills install`），把 SKILL.md 装进 Claude Code / Codex / Cursor / opencode / `.agents` 的 skills 目录，获得宿主**原生渐进披露**（description 常驻、命中场景才读全文）——装了 skills 的宿主不再依赖 `guide_flow`。
+
+一致性由契约测试兜底（`test/skills-conformance.test.ts`）：每个 SKILL.md 的 `required-tools` 必须全部注册为工具、正文引用的工具名必须真实存在——工具改名即破坏性变更（须走别名期，见 TOOL_CONTRACT.md）。
 
 ## 安装与接入
 
@@ -104,11 +121,11 @@ git 提交（git commit）与 message 组装均由调用方执行：格式为 `<
 
 典型编排（agent 自主决策，非强制流程）：`tb_get_task` 拿需求 → 编码 → review 改动 → 报告写入 `.yunqudev/reviews/` → `review_check_report` 校验 → 组装 message 并 `git commit` → `gl_merge_members` 选评审人 → `gl_create_mr`（标题含任务短编号，多任务空格分隔）→ `gl_mr_threads` / `gl_reply_thread` 处理评审意见 → 逐任务 `tb_add_task_comment` 留痕（@ 合并人的 userId 用 `tb_resolve_user_id` 解析）→ `tb_update_task_status` 流转「待合并」（MR 合并后 webhook 按标题短编号自动再流转）。
 
-批量缺陷修复（一句自然语言起步，无需任务短编号）：`tb_list_my_projects` 定位项目（含短编号前缀）→ `tb_search_sprints` 按迭代名（610/6.1.0 均可）拿迭代 id → `tb_query_tasks` 用 TQL（`sprintId = <id> AND isDone = false AND sfcId = <缺陷类型>`）+ `onlyMine` + `statuses`（如 `待处理,修复中,重新打开`，按流程节点名精确过滤，避免混入流转后未关闭任务）圈选我名下待修缺陷 → agent 按「改动面」分组（同根因一组，或同一页面/Modal/Drawer/组件一组——样式与逻辑问题可混合；勿按功能模块分——粒度太大）→ 多组时每组开 `git worktree` 并行隔离（`git worktree add ../<项目名>-<主tbId> -b fix-<迭代版本>-<主tbId> origin/release-<迭代版本>`，分支遵循 `<type>-<迭代版本>-<短编号>` 规范），各组独立完成 修复 + 单 commit + 单 MR（标题含全部短编号，合并后 webhook 批量自动流转），单组直接当前工作区完成；跨仓库改动面（前端/后端/parsers）仍是一组——每仓库各一 worktree 一 MR，标题同批短编号，按依赖顺序合并，收尾评论汇总各仓库 MR 链接 → 逐任务 `tb_add_task_comment` 留痕、`tb_update_defect_reason` 同组共用一段根因文案。完整编排见 orchestration://guide 第 7 节。
+批量缺陷修复（一句自然语言起步，无需任务短编号）：`tb_list_my_projects` 定位项目（含短编号前缀）→ `tb_search_sprints` 按迭代名（610/6.1.0 均可）拿迭代 id → `tb_query_tasks` 用 TQL（`sprintId = <id> AND isDone = false AND sfcId = <缺陷类型>`）+ `onlyMine` + `statuses`（如 `待处理,修复中,重新打开`，按流程节点名精确过滤，避免混入流转后未关闭任务）圈选我名下待修缺陷 → agent 按「改动面」分组（同根因一组，或同一页面/Modal/Drawer/组件一组——样式与逻辑问题可混合；勿按功能模块分——粒度太大）→ 多组时每组开 `git worktree` 并行隔离（`git worktree add ../<项目名>-<主tbId> -b fix-<迭代版本>-<主tbId> origin/release-<迭代版本>`，分支遵循 `<type>-<迭代版本>-<短编号>` 规范），各组独立完成 修复 + 单 commit + 单 MR（标题含全部短编号，合并后 webhook 批量自动流转），单组直接当前工作区完成；跨仓库改动面（前端/后端/parsers）仍是一组——每仓库各一 worktree 一 MR，标题同批短编号，按依赖顺序合并，收尾评论汇总各仓库 MR 链接 → 逐任务 `tb_add_task_comment` 留痕、`tb_update_defect_reason` 同组共用一段根因文案。完整编排用 `guide_flow('batch-defect-fix')` 获取。
 
 ## 测试计划与执行用例联动
 
-用于按 Teambition 测试计划拉取执行用例、自动化/手工验证后回写用例状态、附截图与关联缺陷（完整编排见 `orchestration://guide` 第 8 节）：
+用于按 Teambition 测试计划拉取执行用例、自动化/手工验证后回写用例状态、附截图与关联缺陷（完整编排用 `guide_flow('testplan')` 获取）：
 
 - `tb_list_testplans`：按项目 ID 或项目短编号前缀列出测试计划（支持 `q` 模糊过滤、`includeSuspended`）。
 - `tb_get_testplan_cases`：自动翻页拉取计划内执行用例（保留前置条件、测试步骤/预期、模块分组路径、中文工作流状态名与自定义字段），支持按 `module`、`statuses`、`executorId`（传 `"me"` 查自己）、`caseIds` 过滤；`includeLinks` 默认 `false`（避免大计划 N+1），设为 `true` 并发拉取关联缺陷。
@@ -138,6 +155,6 @@ pnpm test               # 单测（cli 层 + MCP 层 InMemoryTransport 测试）
 pnpm verify             # build + typecheck + test
 ```
 
-- 工具定义：`src/domains/*.ts`（zod schema + description）
+- 工具定义：`src/domains/*.ts`（zod schema + description；`guide` 域的 `guide_flow` 下发 skills 约定全文，正文源头在仓库根 `skills/`，经 `src/skills.ts` 聚合）
 - 工具执行体：`src/cli/scripts/*.ts`（导出核心函数，域工具进程内直接 import 调用）
 - 域逻辑库：`packages/{teambition,gitlab,figma,dingtalk}`（workspace 依赖，构建时内联）

@@ -1,0 +1,65 @@
+# 发布 easywork-skills（skills 约定安装器 + 载荷）到公共 npm registry（Trusted Publishing / OIDC）。
+#
+# 触发方式：
+#   1. push tag `skills-v*`：tag 版本必须与 apps/skills/package.json 的 version 一致
+#   2. 手动触发（workflow_dispatch）
+#
+# 前置（一次性，npmjs.com 网页操作）：
+#   - 登录 npmjs.com → 账户/包设置 → Trusted Publisher → 预注册本仓 workflow
+#     （Organization/user: HarrisonWellsjeb, Repository: easywork,
+#      Workflow filename: publish-skills.yml, Package name: easywork-skills）
+#   - 新建的 trusted publisher 配置须在 2 天内完成首次成功发布，否则过期
+name: Publish easywork-skills
+
+on:
+  push:
+    tags: ['skills-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # OIDC：npm 用短时效工作流专属凭证换取发布权（替代长效 token）
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 校验 tag 与包版本一致
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          PKG="$(node -p "require('./apps/skills/package.json').version")"
+          if [ "skills-v$PKG" != "$TAG" ]; then
+            echo "::error::tag $TAG 与 apps/skills/package.json version $PKG 不一致，请先 bump 版本"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.7.0
+
+      # Trusted Publishing 要求 npm ≥ 11.5.1（Node 24 自带）；发布构建不用缓存
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建（打包安装器 + 拷入 skills 载荷）
+        run: pnpm --filter easywork-skills build
+
+      - name: Smoke（list 输出场景清单）
+        run: |
+          OUT="$(node apps/skills/dist/install.js list)"
+          echo "$OUT"
+          echo "$OUT" | grep -q mr-flow || { echo '::error::list 缺 mr-flow，载荷异常'; exit 1; }
+
+      # OIDC 自动认证（无需 NODE_AUTH_TOKEN）；常规 files 模式，dist 含安装器与 skills 载荷
+      - name: 发布
+        run: npm publish --access public
+        working-directory: apps/skills

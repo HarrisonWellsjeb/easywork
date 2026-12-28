@@ -1,0 +1,32 @@
+{
+  "name": "easywork-skills",
+  "version": "0.1.1",
+  "type": "module",
+  "description": "easywork 场景编排 skills 约定：SKILL.md 场景集（MR 流程/commit 门禁/批量缺陷修复/测试计划/Figma 路由/附件落盘）+ 各宿主安装器。约定与实现分离，可配 easywork-mcp 或任何兼容实现使用",
+  "license": "MIT",
+  "bin": {
+    "easywork-skills": "dist/install.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HarrisonWellsjeb/easywork.git",
+    "directory": "apps/skills"
+  },
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --import tsx --test test/*.test.ts",
+    "verify": "tsx scripts/build.ts && pnpm typecheck && pnpm test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

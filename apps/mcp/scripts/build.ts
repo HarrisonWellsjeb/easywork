@@ -11,7 +11,7 @@
  * npm publish 在包根 apps/mcp 执行，files: ["dist", "README.md"] 圈定发布内容。
  */
 import { build } from 'esbuild'
-import { rmSync } from 'node:fs'
+import { cpSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -33,5 +33,8 @@ await build({
   external: ['@modelcontextprotocol/sdk', 'zod'],
   logLevel: 'info',
 })
+
+// 2. skills 约定随产物分发：仓库根 skills/ → dist/skills（运行时 src/skills.ts 从 dist/skills 读全文）
+cpSync(join(ROOT, '..', '..', 'skills'), join(DIST, 'skills'), { recursive: true })
 
 console.log('✓ build complete (apps/mcp)')

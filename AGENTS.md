@@ -6,7 +6,9 @@
 
 - **pnpm workspace**（`pnpm@9.7.0`），Node ≥20，全包 ESM（`"type": "module"`）
 - `packages/{teambition,gitlab,figma,dingtalk}` — API 客户端库：**零运行时依赖、无构建步骤**（发布时被 apps 的 esbuild 内联，不发 npm）
-- `apps/mcp` — `easywork-mcp`：研发 MCP server（stdio，原子工具集），发布公共 npm
+- `skills/` — **场景编排 skills 约定**（每场景一个 `SKILL.md`，Agent Skills 开放标准格式 + `TOOL_CONTRACT.md` 工具契约）：编排正文的唯一来源，与实现分离，别人可复用约定配其他实现
+- `apps/mcp` — `easywork-mcp`：研发 MCP server（stdio，原子工具集 + `guide_flow`），发布公共 npm
+- `apps/skills` — `easywork-skills`：skills 约定分发包（载荷 + 各宿主安装器），发布公共 npm
 - `apps/webhook` — Fastify 服务：GitLab MR 合并 → Teambition 状态联动
 - `apps/teambition-oauth-server` — OAuth broker：token 兑换/刷新（MCP login 前置，独立部署）
 
@@ -14,7 +16,7 @@
 
 | 命令             | 含义                                                    |
 | ---------------- | ------------------------------------------------------- |
-| `pnpm build`     | 构建 mcp + webhook + oauth-server                       |
+| `pnpm build`     | 构建 mcp + skills 安装器 + webhook + oauth-server       |
 | `pnpm typecheck` | `pnpm -r exec tsc --noEmit`（全包）                     |
 | `pnpm test`      | `pnpm -r test`（全包）                                  |
 | `pnpm lint`      | ESLint 扁平配置，忽略 `dist/`                           |
@@ -24,6 +26,7 @@
 ## 架构约定（重要）
 
 - **apps/mcp 的工具是原子工具**：每个工具独立可用、显式传参、不依赖任务目录元数据（旧 yq-workflow 的 `.yunqudev/workflow/<tbId>/` 状态机机制已废弃）。唯一的本地工件是项目级 `.yunqudev/reviews/`（review 报告，agent 写入，`review_check_report` 门禁读取校验）。
+- **场景编排统一在仓库根 `skills/`（约定与实现分离）**：SKILL.md 是编排正文唯一来源，`apps/mcp` 的 instructions 只放索引（宿主普遍截断 instructions），全文经 `guide_flow` 工具 / `orchestration://guide` resource / `easywork-skills` 安装器三通道同源下发。**工具改名 = 破坏约定**（须走别名期），`apps/mcp/test/skills-conformance.test.ts` 契约测试兜底。
 - **工具 description 必须自洽**：纯能力描述 + 相邻工具组合提示；严禁出现「步骤 / auto / 标记 done / progress」等流程状态机术语——流程由宿主 agent 自行编排。
 - **git 命令必须固定在用户项目根执行**（`resolveProjectRoot()`，受 `YQ_PROJECT_ROOT` 注入 + `.git` 向上查找兜底），不得依赖进程 cwd。
 - **CLI 层 stdout 只输出结果**、过程信息走 stderr（MCP 协议占用 stdout；脚本核心函数仅 console.error 过程信息，结果以返回值交给域层）。
@@ -33,7 +36,7 @@
 
 - 所有 `dist/` 均不入库（gitignore）。**禁止手改 `dist/`** — 始终 `pnpm build` 重新生成。
 - `apps/mcp` 构建：esbuild 单产物 `dist/index.js`（external `@modelcontextprotocol/sdk` + `zod`，其余含 workspace 包与 CLI 脚本核心全部内联；域工具进程内直接 import 脚本导出的核心函数，无子进程）。
-- npm 发布：**不要本地 `npm publish`**。由 GitHub Actions（`.github/workflows/publish-mcp.yml`）在推送 `v*` tag 时自动发布（npm trusted publishing / OIDC，无需本地登录态）。发布流程：改 `apps/mcp/package.json` 版本 → 提交 push → `git tag v<版本> && git push origin v<版本>`。
+- npm 发布：**不要本地 `npm publish`**。由 GitHub Actions（`.github/workflows/publish-mcp.yml`）在推送 `v*` tag 时自动发布（npm trusted publishing / OIDC，无需本地登录态）。发布流程：改 `apps/mcp/package.json` 版本 → 提交 push → `git tag v<版本> && git push origin v<版本>`。`easywork-skills` 同型：`.github/workflows/publish-skills.yml`，tag `skills-v<版本>`。
 - webhook 构建：esbuild 单文件 `dist/server.bundle.js`（createRequire banner）。oauth-server 同型。
 - 完整健康检查：`pnpm --filter easywork-mcp verify`。
 
