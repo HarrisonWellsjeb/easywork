@@ -1,4 +1,7 @@
-# CodeRabbit AI 审查配置：中文输出，chill 档（少 nitpick，只报实质问题）
+# CodeRabbit AI 审查：已停用（试用配额约 1 次审查/小时，不够日常使用）。
+# 静默化：不再评估、不再在 PR 发 skip/限频评论。重启时删除 auto_review 段即可。
 language: zh-CN
 reviews:
   profile: chill
+  auto_review:
+    enabled: false
