@@ -33,4 +33,4 @@ easywork 研发工具集 monorepo（pnpm workspace，Node ≥20，全包 ESM）�
 
 - fork 仓库 → 从 `main` 切分支开发 → 提 PR（标题遵循 `type: 描述` 惯例）
 - PR 自动门禁：CI（`typecheck` / `test` / `lint` / 格式检查）+ CodeRabbit AI 审查（维护者在 PR 评论里点一次「Trigger review」触发）
-- 审查完成且门禁全绿后自动 squash 合并并删除分支；首次贡献者的 CI 需仓库所有者批准一次运行
+- 点完后无需其他操作：审查完成且门禁全绿后自动 squash 合并并删除分支；首次贡献者的 CI 需仓库所有者批准一次运行
