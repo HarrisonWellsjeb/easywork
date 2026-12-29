@@ -13,10 +13,10 @@ metadata:
 
 - 定位与查询：'tb_list_testplans' 查项目测试计划 → 'tb_get_testplan_cases' 按 module/statuses/executorId/caseIds 筛选执行用例（大计划默认 includeLinks=false，按需开启并发拉取关联缺陷）。
 - 执行与报告：用例执行引擎由宿主项目自定（playwright / agent browser / 手工均可，工具层不绑定）；执行结束后把结果写入 `.yunqudev/e2e/<runId>/report.json`（schema 见同目录 REPORT_SCHEMA.md），每步无论通过失败都记录 actual 与 evidence（截图/日志相对路径），引擎支持时录制视频并记录 result.video 与每步 videoOffsetMs（截图易错过时机，视频为连续证据，回放可定位到步），通过结果填 verification（判定依据），failed/broken 填 failure.classification（bug/environment/flaky/test-error/product-change 归因路由），并生成 summary.md 人读摘要；随后跑 `npx easywork-e2e-report <run目录>` 产出同目录 report.html（附件相对路径引用、无 base64，AI 可直接读；整个 run 目录即交付物，分享时自行压缩，双击 report.html 即看）。
-- 失败提缺陷与回写（按归因路由，environment/flaky 不提缺陷仅留报告）：bug 归因用 'tb_create_task' 创建缺陷 → 'tb_add_task_comment' 用 files[].filePath 上传报告与截图/视频/日志附件（默认不传 mentionUserIds 防钉钉私信骚扰） → 'tb_link_testcase_defect' 关联用例与缺陷（若返回 task_objectlink_fallback 降级，建议同步用 'tb_add_testcase_comment' 记录缺陷短号与链接） → 'tb_update_testcase_status' 流转用例状态（可用 list=true 先查状态清单）→ 把缺陷短号/链接回填 report.json 的 failure.defect 形成闭环。
+- 失败提缺陷与回写（按归因路由，environment/flaky 不提缺陷仅留报告）：bug 归因用 'tb_create_task' 创建缺陷 → 'tb_add_task_comment' 用 files[].filePath 上传报告与截图/视频/日志附件（正文 @ 谁——如修复人/合并人——就必须把对方 Teambition userId 传进 mentionUserIds：正文纯 @ 文本不生效、也不触发钉钉私信；userId 用 'tb_resolve_user_id' 按姓名解析；无人需要 @ 才省略该参数） → 'tb_link_testcase_defect' 关联用例与缺陷（若返回 task_objectlink_fallback 降级，建议同步用 'tb_add_testcase_comment' 记录缺陷短号与链接） → 'tb_update_testcase_status' 流转用例状态（可用 list=true 先查状态清单）→ 把缺陷短号/链接回填 report.json 的 failure.defect 形成闭环。
 
 ## B. ad-hoc 验证（bug 修复后真实环境核验，无需测试计划/用例）
 
 - 入口：用户给 URL / 缺陷短号 / 口头描述场景（如「验证 OYUZ-456 修好没」），不要求任何 TB 测试计划上下文；报告 origin=ad-hoc、testplan 留空，每个验证点一条 result，caseId 用自造稳定 slug（复跑保持一致，如 `verify-checkout-500`），expected 写修复后预期、actual 写真实环境观察。
 - 执行与证据：引擎由宿主项目自定（不绑定）；按修复预期在真实环境逐点验证，每点必留 evidence 截图，引擎支持时录视频并记 videoOffsetMs——证据是给用户做决策的，宁多勿少；有缺陷短号时 'tb_query_tasks' 取任务详情对齐验收口径。
-- 决策与回写：report.html 交用户决策，不代替用户关闭/重开缺陷；验证通过且用户确认 → 'tb_update_task_status' 流转缺陷、'tb_add_task_comment'（files[].filePath）把 report.html 与截图/视频贴到缺陷留痕；验证失败 → 'tb_add_task_comment' 回写失败证据（含失败步骤与 offset），缺陷保持打开并 @ 修复人可 mentionUserIds。
+- 决策与回写：report.html 交用户决策，不代替用户关闭/重开缺陷；验证通过且用户确认 → 'tb_update_task_status' 流转缺陷、'tb_add_task_comment'（files[].filePath）把 report.html 与截图/视频贴到缺陷留痕；验证失败 → 'tb_add_task_comment' 回写失败证据（含失败步骤与 offset），缺陷保持打开并 @ 修复人——必须把修复人 Teambition userId 传 mentionUserIds（'tb_resolve_user_id' 按姓名解析），钉钉私信才会通知到本人。
