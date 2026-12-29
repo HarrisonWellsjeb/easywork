@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * easywork-skills 安装器：把 skills 约定场景集（SKILL.md）装进各宿主 agent 的 skills
  * 目录，获得宿主原生的渐进披露（description 常驻、正文按需读）。
