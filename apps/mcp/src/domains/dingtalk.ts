@@ -50,9 +50,11 @@ export function registerDingTalkTools(server: McpServer): void {
     'dingtalk_doc',
     {
       description:
-        '导出钉钉文档为 Markdown 内容返回。支持传入文档 URL、nodeId 或文档名（按名搜索）；在线文档与钉盘上传文件均可（自动分流：在线文档走 export 转换，钉盘文件走 OSS 原始下载）。需要读钉钉文档内容做需求分析/接入时调用。',
+        '导出钉钉文档为 Markdown 内容返回。支持传入任意钉钉文档/钉盘/知识库 URL（含 /nodes/{id}、document/edit?docKey=...、document/preview?dentryKey=... 等或含链接的分享文案）、dentryUuid/docKey/dentryKey 或文档名（按名搜索）；在线文档与钉盘上传文件均可（自动分流：在线文档走 export 转换，钉盘文件走 OSS 原始下载）。需要读钉钉文档内容做需求分析/接入时调用。',
       inputSchema: {
-        url: z.string().describe('钉钉文档 URL / nodeId / 文档名'),
+        url: z
+          .string()
+          .describe('钉钉文档/钉盘/知识库 URL、dentryUuid / docKey / dentryKey 或文档名'),
       },
     },
     async ({ url }) => call(() => fetchDingTalkDoc(url)),
