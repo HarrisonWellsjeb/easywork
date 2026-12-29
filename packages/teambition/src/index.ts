@@ -112,6 +112,10 @@ export type {
   TestplanGroupsResult,
   LinkTestcaseToTaskParams,
   LinkTestcaseToTaskResult,
+  CreateTestplanGroupPayload,
+  CreateTestcaseStep,
+  CreateTestcasePayload,
+  CreatedTestcase,
 } from './testcaseTypes'
 export {
   TeambitionBusinessError,
@@ -123,5 +127,7 @@ export {
   updateTestcaseFlowStatus,
   addTestcaseComment,
   linkTestcaseToTask,
+  createTestplanGroup,
+  createTestcase,
   type TestcaseRequestFn,
 } from './testcases'

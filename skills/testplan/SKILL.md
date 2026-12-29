@@ -2,7 +2,7 @@
 name: testplan
 description: e2e 执行与验证报告：A 测试计划回归（拉 TB 执行用例→执行→回写状态/提缺陷/上传证据）与 B bug 修复后真实环境 ad-hoc 验证（无需 TB 测试计划，截图/视频留证出 report.html 给用户决策）。用户要求执行/回归测试计划、验证迭代用例、验证 bug 是否修好、留证据核验时使用。
 metadata:
-  required-tools: tb_list_testplans, tb_get_testplan_cases, tb_create_task, tb_add_task_comment, tb_link_testcase_defect, tb_add_testcase_comment, tb_update_testcase_status
+  required-tools: tb_list_testplans, tb_get_testplan_cases, tb_create_testplan_group, tb_create_testcase, tb_create_task, tb_add_task_comment, tb_link_testcase_defect, tb_add_testcase_comment, tb_update_testcase_status
 ---
 
 # 测试计划与 e2e 验证
@@ -12,6 +12,7 @@ metadata:
 ## A. 测试计划驱动（回归/执行测试用例）
 
 - 定位与查询：'tb_list_testplans' 查项目测试计划 → 'tb_get_testplan_cases' 按 module/statuses/executorId/caseIds 筛选执行用例（大计划默认 includeLinks=false，按需开启并发拉取关联缺陷）。
+- 建分组与补用例：'tb_create_testplan_group' 按需建一级/多级分组（默认幂等复用同名分组）→ 'tb_create_testcase' 传 testplanId 与 commongroupId 创建执行用例（支持 P0~P3 与 executorId="me"）。
 - 执行与报告：用例执行引擎由宿主项目自定（playwright / agent browser / 手工均可，工具层不绑定）；执行结束后把结果写入 `.yunqudev/e2e/<runId>/report.json`（schema 见同目录 REPORT_SCHEMA.md），每步无论通过失败都记录 actual 与 evidence（截图/日志相对路径），引擎支持时录制视频并记录 result.video 与每步 videoOffsetMs（截图易错过时机，视频为连续证据，回放可定位到步），通过结果填 verification（判定依据），failed/broken 填 failure.classification（bug/environment/flaky/test-error/product-change 归因路由），并生成 summary.md 人读摘要；随后跑 `npx easywork-e2e-report <run目录>` 产出同目录 report.html（附件相对路径引用、无 base64，AI 可直接读；整个 run 目录即交付物，分享时自行压缩，双击 report.html 即看）。
 - 失败提缺陷与回写（按归因路由，environment/flaky 不提缺陷仅留报告）：bug 归因用 'tb_create_task' 创建缺陷 → 'tb_add_task_comment' 用 files[].filePath 上传报告与截图/视频/日志附件（正文 @ 谁——如修复人/合并人——就必须把对方 Teambition userId 传进 mentionUserIds：正文纯 @ 文本不生效、也不触发钉钉私信；userId 用 'tb_resolve_user_id' 按姓名解析；无人需要 @ 才省略该参数） → 'tb_link_testcase_defect' 关联用例与缺陷（若返回 task_objectlink_fallback 降级，建议同步用 'tb_add_testcase_comment' 记录缺陷短号与链接） → 'tb_update_testcase_status' 流转用例状态（可用 list=true 先查状态清单）→ 把缺陷短号/链接回填 report.json 的 failure.defect 形成闭环。
 
