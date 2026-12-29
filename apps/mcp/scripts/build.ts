@@ -34,7 +34,18 @@ await build({
   logLevel: 'info',
 })
 
-// 2. skills 约定随产物分发：仓库根 skills/ → dist/skills（运行时 src/skills.ts 从 dist/skills 读全文）
+// 2. e2e 报告渲染器 CLI：src/cli/scripts/e2eReport.ts → dist/e2e-report.js（bin easywork-e2e-report）
+await build({
+  entryPoints: [join(ROOT, 'src', 'cli', 'scripts', 'e2eReport.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  target: 'node20',
+  outfile: join(DIST, 'e2e-report.js'),
+  logLevel: 'info',
+})
+
+// 3. skills 约定随产物分发：仓库根 skills/ → dist/skills（运行时 src/skills.ts 从 dist/skills 读全文）
 cpSync(join(ROOT, '..', '..', 'skills'), join(DIST, 'skills'), { recursive: true })
 
 console.log('✓ build complete (apps/mcp)')
