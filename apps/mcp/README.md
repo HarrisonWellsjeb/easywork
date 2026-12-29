@@ -69,7 +69,7 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
 }
 ```
 
-**opencode**（`opencode.json`）
+**opencode**（`opencode.json`，注意 env 变量字段名是 `environment`，与其他宿主的 `env` 不同）
 
 ```json
 {
@@ -77,7 +77,7 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
     "easywork-mcp": {
       "type": "local",
       "command": ["/absolute/path/to/bin/easywork-mcp"],
-      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
+      "environment": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }
     }
   }
 }
