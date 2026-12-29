@@ -116,6 +116,16 @@ test('renderE2eReportHtml：纯函数可脱离文件系统调用', () => {
   assert.ok(html.includes('"runId":"r1"'), 'doc 数据序列化进 HTML')
 })
 
+test('origin 序列化进 payload（ad-hoc 报告与回归流水数据源区分）', () => {
+  const html = renderE2eReportHtml({
+    runId: 'r2',
+    origin: 'ad-hoc',
+    summary: { total: 0 },
+    results: [],
+  })
+  assert.ok(html.includes('"origin":"ad-hoc"'), 'payload 含 origin')
+})
+
 test('缺 report.json 报错带用法', () => {
   const dir = mkdtempSync(join(tmpdir(), 'e2e-empty-'))
   assert.throws(() => renderE2eReport(dir), /未找到/)

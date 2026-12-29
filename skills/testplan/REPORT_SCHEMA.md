@@ -28,6 +28,7 @@
 | -------------------------- | -------- | ---- | ---------------------------------------------------------------------------------------------------------- |
 | `version`                  | `1`      | ✓    | schema 大版本                                                                                              |
 | `runId`                    | string   | ✓    | 与目录名一致，全局唯一                                                                                     |
+| `origin`                   | enum     |      | `testplan`（默认，测试计划驱动）/ `ad-hoc`（bug 修复后真实环境核验等临时验证，无 TB 测试计划上下文）       |
 | `title`                    | string   |      | 本次执行的人类可读标题                                                                                     |
 | `runner`                   | object   | ✓    | `{ kind: 'agent'\|'human'\|'ci', name? }` 谁发起                                                           |
 | `engine`                   | object   | ✓    | `{ type: string, config? }` 实际执行引擎，type 自由字符串（`playwright` / `agent-browser` / `manual` / …） |
@@ -41,22 +42,22 @@
 
 ### Result（单用例）
 
-| 字段                                    | 类型     | 必填 | 说明                                                                                                                                 |
-| --------------------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `caseId`                                | string   | ✓    | TB 执行用例 ID（`tb_get_testplan_cases` 返回的 `id`），跨 run 稳定聚合键                                                             |
-| `title`                                 | string   | ✓    |                                                                                                                                      |
-| `groupPath`                             | string[] |      | TB 分组路径快照                                                                                                                      |
-| `priority`                              | number   |      | TB 优先级原值（0=P0…）                                                                                                               |
-| `precondition`                          | string   |      | TB 前置条件快照（报告自包含，离开 TB 可读）                                                                                          |
-| `status`                                | enum     | ✓    | `passed` / `failed` / `broken` / `skipped`（见下）                                                                                   |
-| `startedAt` / `durationMs` / `attempts` |          |      | `attempts > 1` 且最终 passed 是 flaky 信号                                                                                           |
-| `steps`                                 | Step[]   | ✓    | 对齐 TB 用例步骤，每步一结果                                                                                                         |
-| `verification`                          | object   |      | `{ method, notes? }` 通过判定依据，见下                                                                                              |
-| `failure`                               | object   |      | 仅 `failed`/`broken` 出现，见下                                                                                                      |
-| `video`                                 | object   |      | `{ path, startMs? }` 用例级视频证据；整 run 共享一段录屏时 `startMs` 为本用例起点（ms），独立视频（如 playwright per-context）缺省 0 |
-| `flowStatus`                            | object   |      | `{ from?, to }` TB 工作流流转留痕                                                                                                    |
-| `attachments`                           | object[] |      | `{ name, path, type }`，path 相对本目录                                                                                              |
-| `labels`                                | string[] |      | 自由标签（如 `smoke`）                                                                                                               |
+| 字段                                    | 类型     | 必填 | 说明                                                                                                                                                                   |
+| --------------------------------------- | -------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `caseId`                                | string   | ✓    | 稳定用例标识：`testplan` 来源为 TB 执行用例 ID（`tb_get_testplan_cases` 返回的 `id`）；`ad-hoc` 来源自造 slug（如 `verify-checkout-500`，复跑保持一致）。跨 run 聚合键 |
+| `title`                                 | string   | ✓    |                                                                                                                                                                        |
+| `groupPath`                             | string[] |      | TB 分组路径快照                                                                                                                                                        |
+| `priority`                              | number   |      | TB 优先级原值（0=P0…）                                                                                                                                                 |
+| `precondition`                          | string   |      | TB 前置条件快照（报告自包含，离开 TB 可读）                                                                                                                            |
+| `status`                                | enum     | ✓    | `passed` / `failed` / `broken` / `skipped`（见下）                                                                                                                     |
+| `startedAt` / `durationMs` / `attempts` |          |      | `attempts > 1` 且最终 passed 是 flaky 信号                                                                                                                             |
+| `steps`                                 | Step[]   | ✓    | 对齐 TB 用例步骤，每步一结果                                                                                                                                           |
+| `verification`                          | object   |      | `{ method, notes? }` 通过判定依据，见下                                                                                                                                |
+| `failure`                               | object   |      | 仅 `failed`/`broken` 出现，见下                                                                                                                                        |
+| `video`                                 | object   |      | `{ path, startMs? }` 用例级视频证据；整 run 共享一段录屏时 `startMs` 为本用例起点（ms），独立视频（如 playwright per-context）缺省 0                                   |
+| `flowStatus`                            | object   |      | `{ from?, to }` TB 工作流流转留痕                                                                                                                                      |
+| `attachments`                           | object[] |      | `{ name, path, type }`，path 相对本目录                                                                                                                                |
+| `labels`                                | string[] |      | 自由标签（如 `smoke`）                                                                                                                                                 |
 
 ### Step（单步骤）
 
@@ -195,7 +196,8 @@ classification 是执行时的**路由开关**（提缺陷/重跑/改用例/忽�
 
 ## 平台消费指引
 
-- **聚合键**：`(testplanId, caseId)`；同一 caseId 跨 run 序列 → 通过率趋势、flaky 率（`attempts > 1` 或跨 run 交替通过/失败）。
+- **聚合键**：`(testplanId, caseId)`（ad-hoc 无 testplanId 时单列）；同一 caseId 跨 run 序列 → 通过率趋势、flaky 率（`attempts > 1` 或跨 run 交替通过/失败）。
+- **ad-hoc 报告**：`origin=ad-hoc` 的 run 是「给用户决策的证据包」——bug 修复验证通过/失败明细、缺陷关联与回写留痕；平台侧按 origin 区分回归流水与临时验证两类数据源，避免临时验证稀释回归通过率统计。
 - **Allure 导出（过渡可视化，免费）**：Allure Report 2/3 为 Apache-2.0 开源（收费的是 TestOps 测试管理平台，不在本方案内）。`results[] → {uuid}-result.json` 纯机械映射：`status` 五态直映、`steps`/`attachments`/`labels` 同构、`caseId → testCaseId`、`defect → links[type=issue]`，`allure generate` 即出静态报告。
 - **视频回放定位**：`result.video.startMs + step.videoOffsetMs`，渲染器直接 seek 到出错瞬间。
 - **本地人读**：`npx easywork-e2e-report <run目录>` 生成 `report.html`（easywork-mcp bin）。附件（截图/视频/日志）一律相对路径引用、不内联 base64——HTML 本体保持 AI 可读（agent/LLM 直接读文件时上下文干净），打开需 attachments/ 在同目录；`summary.md` 为纯文本摘要。e2e 平台建成前以 run 目录为标准交付物，建成后直接消费 `report.json`。

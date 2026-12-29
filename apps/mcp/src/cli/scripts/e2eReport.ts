@@ -48,6 +48,7 @@ interface CaseResult {
 interface ReportDoc {
   version?: number
   runId?: string
+  origin?: string
   title?: string
   runner?: { kind?: string; name?: string }
   engine?: { type?: string }
@@ -282,6 +283,7 @@ function render() {
   const envBits = ['baseUrl', 'gitBranch', 'gitCommit', 'os'].filter((k) => env[k]).map((k) => '<div><div class="k">' + ({ baseUrl: '环境', gitBranch: '分支', gitCommit: 'Commit', os: 'OS' }[k]) + '</div><div class="v">' + esc(String(env[k]).slice(0, 12) === String(env[k]) ? env[k] : String(env[k]).slice(0, 12)) + (String(env[k]).length > 12 ? '…' : '') + '</div></div>').join('')
   const meta = [
     doc.runId ? '<div><div class="k">Run ID</div><div class="v">' + esc(doc.runId) + '</div></div>' : '',
+    doc.origin === 'ad-hoc' ? '<div><div class="k">来源</div><div class="v">ad-hoc 验证</div></div>' : '',
     doc.engine && doc.engine.type ? '<div><div class="k">引擎</div><div class="v">' + esc(doc.engine.type) + '</div></div>' : '',
     doc.runner ? '<div><div class="k">执行者</div><div class="v">' + esc([doc.runner.kind, doc.runner.name].filter(Boolean).join(' / ')) + '</div></div>' : '',
     doc.testplan ? '<div><div class="k">测试计划</div><div class="v">' + esc([doc.testplan.projectId, doc.testplan.name].filter(Boolean).join(' · ')) + '</div></div>' : '',

@@ -15,14 +15,14 @@
 
 每个 SKILL.md 的 `metadata.required-tools` 声明该场景依赖的全部工具。实现方必须以同名工具注册进 MCP `tools/list`，且关键入参语义满足下表（工具前缀：`tb_` Teambition、`gl_` GitLab、`figma_` Figma、`dingtalk_` 钉钉、`review_` 门禁、`deploy_` 运维）：
 
-| 场景              | required-tools 摘要                    | 关键语义                                                                                                                                                                              |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| mr-flow           | 评审人选定、MR 创建/讨论、TB 留痕/流转 | MR 标题含全部关联短编号；`tb_add_task_comment` 的 `mentionUserIds` 传 Teambition userId；返回 `web_url`/`iid`/`source_branch`/`assignee.name`                                         |
-| commit-gate       | `review_check_report`                  | 只校验入参报告；`stagedFiles` 与 `report` 显式传入；前端项目需 tdd 证据或豁免                                                                                                         |
-| batch-defect-fix  | 项目/迭代/任务圈选 + MR + 留痕/回写    | `tb_query_tasks` 接受 TQL（sprintId/sfcId/isDone）+ `onlyMine` + `statuses`（中文流程节点名精确过滤）；返回自带 `tbId` 与 `statusFilter` 报告                                         |
-| testplan          | 测试计划/用例查询回写                  | `tb_get_testplan_cases` 支持翻页与 module/statuses/executorId/caseIds 过滤；`tb_link_testcase_defect` 未开通原生关联时降级并在返回值标明；执行产物按 `testplan/REPORT_SCHEMA.md` 落盘 |
-| figma-route       | 判型/转码/规格/导图                    | `figma_analyze` 返回原型/设计稿判型；`figma_to_code` 返回 IR + 画板拆分                                                                                                               |
-| artifact-download | 附件直链/图片导出                      | 返回 URL 或 base64，落盘由宿主 agent 完成                                                                                                                                             |
+| 场景              | required-tools 摘要                    | 关键语义                                                                                                                                                                                                                                                       |
+| ----------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| mr-flow           | 评审人选定、MR 创建/讨论、TB 留痕/流转 | MR 标题含全部关联短编号；`tb_add_task_comment` 的 `mentionUserIds` 传 Teambition userId；返回 `web_url`/`iid`/`source_branch`/`assignee.name`                                                                                                                  |
+| commit-gate       | `review_check_report`                  | 只校验入参报告；`stagedFiles` 与 `report` 显式传入；前端项目需 tdd 证据或豁免                                                                                                                                                                                  |
+| batch-defect-fix  | 项目/迭代/任务圈选 + MR + 留痕/回写    | `tb_query_tasks` 接受 TQL（sprintId/sfcId/isDone）+ `onlyMine` + `statuses`（中文流程节点名精确过滤）；返回自带 `tbId` 与 `statusFilter` 报告                                                                                                                  |
+| testplan          | 测试计划回归 + ad-hoc 验证             | `tb_get_testplan_cases` 支持翻页与 module/statuses/executorId/caseIds 过滤；`tb_link_testcase_defect` 未开通原生关联时降级并在返回值标明；ad-hoc 验证（bug 修复核验）无需 TB 测试计划上下文，报告 `origin=ad-hoc`；执行产物按 `testplan/REPORT_SCHEMA.md` 落盘 |
+| figma-route       | 判型/转码/规格/导图                    | `figma_analyze` 返回原型/设计稿判型；`figma_to_code` 返回 IR + 画板拆分                                                                                                                                                                                        |
+| artifact-download | 附件直链/图片导出                      | 返回 URL 或 base64，落盘由宿主 agent 完成                                                                                                                                                                                                                      |
 
 ### 2. 产物路径（约定内）
 
