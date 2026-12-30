@@ -33,7 +33,7 @@ const t = {
       '还没有入库的 run。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
     quality: 'Flaky 与归因',
     qualitySub: '跨 run 状态漂移或单 run 重跑命中的用例（flaky 候选）；失败按 bug / 环境 / 用例债归因计数。',
-    thRuns: ['Run', '时间', '来源', '用例', '状态', '时长'],
+    thRuns: ['Run', '时间', '来源', '用例', '状态', '时长', '上报人'],
     thFlaky: ['Case', 'runs', 'failed runs', '状态数'],
     thDetail: ['Case', '标题', '结果', '归因', '缺陷'],
     noFlaky: '无 flaky 信号',
@@ -55,6 +55,7 @@ const t = {
     loading: '载入中…',
     detailFail: '该 run 详情载入失败',
     branch: '分支',
+    by: '上报人',
     caption:
       '数据来源：各项目 agent 经 e2e_upload_report 上报至 easywork 管理台 · schema 见 skills/testplan/REPORT_SCHEMA.md · 匿名视图仅含 public run',
   },
@@ -79,7 +80,7 @@ const t = {
     quality: 'Flaky & attribution',
     qualitySub:
       'Cases whose status drifts across runs or that hit retries (flaky suspects); failures counted by bug / environment / test debt.',
-    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Duration'],
+    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Duration', 'Uploader'],
     thFlaky: ['Case', 'runs', 'failed runs', 'statuses'],
     thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect'],
     noFlaky: 'No flaky signals',
@@ -101,6 +102,7 @@ const t = {
     loading: 'Loading…',
     detailFail: 'Failed to load run detail',
     branch: 'branch',
+    by: 'uploader',
     caption:
       'Source: agents upload via e2e_upload_report to the easywork console · schema: skills/testplan/REPORT_SCHEMA.md · anonymous view = public runs only',
   },
@@ -218,6 +220,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
       const d = new Date(iso)
       return isNaN(d) ? esc(iso) : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
     }
+    const uploaderLabel = (u) => (u && (u.nick || u.unionId) ? esc(u.nick || u.unionId) : '—')
     const dots = (r) =>
       ['passed', 'failed', 'broken', 'skipped']
         .map((k) => `<span class="sdot" style="background:${STATUS_COLOR[k]}" title="${T.status[k]} ${r[k]}"></span><span class="num">${r[k]}</span>`)
@@ -260,6 +263,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
                   <td class="num">${r.total}</td>
                   <td>${dots(r)}</td>
                   <td class="num">${Math.round(r.durationMs / 1000)}s</td>
+                  <td>${uploaderLabel(r.uploader)}</td>
                   <td><span class="pill ${r.visibility === 'public' ? 'pub' : ''}">${esc(r.visibility)}</span> <span class="chev">›</span></td>
                 </tr>`,
               )
@@ -286,7 +290,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
       const runId = tr.getAttribute('data-run')
       const loading = document.createElement('tr')
       loading.className = 'detail'
-      loading.innerHTML = `<td colspan="7"><div class="empty">${esc(T.loading)}</div></td>`
+      loading.innerHTML = `<td colspan="8"><div class="empty">${esc(T.loading)}</div></td>`
       tr.after(loading)
       try {
         const res = await fetch(`${CONSOLE}/api/e2e/runs/${encodeURIComponent(runId)}`)
@@ -306,10 +310,10 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         const atts = (attachments || [])
           .map((a) => `<a class="att" href="${CONSOLE}/files/${encodeURIComponent(run.runId)}/${a.path.split('/').map(encodeURIComponent).join('/')}" target="_blank" rel="noopener">${esc(a.path)}</a>`)
           .join('')
-        loading.innerHTML = `<td colspan="7"><div class="panel" style="box-shadow:none;border:1px solid #26272b">
+        loading.innerHTML = `<td colspan="8"><div class="panel" style="box-shadow:none;border:1px solid #26272b">
           <div class="panel-body" style="padding:14px 16px">
             <div class="issue-id mono" style="font-size:12px">${esc(run.runId)} <span class="status-pill">${esc(run.title || '')}</span></div>
-            <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')}</div>
+            <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')} · ${esc(T.by)} ${uploaderLabel(run.uploader)}</div>
             <table class="rt"><thead><tr>${T.thDetail.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
             ${atts ? `<div style="margin-top:10px">${atts}</div>` : ''}
           </div></div></td>`

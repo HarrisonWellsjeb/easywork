@@ -11,9 +11,27 @@ import { createHubStore, attachmentDir, type HubStore } from './store'
 import { parseVisibility, RUN_ID_RE, validateE2eReport } from './validate'
 import { createLog, type Logger } from './util/log'
 
+/** 钉钉用户身份（/contact/users/me 校验成功后的结果）。 */
+export interface DingtalkMe {
+  unionId: string
+  nick: string
+}
+
 export interface ConsoleDeps {
   store?: HubStore
   log?: Logger
+  /** 校验上报人钉钉 token → 用户身份；返回 null = token 无效。缺省直调钉钉官方 API */
+  dingtalkMe?: (token: string) => Promise<DingtalkMe | null>
+}
+
+/** 用钉钉用户 accessToken 调官方 /contact/users/me（与 MCP login-dingtalk 同款调用）。 */
+const dingtalkMeDefault = async (token: string): Promise<DingtalkMe | null> => {
+  const res = await fetch('https://api.dingtalk.com/v1.0/contact/users/me', {
+    headers: { 'x-acs-dingtalk-access-token': token },
+  })
+  if (!res.ok) return null
+  const me = (await res.json()) as { nick?: unknown; unionId?: unknown }
+  return { nick: String(me['nick'] ?? ''), unionId: String(me['unionId'] ?? '') }
 }
 
 /** 逐字相等且恒时比较（长度不匹配直接 false，长度本身不敏感）。 */
@@ -32,6 +50,7 @@ const safeEqual = (a: string, b: string): boolean => {
 export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyInstance => {
   const log = deps.log || createLog()
   const store = deps.store || createHubStore(resolve(config.dataDir, 'console.db'))
+  const dingtalkMe = deps.dingtalkMe || dingtalkMeDefault
 
   const app = Fastify({ logger: false, bodyLimit: 32 * 1024 * 1024 })
   app.register(multipart, {
@@ -162,7 +181,17 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
       if (!check.ok) {
         return reply.code(400).send({ error: 'report.json 不满足 schema v1', errors: check.errors })
       }
-      const r = store.upsertRun(check.doc, vis)
+      // 上报人身份（可选增强）：带 x-e2e-uploader-token（钉钉用户 accessToken）则强校验入库，
+      // 无效 403 拒绝（防伪造 nick）；不带则匿名上报
+      const uploaderToken = req.headers['x-e2e-uploader-token']
+      let uploader: DingtalkMe | null = null
+      if (typeof uploaderToken === 'string' && uploaderToken) {
+        uploader = await dingtalkMe(uploaderToken)
+        if (!uploader) {
+          return reply.code(403).send({ error: '上报人钉钉 token 无效（x-e2e-uploader-token）' })
+        }
+      }
+      const r = store.upsertRun(check.doc, vis, uploader)
       log.info('e2e run upserted', { runId: r.runId, created: r.created, results: r.results })
       return r
     },

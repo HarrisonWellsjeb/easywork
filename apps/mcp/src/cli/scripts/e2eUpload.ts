@@ -19,6 +19,8 @@ export interface UploadOptions {
   token: string
   /** 公开性：public = 该 run 对公网追踪展示开放；缺省 internal */
   visibility?: 'internal' | 'public'
+  /** 上报人钉钉 accessToken（登录态 dingtalk 段）：管理台调钉钉 /contact/users/me 校验后记为 uploader；缺省匿名 */
+  uploaderToken?: string
 }
 
 export interface UploadResult {
@@ -67,7 +69,11 @@ export async function uploadRun(runDir: string, opts: UploadOptions): Promise<Up
     `${base}/api/e2e/runs${opts.visibility ? `?visibility=${opts.visibility}` : ''}`,
     {
       method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        ...(opts.uploaderToken ? { 'x-e2e-uploader-token': opts.uploaderToken } : {}),
+      },
       body: readFileSync(reportPath),
     },
   )

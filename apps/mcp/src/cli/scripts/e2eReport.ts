@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { uploadRun } from './e2eUpload'
+import { readUserTokenFile } from '@easywork/shared'
 
 interface StepResult {
   index?: number
@@ -387,7 +388,19 @@ if (isEntry) {
       process.exit(1)
     }
     console.error(`>> 上报 ${resolve(runDirArg)} → ${baseUrl}`)
-    const result = await uploadRun(resolve(runDirArg), { baseUrl, token, visibility })
+    const dingtalk = (readUserTokenFile() ?? {})['dingtalk'] as
+      { accessToken?: unknown } | undefined
+    const uploaderToken =
+      typeof dingtalk?.['accessToken'] === 'string' && dingtalk['accessToken']
+        ? dingtalk['accessToken']
+        : undefined
+    if (uploaderToken) console.error('>> 附上报人钉钉身份（登录态）')
+    const result = await uploadRun(resolve(runDirArg), {
+      baseUrl,
+      token,
+      visibility,
+      uploaderToken,
+    })
     console.log(JSON.stringify(result)) // stdout 只输出结果，交付脚本消费
   } else {
     const [runDirArg, outArg] = argv

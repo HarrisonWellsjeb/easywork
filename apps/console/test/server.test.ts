@@ -10,7 +10,10 @@ import { loadHubConfig, type HubConfig } from '../src/config'
 import type { E2eReportDoc } from '../src/validate'
 
 /** 独立临时数据目录 + 可调配置，构建被测 app（store 真实现，落盘隔离）。 */
-const buildApp = (opts: { uploadToken?: string; maxAttachmentMb?: number } = {}) => {
+const buildApp = (
+  opts: { uploadToken?: string; maxAttachmentMb?: number } = {},
+  dingtalkMe?: (token: string) => Promise<{ unionId: string; nick: string } | null>,
+) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'console-app-'))
   const config: HubConfig = {
     ...loadHubConfig({}),
@@ -20,7 +23,7 @@ const buildApp = (opts: { uploadToken?: string; maxAttachmentMb?: number } = {})
     maxAttachmentMb: opts.maxAttachmentMb ?? 200,
   }
   const store = createHubStore(join(dataDir, 'console.db'))
-  const app = buildServer(config, { store })
+  const app = buildServer(config, { store, ...(dingtalkMe ? { dingtalkMe } : {}) })
   return { app, store, dataDir }
 }
 
@@ -134,6 +137,44 @@ test('非法报告 400 带逐条 errors；非法 visibility 400', async () => {
     body: report('20261228-143025-cccc'),
   })
   assert.equal(badVis.statusCode, 400)
+  await app.close()
+  store.close()
+})
+
+test('上报人身份：钉钉 token 校验入库 / 无效 403 / 不带匿名', async () => {
+  const { app, store } = buildApp({ uploadToken: 'sec1' }, async (token) =>
+    token === 'good' ? { unionId: 'u1', nick: ' Wells' } : null,
+  )
+  const headers = { authorization: 'Bearer sec1' }
+  const runId = '20261229-143025-gggg'
+
+  const ok = await app.inject({
+    method: 'POST',
+    url: '/api/e2e/runs',
+    headers: { ...headers, 'x-e2e-uploader-token': 'good' },
+    body: report(runId),
+  })
+  assert.equal(ok.statusCode, 200)
+  const run = store.getRun(runId)
+  assert.deepEqual(run?.uploader, { unionId: 'u1', nick: ' Wells' })
+
+  const bad = await app.inject({
+    method: 'POST',
+    url: '/api/e2e/runs',
+    headers: { ...headers, 'x-e2e-uploader-token': 'forged' },
+    body: report('20261229-143025-hhhh'),
+  })
+  assert.equal(bad.statusCode, 403)
+  assert.equal(store.getRun('20261229-143025-hhhh'), null)
+
+  const anon = await app.inject({
+    method: 'POST',
+    url: '/api/e2e/runs',
+    headers,
+    body: report('20261229-143025-iiii'),
+  })
+  assert.equal(anon.statusCode, 200)
+  assert.equal(store.getRun('20261229-143025-iiii')?.uploader, null)
   await app.close()
   store.close()
 })

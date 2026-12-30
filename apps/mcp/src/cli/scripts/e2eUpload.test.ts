@@ -11,6 +11,25 @@ const opts = (over: Partial<UploadOptions> = {}): UploadOptions => ({
   ...over,
 })
 
+test('带 uploaderToken 时附加 x-e2e-uploader-token 头', async () => {
+  const runDir = tmpRun()
+  const calls: RequestInit[] = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+    calls.push(init ?? {})
+    return new Response('{"runId":"r","created":true,"results":0}', { status: 200 })
+  }) as typeof fetch
+  try {
+    await uploadRun(runDir, opts({ uploaderToken: 'dtok' }))
+    const runHeaders = calls[0]!.headers as Record<string, string>
+    assert.equal(runHeaders['x-e2e-uploader-token'], 'dtok')
+    const attHeaders = calls[1]!.headers as Record<string, string>
+    assert.equal(attHeaders['x-e2e-uploader-token'], undefined) // 附件请求不带
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
 /** 建 tmp run 目录：report.json + attachments/（含子目录文件）。 */
 const tmpRun = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'upload-run-'))

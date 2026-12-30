@@ -23,6 +23,8 @@ export interface RunSummary {
   broken: number
   skipped: number
   visibility: Visibility
+  /** 上报人（钉钉校验后的 {unionId, nick}）；null = 匿名上报 */
+  uploader: { unionId: string; nick: string } | null
   uploadedAt: string
 }
 
@@ -63,6 +65,7 @@ CREATE TABLE IF NOT EXISTS runs (
   broken INTEGER NOT NULL,
   skipped INTEGER NOT NULL,
   visibility TEXT NOT NULL DEFAULT 'internal',
+  uploader TEXT,
   report TEXT NOT NULL,
   uploaded_at TEXT NOT NULL,
   updated_at TEXT
@@ -116,14 +119,27 @@ interface RunUpsertCols {
   durationMs: number
   summary: E2eReportDoc['summary']
   visibility: Visibility
+  /** 上报人身份（钉钉校验后的 JSON 串 {nick, unionId}）；null = 匿名上报 */
+  uploader: string | null
   report: string
 }
 
 const RUN_COLS = `run_id, origin, title, runner_kind, runner_name, engine, testplan_id,
   testplan_project_id, env_base_url, git_branch, git_commit, started_at, finished_at,
-  duration_ms, total, passed, failed, broken, skipped, visibility, report, uploaded_at, updated_at`
+  duration_ms, total, passed, failed, broken, skipped, visibility, uploader, report, uploaded_at, updated_at`
 
 /** 行对象 → RunSummary/RunRow（snake_case 列 → camelCase 字段）。 */
+const parseUploader = (raw: unknown): { unionId: string; nick: string } | null => {
+  if (typeof raw !== 'string' || !raw) return null
+  try {
+    const v = JSON.parse(raw) as { unionId?: unknown; nick?: unknown }
+    if (typeof v !== 'object' || v === null) return null
+    return { unionId: String(v['unionId'] ?? ''), nick: String(v['nick'] ?? '') }
+  } catch {
+    return null
+  }
+}
+
 const mapRun = (row: Record<string, unknown>): RunRow => ({
   runId: String(row['run_id']),
   origin: (row['origin'] as string) ?? 'testplan',
@@ -142,6 +158,7 @@ const mapRun = (row: Record<string, unknown>): RunRow => ({
   broken: Number(row['broken']),
   skipped: Number(row['skipped']),
   visibility: row['visibility'] as Visibility,
+  uploader: parseUploader(row['uploader']),
   report: String(row['report']),
   uploadedAt: String(row['uploaded_at']),
   updatedAt: (row['updated_at'] as string) ?? '',
@@ -181,6 +198,7 @@ export interface HubStore {
   upsertRun: (
     doc: E2eReportDoc,
     visibility?: Visibility,
+    uploader?: { unionId: string; nick: string } | null,
   ) => { runId: string; created: boolean; results: number }
   getRun: (runId: string) => RunRow | null
   listRuns: (opts?: { limit?: number; origin?: string; visibility?: Visibility }) => RunSummary[]
@@ -210,7 +228,7 @@ export const createHubStore = (dbFile: string): HubStore => {
 
   const upsertRunStmt = db.prepare(
     `INSERT INTO runs (${RUN_COLS}) VALUES
-     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(run_id) DO UPDATE SET
        origin=excluded.origin, title=excluded.title, runner_kind=excluded.runner_kind,
        runner_name=excluded.runner_name, engine=excluded.engine, testplan_id=excluded.testplan_id,
@@ -219,7 +237,7 @@ export const createHubStore = (dbFile: string): HubStore => {
        started_at=excluded.started_at, finished_at=excluded.finished_at,
        duration_ms=excluded.duration_ms, total=excluded.total, passed=excluded.passed,
        failed=excluded.failed, broken=excluded.broken, skipped=excluded.skipped,
-       visibility=excluded.visibility, report=excluded.report, updated_at=excluded.updated_at`,
+       visibility=excluded.visibility, uploader=excluded.uploader, report=excluded.report, updated_at=excluded.updated_at`,
   )
   const getRunStmt = db.prepare(`SELECT * FROM runs WHERE run_id = ?`)
   const delResultsStmt = db.prepare(`DELETE FROM results WHERE run_pk = ?`)
@@ -256,10 +274,13 @@ export const createHubStore = (dbFile: string): HubStore => {
   }
 
   return {
-    upsertRun(doc, visibility) {
+    upsertRun(doc, visibility, uploader) {
       const existing = getRunStmt.get(doc.runId) as Record<string, unknown> | undefined
       const vis: Visibility =
         visibility ?? (existing ? (existing['visibility'] as Visibility) : 'internal')
+      // uploader 语义与 visibility 一致：显式传参覆盖（含显式 null 清空），缺省保留原值
+      const uploaderJson =
+        uploader === undefined ? undefined : uploader ? JSON.stringify(uploader) : null
       const c: RunUpsertCols = {
         runId: doc.runId,
         origin: doc.origin ?? 'testplan',
@@ -277,6 +298,12 @@ export const createHubStore = (dbFile: string): HubStore => {
         durationMs: doc.durationMs,
         summary: doc.summary,
         visibility: vis,
+        uploader:
+          uploaderJson !== undefined
+            ? uploaderJson
+            : existing
+              ? (existing['uploader'] as string | null)
+              : null,
         report: JSON.stringify(doc),
       }
       upsertRunStmt.run(
@@ -300,6 +327,7 @@ export const createHubStore = (dbFile: string): HubStore => {
         c.summary.broken,
         c.summary.skipped,
         c.visibility,
+        c.uploader,
         c.report,
         existing ? String(existing['uploaded_at']) : new Date().toISOString(),
         existing ? new Date().toISOString() : null,

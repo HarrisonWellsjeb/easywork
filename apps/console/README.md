@@ -12,14 +12,14 @@ easywork 研发管理台服务端。功能域按路由隔离平铺（`/api/e2e/*
 
 ## 配置（纯 env）
 
-| 变量                    | 默认         | 说明                                                                               |
-| ----------------------- | ------------ | ---------------------------------------------------------------------------------- |
-| `PORT`                  | 3100         | 监听端口                                                                           |
-| `E2E_UPLOAD_TOKEN`      | —            | 上报鉴权 Bearer token；未配置时上报端点 503 禁用（读端不受影响，token 可随时撤销） |
-| `E2E_DATA_DIR`          | `<app>/data` | 数据目录（console.db + attachments/）                                              |
-| `E2E_PUBLIC_READ` | false | true 时开放匿名读（只放行 visibility=public）；**默认 false = 纯内网部署，读接口一律要 token**。当前部署决策：先不开公网 |
-| `E2E_CORS_ORIGINS`      | 空           | 逗号分隔允许来源（site 域名），空 = 不输出 CORS 头（M3 接入 site 时配置）          |
-| `E2E_MAX_ATTACHMENT_MB` | 200          | 单附件大小上限                                                                     |
+| 变量                    | 默认         | 说明                                                                                                                     |
+| ----------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `PORT`                  | 3100         | 监听端口                                                                                                                 |
+| `E2E_UPLOAD_TOKEN`      | —            | 上报鉴权 Bearer token；未配置时上报端点 503 禁用（读端不受影响，token 可随时撤销）                                       |
+| `E2E_DATA_DIR`          | `<app>/data` | 数据目录（console.db + attachments/）                                                                                    |
+| `E2E_PUBLIC_READ`       | false        | true 时开放匿名读（只放行 visibility=public）；**默认 false = 纯内网部署，读接口一律要 token**。当前部署决策：先不开公网 |
+| `E2E_CORS_ORIGINS`      | 空           | 逗号分隔允许来源（site 域名），空 = 不输出 CORS 头（M3 接入 site 时配置）                                                |
+| `E2E_MAX_ATTACHMENT_MB` | 200          | 单附件大小上限                                                                                                           |
 
 ## 上报协议
 

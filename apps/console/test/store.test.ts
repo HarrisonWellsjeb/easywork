@@ -103,6 +103,19 @@ test('listRuns 按 started_at 倒序 + origin/visibility 过滤 + limit', () => 
   store.close()
 })
 
+test('uploader：显式覆盖 / 缺省保留 / null 清空', () => {
+  const { store } = tmpDb()
+  store.upsertRun(doc('20261229-143025-jjjj'), 'internal', { unionId: 'u1', nick: 'wells' })
+  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, { unionId: 'u1', nick: 'wells' })
+
+  store.upsertRun(doc('20261229-143025-jjjj'))
+  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, { unionId: 'u1', nick: 'wells' })
+
+  store.upsertRun(doc('20261229-143025-jjjj'), 'internal', null)
+  assert.equal(store.getRun('20261229-143025-jjjj')?.uploader, null)
+  store.close()
+})
+
 test('附件账目幂等（同路径覆盖）', () => {
   const { store } = tmpDb()
   store.recordAttachment('20261228-143025-dddd', 'attachments/a.png', 100, 'image/png')
