@@ -15,6 +15,8 @@ import { createLog, type Logger } from './util/log'
 export interface DingtalkMe {
   unionId: string
   nick: string
+  /** 钉钉头像 URL；接口未返回时为空串（展示端降级首字符） */
+  avatarUrl: string
 }
 
 export interface ConsoleDeps {
@@ -30,8 +32,12 @@ const dingtalkMeDefault = async (token: string): Promise<DingtalkMe | null> => {
     headers: { 'x-acs-dingtalk-access-token': token },
   })
   if (!res.ok) return null
-  const me = (await res.json()) as { nick?: unknown; unionId?: unknown }
-  return { nick: String(me['nick'] ?? ''), unionId: String(me['unionId'] ?? '') }
+  const me = (await res.json()) as { nick?: unknown; unionId?: unknown; avatarUrl?: unknown }
+  return {
+    nick: String(me['nick'] ?? ''),
+    unionId: String(me['unionId'] ?? ''),
+    avatarUrl: String(me['avatarUrl'] ?? ''),
+  }
 }
 
 /** 逐字相等且恒时比较（长度不匹配直接 false，长度本身不敏感）。 */

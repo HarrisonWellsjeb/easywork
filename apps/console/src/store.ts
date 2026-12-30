@@ -23,8 +23,8 @@ export interface RunSummary {
   broken: number
   skipped: number
   visibility: Visibility
-  /** 上报人（钉钉校验后的 {unionId, nick}）；null = 匿名上报 */
-  uploader: { unionId: string; nick: string } | null
+  /** 上报人（钉钉校验后的 {unionId, nick, avatarUrl}）；null = 匿名上报 */
+  uploader: { unionId: string; nick: string; avatarUrl: string } | null
   uploadedAt: string
 }
 
@@ -129,12 +129,18 @@ const RUN_COLS = `run_id, origin, title, runner_kind, runner_name, engine, testp
   duration_ms, total, passed, failed, broken, skipped, visibility, uploader, report, uploaded_at, updated_at`
 
 /** 行对象 → RunSummary/RunRow（snake_case 列 → camelCase 字段）。 */
-const parseUploader = (raw: unknown): { unionId: string; nick: string } | null => {
+const parseUploader = (
+  raw: unknown,
+): { unionId: string; nick: string; avatarUrl: string } | null => {
   if (typeof raw !== 'string' || !raw) return null
   try {
-    const v = JSON.parse(raw) as { unionId?: unknown; nick?: unknown }
+    const v = JSON.parse(raw) as Record<string, unknown>
     if (typeof v !== 'object' || v === null) return null
-    return { unionId: String(v['unionId'] ?? ''), nick: String(v['nick'] ?? '') }
+    return {
+      unionId: String(v['unionId'] ?? ''),
+      nick: String(v['nick'] ?? ''),
+      avatarUrl: String(v['avatarUrl'] ?? ''),
+    }
   } catch {
     return null
   }
@@ -198,7 +204,7 @@ export interface HubStore {
   upsertRun: (
     doc: E2eReportDoc,
     visibility?: Visibility,
-    uploader?: { unionId: string; nick: string } | null,
+    uploader?: { unionId: string; nick: string; avatarUrl: string } | null,
   ) => { runId: string; created: boolean; results: number }
   getRun: (runId: string) => RunRow | null
   listRuns: (opts?: { limit?: number; origin?: string; visibility?: Visibility }) => RunSummary[]

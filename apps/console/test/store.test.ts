@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { createHubStore, type HubStore } from '../src/store'
 import type { E2eReportDoc } from '../src/validate'
 
@@ -103,17 +104,55 @@ test('listRuns 按 started_at 倒序 + origin/visibility 过滤 + limit', () => 
   store.close()
 })
 
-test('uploader：显式覆盖 / 缺省保留 / null 清空', () => {
+test('uploader：显式覆盖 / 缺省保留 / null 清空 / 旧数据无 avatarUrl 兼容', () => {
   const { store } = tmpDb()
-  store.upsertRun(doc('20261229-143025-jjjj'), 'internal', { unionId: 'u1', nick: 'wells' })
-  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, { unionId: 'u1', nick: 'wells' })
+  store.upsertRun(doc('20261229-143025-jjjj'), 'internal', {
+    unionId: 'u1',
+    nick: 'wells',
+    avatarUrl: 'https://a.example/w.png',
+  })
+  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, {
+    unionId: 'u1',
+    nick: 'wells',
+    avatarUrl: 'https://a.example/w.png',
+  })
 
   store.upsertRun(doc('20261229-143025-jjjj'))
-  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, { unionId: 'u1', nick: 'wells' })
+  assert.deepEqual(store.getRun('20261229-143025-jjjj')?.uploader, {
+    unionId: 'u1',
+    nick: 'wells',
+    avatarUrl: 'https://a.example/w.png',
+  })
 
   store.upsertRun(doc('20261229-143025-jjjj'), 'internal', null)
   assert.equal(store.getRun('20261229-143025-jjjj')?.uploader, null)
   store.close()
+})
+
+test('uploader 旧数据（无 avatarUrl 字段）解析兼容', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'console-db-'))
+  const dbFile = join(dir, 'console.db')
+  const store = createHubStore(dbFile)
+  store.upsertRun(doc('20261229-143025-kkkk'), 'internal', {
+    unionId: 'u2',
+    nick: 'old',
+    avatarUrl: '',
+  })
+  store.close()
+  // 模拟存量库：绕过应用层直接把 uploader 改写为旧格式 JSON（无 avatarUrl 字段）
+  const raw = new DatabaseSync(dbFile)
+  raw
+    .prepare(`UPDATE runs SET uploader = ? WHERE run_id = ?`)
+    .run('{"unionId":"u2","nick":"old"}', '20261229-143025-kkkk')
+  raw.close()
+
+  const reopened = createHubStore(dbFile)
+  assert.deepEqual(reopened.getRun('20261229-143025-kkkk')?.uploader, {
+    unionId: 'u2',
+    nick: 'old',
+    avatarUrl: '',
+  })
+  reopened.close()
 })
 
 test('附件账目幂等（同路径覆盖）', () => {
