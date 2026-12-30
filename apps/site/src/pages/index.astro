@@ -152,24 +152,19 @@ import CodeBlock from '../components/CodeBlock.astro'
         <div class="step">
           <div class="no">02</div>
           <h3>注册到你的宿主</h3>
-          <p>优先用宿主标准 CLI 注册，bin 绝对路径写进宿主配置。</p>
+          <p>用宿主标准 CLI 注册，bin 绝对路径写进宿主配置。</p>
           <CodeBlock
-            code={'# Claude Code\n$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
+            code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="已复制 ✓"
           />
-          <div class="hosts">
-            <span class="chip"><b>Claude Code</b></span>
-            <a class="chip" href="/docs/#hosts">Codex</a>
-            <a class="chip" href="/docs/#hosts">Cursor</a>
-            <a class="chip" href="/docs/#hosts">opencode</a>
-            <a class="chip" href="/docs/#hosts">全部配置 →</a>
-          </div>
+          <p class="step-more alt-hosts">其他宿主：<a href="/docs/#hosts">Codex</a> · <a href="/docs/#hosts">Cursor</a> · <a href="/docs/#hosts">opencode</a> · <a href="/docs/#hosts">全部配置</a></p>
         </div>
         <div class="step">
           <div class="no">03</div>
           <h3>让 agent 登录各平台</h3>
-          <p>agent 调 login 工具 → 浏览器 OAuth 授权 → token 落盘自动刷新。</p>
+          <p>agent 调 login 工具，浏览器 OAuth 授权后 token 落盘、自动刷新。</p>
           <CodeBlock code={'$ agent 调用 tb_login\n✓ 登录成功 · gitlab / figma / dingtalk 同理'} copied="已复制 ✓" />
+          <p class="step-more"><a href="/docs/#login">各平台登录详情 →</a></p>
         </div>
       </div>
     </div>
@@ -329,11 +324,6 @@ import CodeBlock from '../components/CodeBlock.astro'
   </section>
 
   <style is:global>
-    /* 三步接入的次要链接 */
-    .step-more { margin: 10px 0 0; font-size: 13px; }
-    .step-more a { color: #0071e3; text-decoration: none; }
-    .step-more a:hover { text-decoration: underline; }
-
     /* Claude Code 终端场景（orchestration 区） */
     .term { max-width: 880px; margin: 0 auto; }
     .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: var(--panel-ink); }

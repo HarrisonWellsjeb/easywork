@@ -155,22 +155,17 @@ import CodeBlock from '../../components/CodeBlock.astro'
           <h3>Register with your host</h3>
           <p>Use each host's standard CLI so the binary path is absolute.</p>
           <CodeBlock
-            code={'# Claude Code\n$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
+            code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="Copied ✓"
           />
-          <div class="hosts">
-            <span class="chip"><b>Claude Code</b></span>
-            <a class="chip" href="/en/docs/#hosts">Codex</a>
-            <a class="chip" href="/en/docs/#hosts">Cursor</a>
-            <a class="chip" href="/en/docs/#hosts">opencode</a>
-            <a class="chip" href="/en/docs/#hosts">All configs →</a>
-          </div>
+          <p class="step-more alt-hosts">Other hosts: <a href="/en/docs/#hosts">Codex</a> · <a href="/en/docs/#hosts">Cursor</a> · <a href="/en/docs/#hosts">opencode</a> · <a href="/en/docs/#hosts">All configs</a></p>
         </div>
         <div class="step">
           <div class="no">03</div>
           <h3>Let the agent sign in</h3>
-          <p>The agent calls a login tool → browser OAuth → token saved and refreshed.</p>
+          <p>The agent calls a login tool; browser OAuth, then the token is saved and refreshed.</p>
           <CodeBlock code={'$ agent calls tb_login\n✓ Signed in · gitlab / figma / dingtalk likewise'} copied="Copied ✓" />
+          <p class="step-more"><a href="/en/docs/#login">Per-platform sign-in details →</a></p>
         </div>
       </div>
     </div>
@@ -330,10 +325,6 @@ import CodeBlock from '../../components/CodeBlock.astro'
   </section>
 
   <style is:global>
-    .step-more { margin: 10px 0 0; font-size: 13px; }
-    .step-more a { color: #0071e3; text-decoration: none; }
-    .step-more a:hover { text-decoration: underline; }
-
     .term { max-width: 880px; margin: 0 auto; }
     .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: var(--panel-ink); }
     .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-line); }

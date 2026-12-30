@@ -665,38 +665,75 @@ a:focus-visible,
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 40px;
+  gap: 16px;
+  align-items: stretch;
+  margin-top: 44px;
+  text-align: left;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 24px 24px 20px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .step .no {
-  font-size: 60px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: rgba(0, 0, 0, 0.1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--accent);
   line-height: 1;
 }
 
 .step h3 {
-  margin: 18px 0 8px;
-  font-size: 19px;
+  margin: 14px 0 0;
+  font-size: 16px;
   letter-spacing: -0.01em;
 }
 
-.step p {
-  margin: 0;
-  font-size: 14.5px;
+.step > p {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
   color: var(--ink-2);
 }
 
-.hosts {
-  margin-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.step .cb {
+  margin: 16px 0 0;
+  align-self: stretch;
 }
 
-.hosts .chip {
-  background: transparent;
+.step-more {
+  margin: auto 0 0;
+  padding-top: 16px;
+  font-size: 13px;
+}
+
+.step-more a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.step-more a:hover {
+  text-decoration: underline;
+}
+
+.step-more.alt-hosts {
+  color: var(--ink-3);
+}
+
+.step-more.alt-hosts a {
+  color: var(--ink-2);
+}
+
+.step-more.alt-hosts a:hover {
+  color: var(--accent);
 }
 
 /* ---------- board + database ---------- */

@@ -65,7 +65,8 @@ const copyText = code
   .cb-copy:hover { color: var(--cb-ink); }
   .cb-copy:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
   .cb-float { position: absolute; top: 8px; right: 8px; z-index: 1; }
-  .cb-pre { margin: 0; padding: 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; }
+  /* 右侧 48px 给悬浮复制按钮留位（cb-float 常态），有 cb-bar 的块右侧多空无碍 */
+  .cb-pre { margin: 0; padding: 13px 52px 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; }
   .cb-pre code { display: block; background: none; padding: 0; font-size: inherit; }
   .cb-pre .cmt { color: var(--ink-3); }
   .cb-pre .cmdline { color: inherit; }
