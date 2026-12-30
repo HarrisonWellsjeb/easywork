@@ -662,57 +662,53 @@ a:focus-visible,
 
 /* ---------- steps ---------- */
 
+/* 开放式三步：无边框，结构靠留白与对齐（Apple 式减法），不用卡片圈内容 */
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  align-items: stretch;
-  margin-top: 44px;
+  gap: 56px;
+  margin-top: 56px;
   text-align: left;
 }
 
-.step {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-lg);
-  padding: 24px 24px 20px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-}
-
-.step .no {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-  line-height: 1;
-}
-
 .step h3 {
-  margin: 14px 0 0;
-  font-size: 16px;
+  margin: 0;
+  font-size: 17px;
   letter-spacing: -0.01em;
 }
 
 .step > p {
-  margin: 8px 0 0;
-  font-size: 13.5px;
+  margin: 10px 0 0;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--ink-2);
 }
 
 .step .cb {
-  margin: 16px 0 0;
-  align-self: stretch;
+  margin: 18px 0 0;
+  border: 0;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.step .cb-copy {
+  border: 0;
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+
+.step .cb:hover .cb-copy,
+.step .cb-copy:focus-visible {
+  opacity: 1;
+}
+
+.step .cb-copy:hover {
+  background: var(--bg-alt);
 }
 
 .step-more {
-  margin: auto 0 0;
-  padding-top: 16px;
-  font-size: 13px;
+  margin: 14px 0 0;
+  font-size: 13.5px;
 }
 
 .step-more a {

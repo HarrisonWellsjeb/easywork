@@ -144,16 +144,14 @@ import CodeBlock from '../../components/CodeBlock.astro'
       </div>
       <div class="steps">
         <div class="step">
-          <div class="no">01</div>
           <h3>Install globally</h3>
-          <p>Node ≥ 20. One-time install; pin versions to upgrade.</p>
+          <p>Node ≥ 20; upgrades pinned.</p>
           <CodeBlock code={'$ npm i -g easywork-mcp'} copied="Copied ✓" />
           <p class="step-more"><a href="/en/docs/#install">npx quick try &amp; sandbox limits →</a></p>
         </div>
         <div class="step">
-          <div class="no">02</div>
           <h3>Register with your host</h3>
-          <p>Use each host's standard CLI so the binary path is absolute.</p>
+          <p>Standard CLI, absolute binary path.</p>
           <CodeBlock
             code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="Copied ✓"
@@ -161,9 +159,8 @@ import CodeBlock from '../../components/CodeBlock.astro'
           <p class="step-more alt-hosts">Other hosts: <a href="/en/docs/#hosts">Codex</a> · <a href="/en/docs/#hosts">Cursor</a> · <a href="/en/docs/#hosts">opencode</a> · <a href="/en/docs/#hosts">All configs</a></p>
         </div>
         <div class="step">
-          <div class="no">03</div>
           <h3>Let the agent sign in</h3>
-          <p>The agent calls a login tool; browser OAuth, then the token is saved and refreshed.</p>
+          <p>Agent calls a login tool; browser OAuth, token saved and refreshed.</p>
           <CodeBlock code={'$ agent calls tb_login\n✓ Signed in · gitlab / figma / dingtalk likewise'} copied="Copied ✓" />
           <p class="step-more"><a href="/en/docs/#login">Per-platform sign-in details →</a></p>
         </div>

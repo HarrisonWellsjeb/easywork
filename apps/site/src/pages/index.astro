@@ -143,16 +143,14 @@ import CodeBlock from '../components/CodeBlock.astro'
       </div>
       <div class="steps">
         <div class="step">
-          <div class="no">01</div>
           <h3>全局安装</h3>
-          <p>Node ≥ 20，一次性联网安装，升级锁版本。</p>
+          <p>Node ≥ 20，升级锁版本。</p>
           <CodeBlock code={'$ npm i -g easywork-mcp'} />
           <p class="step-more"><a href="/docs/#install">npx 免安装试用与 sandbox 限制 →</a></p>
         </div>
         <div class="step">
-          <div class="no">02</div>
-          <h3>注册到你的宿主</h3>
-          <p>用宿主标准 CLI 注册，bin 绝对路径写进宿主配置。</p>
+          <h3>注册到宿主</h3>
+          <p>用宿主标准 CLI，bin 绝对路径写进宿主配置。</p>
           <CodeBlock
             code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="已复制 ✓"
@@ -160,9 +158,8 @@ import CodeBlock from '../components/CodeBlock.astro'
           <p class="step-more alt-hosts">其他宿主：<a href="/docs/#hosts">Codex</a> · <a href="/docs/#hosts">Cursor</a> · <a href="/docs/#hosts">opencode</a> · <a href="/docs/#hosts">全部配置</a></p>
         </div>
         <div class="step">
-          <div class="no">03</div>
-          <h3>让 agent 登录各平台</h3>
-          <p>agent 调 login 工具，浏览器 OAuth 授权后 token 落盘、自动刷新。</p>
+          <h3>让 agent 登录</h3>
+          <p>agent 调 login 工具，浏览器授权，token 落盘自动刷新。</p>
           <CodeBlock code={'$ agent 调用 tb_login\n✓ 登录成功 · gitlab / figma / dingtalk 同理'} copied="已复制 ✓" />
           <p class="step-more"><a href="/docs/#login">各平台登录详情 →</a></p>
         </div>
