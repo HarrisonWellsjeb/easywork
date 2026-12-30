@@ -87,6 +87,19 @@ function PlanCell({ name, id, t }: { name: string; id?: string; t: E2eDict }) {
   return <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{name || id?.slice(0, 8)}</span>
 }
 
+/** run 详情（console /api/e2e/runs/:id）：report.results 为 schema v1 用例明细（classification/defect 为对象）。 */
+interface RunCaseResult {
+  caseId: string
+  title?: string
+  status: string
+  durationMs?: number
+  attempts?: number
+  failure?: {
+    classification?: { category?: string } | string
+    defect?: { shortId?: string } | string
+  }
+}
+
 const fetchJson = async <T,>(path: string): Promise<T> => {
   const res = await fetch(`${CONSOLE_BASE}${path}`)
   if (!res.ok) throw new Error(String(res.status))
@@ -103,6 +116,8 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   const [tab, setTab] = useState<'all' | 'passed' | 'failed' | 'broken' | 'flaky'>('all')
   const [expandedCase, setExpandedCase] = useState<string | null>(null)
   const [history, setHistory] = useState<Record<string, CaseRunRow[] | 'error' | undefined>>({})
+  const [expandedRun, setExpandedRun] = useState<string | null>(null)
+  const [runResults, setRunResults] = useState<Record<string, RunCaseResult[] | 'error' | undefined>>({})
 
   useEffect(() => {
     let alive = true
@@ -134,13 +149,26 @@ export function E2eConsole({ lang }: { lang: Lang }) {
         if (tab === 'failed' && c.lastStatus !== 'failed') return false
         if (tab === 'broken' && c.lastStatus !== 'broken') return false
         if (tab === 'flaky' && !flakySet.has(c.caseId)) return false
-        if (query) {
+        const q = query.trim().toLowerCase()
+        if (q) {
           const hay = `${c.caseId} ${c.title} ${c.testplanName} ${c.envBaseUrl} ${c.gitBranch}`.toLowerCase()
-          if (!hay.includes(query)) return false
+          if (!hay.includes(q)) return false
         }
         return true
       }),
     [cases, tab, query, flakySet],
+  )
+
+  const toggleRun = useCallback(
+    (runId: string) => {
+      setExpandedRun((prev) => (prev === runId ? null : runId))
+      if (runResults[runId] !== undefined) return
+      setRunResults((p) => ({ ...p, [runId]: undefined }))
+      fetchJson<{ run: { report: { results?: RunCaseResult[] } } }>(`/api/e2e/runs/${encodeURIComponent(runId)}`)
+        .then(({ run }) => setRunResults((p) => ({ ...p, [runId]: run.report.results ?? [] })))
+        .catch(() => setRunResults((p) => ({ ...p, [runId]: 'error' })))
+    },
+    [runResults],
   )
 
   const toggleCase = useCallback(
@@ -166,7 +194,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   const connBadge = {
     init: { label: t.connInit, cls: 'bg-muted text-muted-foreground' },
     ok: { label: t.connOk, cls: 'bg-success/12 text-success' },
-    down: { label: conn === 'down' ? t.connDown : t.connNone, cls: 'bg-danger/12 text-danger' },
+    down: { label: conn === 'down' ? t.connDown : t.connNone, cls: 'bg-muted text-muted-foreground' },
   }
   const badge = conn === 'init' ? connBadge.init : conn === 'ok' ? connBadge.ok : connBadge.down
 
@@ -199,7 +227,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
             </div>
           )}
           <Badge className={`ml-auto gap-1.5 font-normal ${badge.cls}`} variant="outline">
-            <span className={`inline-block size-1.5 rounded-full ${conn === 'ok' ? 'bg-success' : conn === 'down' ? 'bg-danger' : 'bg-muted-foreground'}`} />
+            <span className={`inline-block size-1.5 rounded-full ${conn === 'ok' ? 'bg-success' : 'bg-muted-foreground'}`} />
             {badge.label}
           </Badge>
         </div>
@@ -213,7 +241,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
               <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value.trim().toLowerCase())}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.searchPh}
                 autoComplete="off"
                 className="h-8 rounded-lg border-transparent bg-muted pl-8 text-[12.5px] focus-visible:border-ring focus-visible:bg-background"
@@ -235,7 +263,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
 
           {conn !== 'ok' ? (
             <div className="px-5 py-6 text-sm text-muted-foreground">
-              {conn === 'init' ? t.loading : conn === 'down' ? `${t.unreachA}console${t.unreachB}` : t.noCases}
+              {conn === 'init' ? t.loading : conn === 'down' ? `${t.unreachA}${t.unreachB}` : t.noCases}
             </div>
           ) : filtered.length === 0 ? (
             <div className="px-5 py-6 text-sm text-muted-foreground">
@@ -291,24 +319,14 @@ export function E2eConsole({ lang }: { lang: Lang }) {
               </TableHeader>
               <TableBody>
                 {runs.map((r) => (
-                  <TableRow key={r.runId}>
-                    <TableCell className="px-3 font-mono text-xs">{r.runId}</TableCell>
-                    <TableCell className="px-3 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
-                    <TableCell className="px-3">
-                      <Badge variant="secondary" className="font-normal">{r.origin}</Badge>
-                    </TableCell>
-                    <TableCell className="px-3 tabular-nums">{r.total}</TableCell>
-                    <TableCell className="px-3"><StatusDots r={r} t={t} /></TableCell>
-                    <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-                    <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} /></TableCell>
-                    <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
-                    <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
-                    <TableCell className="px-3">
-                      <Badge variant={r.visibility === 'public' ? 'success' : 'secondary'} className="font-normal">
-                        {r.visibility}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
+                  <RunRowView
+                    key={r.runId}
+                    r={r}
+                    t={t}
+                    expanded={expandedRun === r.runId}
+                    results={runResults[r.runId]}
+                    onToggle={() => toggleRun(r.runId)}
+                  />
                 ))}
               </TableBody>
             </Table>
@@ -373,6 +391,93 @@ export function E2eConsole({ lang }: { lang: Lang }) {
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-subtle-foreground">{t.caption}</p>
       </div>
     </div>
+  )
+}
+
+/** Runs 流水行 + 展开该 run 的用例明细（report.results）。 */
+function RunRowView({
+  r,
+  t,
+  expanded,
+  results,
+  onToggle,
+}: {
+  r: E2eStats['recentRuns'][number]
+  t: E2eDict
+  expanded: boolean
+  results: RunCaseResult[] | 'error' | undefined
+  onToggle: () => void
+}) {
+  return (
+    <>
+      <TableRow className="cursor-pointer" onClick={onToggle}>
+        <TableCell className="px-3 font-mono text-xs">{r.runId}</TableCell>
+        <TableCell className="px-3 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
+        <TableCell className="px-3">
+          <Badge variant="secondary" className="font-normal">{r.origin}</Badge>
+        </TableCell>
+        <TableCell className="px-3 tabular-nums">{r.total}</TableCell>
+        <TableCell className="px-3"><StatusDots r={r} t={t} /></TableCell>
+        <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
+        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} /></TableCell>
+        <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
+        <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
+        <TableCell className="px-3">
+          <div className="flex items-center gap-1">
+            <Badge variant={r.visibility === 'public' ? 'success' : 'secondary'} className="font-normal">
+              {r.visibility}
+            </Badge>
+            <ChevronRight className={`size-3.5 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
+          </div>
+        </TableCell>
+      </TableRow>
+      {expanded && (
+        <TableRow className="hover:bg-transparent">
+          <TableCell colSpan={t.thRuns.length + 1} className="bg-card px-5 pb-4">
+            {results === undefined ? (
+              <div className="py-3 text-sm text-muted-foreground">{t.loading}</div>
+            ) : results === 'error' ? (
+              <div className="py-3 text-sm text-danger">{t.runDetailFail}</div>
+            ) : results.length === 0 ? (
+              <div className="py-3 text-sm text-muted-foreground">{t.noCases}</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    {t.thDetail.map((h) => (
+                      <TableHead key={h} className="px-2.5 py-1.5 text-[11px]">
+                        {h}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {results.map((c) => (
+                    <TableRow key={c.caseId}>
+                      <TableCell className="px-2.5 py-1.5 font-mono text-xs">{c.caseId}</TableCell>
+                      <TableCell className="px-2.5 py-1.5 text-[12.5px]">{c.title || '—'}</TableCell>
+                      <TableCell className={`px-2.5 py-1.5 text-[12.5px] ${c.status === 'passed' ? 'text-success' : c.status === 'failed' || c.status === 'broken' ? 'text-danger' : ''}`}>
+                        {t.status[c.status] ?? c.status}
+                        {c.attempts && c.attempts > 1 ? ` ×${c.attempts}` : ''}
+                      </TableCell>
+                      <TableCell className="px-2.5 py-1.5 text-[12.5px]">
+                        {(() => {
+                          const cat = typeof c.failure?.classification === 'string' ? c.failure.classification : c.failure?.classification?.category
+                          return cat ? (t.reason[cat] ?? cat) : '—'
+                        })()}
+                      </TableCell>
+                      <TableCell className="px-2.5 py-1.5 font-mono text-xs">
+                        {typeof c.failure?.defect === 'string' ? c.failure.defect : c.failure?.defect?.shortId || '—'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </TableCell>
+        </TableRow>
+      )}
+    </>
   )
 }
 

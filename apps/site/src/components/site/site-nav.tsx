@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect } from 'react'
 import { useTheme } from 'next-themes'
-import { Moon, Sun } from 'lucide-react'
+import { ArrowUpRight, Moon, Sun } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import type { Lang } from '@/lib/i18n'
@@ -10,6 +11,11 @@ import type { Lang } from '@/lib/i18n'
 /** 站点顶栏（营销/管理台共用）：品牌 + 导航 + 语言 + 主题切换（跟随系统，点击固定）。 */
 export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e' | 'docs' }) {
   const { resolvedTheme, setTheme } = useTheme()
+
+  // en 页面对读屏器/翻译工具声明 lang（root layout 固定 zh-CN，这里按语言覆盖）
+  useEffect(() => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'
+  }, [lang])
   const t = {
     scenes: lang === 'zh' ? '场景' : 'Scenes',
     e2e: 'e2e',
@@ -21,10 +27,12 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
   const e2e = lang === 'zh' ? '/e2e' : '/en/e2e'
   const docs = lang === 'zh' ? '/docs' : '/en/docs'
 
-  const links = [
-    { href: `${home}#scenes`, label: t.scenes, key: 'home' },
+  // 语言切换保持当前页上下文（首页锚点回到对方首页顶部）
+  const switchHref = current === 'e2e' ? (lang === 'zh' ? '/en/e2e' : '/e2e') : current === 'docs' ? (lang === 'zh' ? '/en/docs' : '/docs') : lang === 'zh' ? '/en/' : '/'
+  const links: Array<{ href: string; label: string; key: 'home' | 'e2e' | 'docs' | null }> = [
+    { href: `${home}#scenes`, label: t.scenes, key: null },
     { href: e2e, label: t.e2e, key: 'e2e' },
-    { href: `${home}#setup`, label: t.setup, key: 'home' },
+    { href: `${home}#setup`, label: t.setup, key: null },
     { href: docs, label: t.docs, key: 'docs' },
   ]
 
@@ -57,13 +65,13 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
               <>
                 <b className="font-semibold text-foreground">中文</b>
                 <span className="mx-1.5 text-border">｜</span>
-                <Link href="/en/" className="hover:text-foreground">
+                <Link href={switchHref} className="hover:text-foreground">
                   EN
                 </Link>
               </>
             ) : (
               <>
-                <Link href="/" className="hover:text-foreground">
+                <Link href={switchHref} className="hover:text-foreground">
                   中文
                 </Link>
                 <span className="mx-1.5 text-border">｜</span>
@@ -86,9 +94,10 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
             href="https://github.com/yunqutech/easywork"
             target="_blank"
             rel="noopener"
-            className="hover:text-foreground"
+            className="inline-flex items-center gap-0.5 hover:text-foreground"
           >
-            GitHub ↗
+            GitHub
+            <ArrowUpRight className="size-3" aria-hidden />
           </a>
         </div>
       </div>

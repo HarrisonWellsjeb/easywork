@@ -223,7 +223,7 @@ export function Home({ lang }: { lang: Lang }) {
           <div className="grid grid-cols-3 gap-3 rounded-xl border bg-card p-4 shadow-sm max-md:grid-cols-1">
             {d.scenes.board.map((col) => (
               <div key={col.head} className="min-w-0">
-                <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <div className="mb-2.5 flex items-center gap-[3px] text-[11px] font-medium text-muted-foreground">
                   <span className="size-2 rounded-full" style={{ background: col.dot }} />
                   {col.head}
                 </div>
@@ -294,10 +294,11 @@ export function Home({ lang }: { lang: Lang }) {
           </div>
         </MacWindow>
         <Caption>
-          {d.orchestration.captionPre}{' '}
+          {d.orchestration.captionPre}
           <Link href={d.orchestration.scenesHref} className="text-primary hover:underline">
             {d.orchestration.scenesLabel}
           </Link>
+          {d.orchestration.captionPost}
         </Caption>
       </Section>
 

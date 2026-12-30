@@ -15,8 +15,8 @@ export default function DocsPage() {
       <main className="pt-13">
         <header className="border-b">
           <div className="page-wrap pb-5 pt-12">
-            <h1 className="mb-2.5 text-[34px] font-bold tracking-tight">文档教程</h1>
-            <p className="m-0 text-[15.5px] leading-[1.7] text-muted-foreground">
+            <h1 className="mb-2.5 text-[30px] font-bold tracking-tight">文档教程</h1>
+            <p className="m-0 text-[14.5px] leading-[1.7] text-muted-foreground">
               从安装到全链路跑通：唯一必配一个 broker 地址，OAuth 免登，登录态全局共享自动刷新。
             </p>
           </div>

@@ -15,8 +15,8 @@ export default function DocsEnPage() {
       <main className="pt-13">
         <header className="border-b">
           <div className="page-wrap pb-5 pt-12">
-            <h1 className="mb-2.5 text-[34px] font-bold tracking-tight">Docs</h1>
-            <p className="m-0 text-[15.5px] leading-[1.7] text-muted-foreground">
+            <h1 className="mb-2.5 text-[30px] font-bold tracking-tight">Docs</h1>
+            <p className="m-0 text-[14.5px] leading-[1.7] text-muted-foreground">
               From install to a fully running loop: one required broker URL, OAuth free login, tokens shared
               globally with auto refresh.
             </p>

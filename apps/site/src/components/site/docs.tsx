@@ -1,10 +1,11 @@
 import Link from 'next/link'
 
 import { CodeLight } from '@/components/site/code-light'
+import { DocsToc } from '@/components/site/docs-toc'
 import { e2eT, type Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
-const TOC = {
+const TOC: Record<Lang, Array<[string, string]>> = {
   zh: [
     ['intro', '它是什么'],
     ['install', '安装'],
@@ -89,12 +90,74 @@ function DataTable({ head, children }: { head: [string, string, string]; childre
 const tr = 'border-b align-top last:border-b-0'
 const td = 'px-3.5 py-2.5'
 
+/** 44 工具全表共享数据（zh/en 同构渲染；说明列双语）。 */
+const TOOL_ROWS: Array<{ dom: string; count: number; tools: string[]; zh: string; en: string }> = [
+  {
+    dom: 'teambition',
+    count: 22,
+    tools: ['tb_login', 'tb_list_my_projects', 'tb_resolve_user_id', 'tb_get_task', 'tb_search_sprints', 'tb_query_tasks', 'tb_create_task', 'tb_download_task_files', 'tb_get_task_comments', 'tb_download_comment_files', 'tb_add_task_comment', 'tb_update_task_status', 'tb_update_task', 'tb_update_task_executor', 'tb_update_defect_reason', 'tb_list_testplans', 'tb_get_testplan_cases', 'tb_create_testplan_group', 'tb_create_testcase', 'tb_update_testcase_status', 'tb_add_testcase_comment', 'tb_link_testcase_defect'],
+    zh: '登录、我的项目（自然语言入口）、姓名→userId（评论 @ 用）、任务/迭代/TQL 批量圈选、创建任务与缺陷（富文本备注）、附件直链下载、评论拉取与直传附件、状态流转、标题/备注/执行人/缺陷原因更新、测试计划与执行用例全链路',
+    en: 'login, my projects (natural-language entry), name→userId (for @mentions), task/sprint/TQL batch selection, task & defect creation (rich-text notes), attachment direct links, comment fetch & upload, status transitions, title/notes/executor/defect-reason updates, full test-plan & case workflow',
+  },
+  {
+    dom: 'gitlab',
+    count: 9,
+    tools: ['gl_login', 'gl_merge_members', 'gl_list_mrs', 'gl_create_mr', 'gl_get_mr', 'gl_update_mr', 'gl_list_commits', 'gl_mr_threads', 'gl_reply_thread'],
+    zh: '登录、可评审成员、跨项目/单项目 MR 列表、创建/查询/更新 MR（标题/描述/指派人/评审人/分支/squash/标签/状态）、commit 列表、评审讨论拉取与回复',
+    en: 'login, eligible reviewers, cross/single-project MR lists, create/get/update MR (title/description/assignee/reviewers/branch/squash/labels/state), commit list, review threads fetch & reply',
+  },
+  {
+    dom: 'review',
+    count: 1,
+    tools: ['review_check_report'],
+    zh: 'commit 门禁：对 code review 报告做纯校验（只校验入参，不落盘不执行 git）',
+    en: 'commit gate: pure validation of code review reports (input-only; no disk writes, no git)',
+  },
+  {
+    dom: 'figma',
+    count: 5,
+    tools: ['figma_login', 'figma_analyze', 'figma_to_code', 'figma_inspect', 'figma_export_image'],
+    zh: '登录、原型分析（需求澄清）、设计稿确定性转 React（画板自动拆分）、逐节点视觉规格、节点渲染图片',
+    en: 'login, prototype analysis (requirement clarification), deterministic design-to-React (auto frame split), per-node visual specs, node render images',
+  },
+  { dom: 'dingtalk', count: 2, tools: ['dingtalk_login', 'dingtalk_doc'], zh: '登录、钉钉文档导出 Markdown', en: 'login, DingTalk docs to Markdown export' },
+  {
+    dom: 'e2e',
+    count: 1,
+    tools: ['e2e_upload_report'],
+    zh: 'e2e run 证据链上报管理台（report.json + 附件），已钉钉登录时自动附上报人身份；e2e 追踪页见站点导航',
+    en: 'upload e2e run evidence chains to the console (report.json + attachments); attaches uploader identity when DingTalk-logged-in; see the e2e page in the site nav',
+  },
+  { dom: 'ops', count: 1, tools: ['deploy_queryx'], zh: 'SSH 到指定服务器重建 queryx 服务（内部运维）', en: 'SSH to a pinned server to rebuild the queryx service (internal ops)' },
+  { dom: 'guide', count: 1, tools: ['guide_flow'], zh: '返回场景编排全文（工具顺序、参数、留痕格式、产物路径）；省略 name 列出全部场景', en: 'returns the full playbook for one scene (tool order, params, trace format, artifact paths); omit name to list all scenes' },
+]
+
+/** 宿主品牌色（H3 扫读锚点）。 */
+const HOST_DOT: Record<string, string> = { 'Claude Code': '#d97757', Codex: '#10a37f', Cursor: '#005bff', opencode: '#86868b' }
+
+const HOST_NOTE: Record<string, [string, string]> = {
+  'Claude Code': ['推荐 CLI', 'recommended CLI'],
+  Codex: ['写入 ~/.codex/config.toml', '~/.codex/config.toml'],
+  Cursor: ['~/.cursor/mcp.json', '~/.cursor/mcp.json'],
+  opencode: ['opencode.json', 'opencode.json'],
+}
+
+function HostH3({ name, zh }: { name: string; zh: boolean }) {
+  const note = HOST_NOTE[name]
+  return (
+    <h3 className="mb-2 mt-5 flex items-center gap-1.5 text-[14.5px] font-semibold">
+      <i className="inline-block size-2 rounded-[3px]" style={{ background: HOST_DOT[name] ?? '#86868b' }} />
+      {name}
+      {note ? <span className="font-normal text-muted-foreground">{zh ? `（${note[0]}）` : ` (${note[1]})`}</span> : null}
+    </h3>
+  )
+}
+
 export function Docs({ lang }: { lang: Lang }) {
   const t = e2eT[lang]
   const isZh = lang === 'zh'
   const en = lang === 'en'
   const docHome = isZh ? '/docs' : '/en/docs'
-  const e2eHref = isZh ? '/e2e' : '/en/e2e'
 
   const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => (
     <h2 id={id} className="mt-10 mb-3 scroll-mt-20 text-[21px] font-bold tracking-tight first:mt-0">
@@ -124,13 +187,7 @@ export function Docs({ lang }: { lang: Lang }) {
   return (
     <div className="mx-auto max-w-5xl px-6 pb-24 pt-8">
       <div className="grid grid-cols-[172px_1fr] items-start gap-11 max-md:grid-cols-1">
-        <nav aria-label={isZh ? '章节' : 'Sections'} className="sticky top-[76px] grid gap-px self-start max-md:static">
-          {TOC[lang].map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="rounded-md px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
-              {label}
-            </a>
-          ))}
-        </nav>
+        <DocsToc items={TOC[lang]} label={isZh ? '章节' : 'Sections'} />
 
         <div className="docs-main min-w-0 max-w-[720px]">
           {isZh ? (
@@ -166,8 +223,9 @@ export function Docs({ lang }: { lang: Lang }) {
               <H2 id="broker">配置 broker</H2>
               <P>
                 唯一必配项：<C>EASYWORK_BROKER_URL</C>——指向 oauth broker 服务（各平台 OAuth 应用
-                ID / GitLab apiBase 等全部由 broker 下发），<b>无需任何本地配置文件</b>。值见公司内部文档
-                《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》。
+                ID / GitLab apiBase 等全部由 broker 下发），<b>无需任何本地配置文件</b>。值由内部部署下发，
+                见公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》；
+                <b>外部试用暂未开放</b>（安装公开 npm 包本身不依赖 broker，仅登录鉴权需要）。
               </P>
               <P>
                 各平台登录态全局共享于 <C>~/.easywork/user-token.json</C>（权限 600、自动刷新，登录一次长期有效）；
@@ -179,13 +237,13 @@ export function Docs({ lang }: { lang: Lang }) {
                 优先用各宿主的标准 CLI 注册（<C>&quot;$(which easywork-mcp)&quot;</C> 把 bin 绝对路径写进宿主配置，
                 规避 nvm 等版本管理器的 bin 目录不在 GUI 宿主进程 PATH 里的问题）。
               </P>
-              <H3>Claude Code</H3>
+              <HostH3 name="Claude Code" zh />
               <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} />
-              <H3>Codex（写入 ~/.codex/config.toml）</H3>
+              <HostH3 name="Codex" zh />
               <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} />
-              <H3>Cursor（~/.cursor/mcp.json）</H3>
+              <HostH3 name="Cursor" zh />
               <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} />
-              <H3>opencode（opencode.json）</H3>
+              <HostH3 name="opencode" zh />
               <P>注意 env 字段名是 <C>environment</C>，与其他宿主的 <C>env</C> 不同（官方 schema 实测 <C>env</C> 版 invalid）。</P>
               <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} />
               <H3>通用</H3>
@@ -204,50 +262,13 @@ export function Docs({ lang }: { lang: Lang }) {
               <H2 id="tools">工具总览</H2>
               <P>44 个原子工具（43 个域工具 + <C>guide_flow</C>），按域分组：</P>
               <DataTable head={['域', '工具', '说明']}>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="teambition" /> · 22</td>
-                  <td className={td}>
-                    <Tools list={['tb_login', 'tb_list_my_projects', 'tb_resolve_user_id', 'tb_get_task', 'tb_search_sprints', 'tb_query_tasks', 'tb_create_task', 'tb_download_task_files', 'tb_get_task_comments', 'tb_download_comment_files', 'tb_add_task_comment', 'tb_update_task_status', 'tb_update_task', 'tb_update_task_executor', 'tb_update_defect_reason', 'tb_list_testplans', 'tb_get_testplan_cases', 'tb_create_testplan_group', 'tb_create_testcase', 'tb_update_testcase_status', 'tb_add_testcase_comment', 'tb_link_testcase_defect']} />
-                  </td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>登录、我的项目（自然语言入口）、姓名→userId（评论 @ 用）、任务/迭代/TQL 批量圈选、创建任务与缺陷（富文本备注）、附件直链下载、评论拉取与直传附件、状态流转、标题/备注/执行人/缺陷原因更新、测试计划与执行用例全链路</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="gitlab" /> · 9</td>
-                  <td className={td}>
-                    <Tools list={['gl_login', 'gl_merge_members', 'gl_list_mrs', 'gl_create_mr', 'gl_get_mr', 'gl_update_mr', 'gl_list_commits', 'gl_mr_threads', 'gl_reply_thread']} />
-                  </td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>登录、可评审成员、跨项目/单项目 MR 列表、创建/查询/更新 MR（标题/描述/指派人/评审人/分支/squash/标签/状态）、commit 列表、评审讨论拉取与回复</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="review" /> · 1</td>
-                  <td className={td}><Tools list={['review_check_report']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>commit 门禁：对 code review 报告做纯校验（只校验入参，不落盘不执行 git）</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="figma" /> · 5</td>
-                  <td className={td}><Tools list={['figma_login', 'figma_analyze', 'figma_to_code', 'figma_inspect', 'figma_export_image']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>登录、原型分析（需求澄清）、设计稿确定性转 React（画板自动拆分）、逐节点视觉规格、节点渲染图片</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="dingtalk" /> · 2</td>
-                  <td className={td}><Tools list={['dingtalk_login', 'dingtalk_doc']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>登录、钉钉文档导出 Markdown</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="e2e" /> · 1</td>
-                  <td className={td}><Tools list={['e2e_upload_report']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>e2e run 证据链上报管理台（report.json + 附件），已钉钉登录时自动附上报人身份；<A href={e2eHref}>公网追踪页</A></td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="ops" /> · 1</td>
-                  <td className={td}><Tools list={['deploy_queryx']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>SSH 到指定服务器重建 queryx 服务（内部运维）</td>
-                </tr>
-                <tr className={tr}>
-                  <td className={td}><Dot dom="guide" /> · 1</td>
-                  <td className={td}><Tools list={['guide_flow']} /></td>
-                  <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>返回场景编排全文（工具顺序、参数、留痕格式、产物路径）；省略 name 列出全部场景</td>
-                </tr>
+                {TOOL_ROWS.map((row) => (
+                  <tr key={row.dom} className={tr}>
+                    <td className={td}><Dot dom={row.dom} /> · {row.count}</td>
+                    <td className={td}><Tools list={row.tools} /></td>
+                    <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{isZh ? row.zh : row.en}</td>
+                  </tr>
+                ))}
               </DataTable>
 
               <H2 id="scenes">场景编排</H2>
@@ -273,7 +294,7 @@ export function Docs({ lang }: { lang: Lang }) {
                   ['artifact-download', '任务/评论附件直链与图片导出', ['tb_download_task_files', 'tb_download_comment_files']],
                 ].map(([scene, desc, tools]) => (
                   <tr key={scene as string} className={tr}>
-                    <td className={cn(td, 'font-mono text-xs')}>{scene}</td>
+                    <td className={cn(td, 'whitespace-nowrap font-mono text-xs leading-relaxed')}>{scene}</td>
                     <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{desc}</td>
                     <td className={td}><Tools list={tools as string[]} /></td>
                   </tr>
@@ -302,13 +323,13 @@ export function Docs({ lang }: { lang: Lang }) {
                   ['EASYWORK_SKIP_UPDATE_CHECK', 'MCP server', <><C>1</C> 跳过新版检查（CI 建议）</>],
                   ['EASYWORK_CONSOLE_URL', 'e2e_upload_report', <>管理台地址（apps/console 部署地址）</>],
                   ['EASYWORK_CONSOLE_TOKEN', 'e2e_upload_report', <>管理台上报 token（服务端 E2E_UPLOAD_TOKEN）</>],
-                ].map(([v, who, desc]) => (
-                  <tr key={v as string} className={tr}>
-                    <td className={cn(td, 'whitespace-nowrap font-mono text-xs')}>{v}</td>
-                    <td className={cn(td, 'whitespace-nowrap text-xs text-muted-foreground')}>{who}</td>
-                    <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{desc}</td>
-                  </tr>
-                ))}
+         ].map(([v, who, desc]) => (
+           <tr key={v as string} className={tr}>
+             <td className={cn(td, 'whitespace-nowrap font-mono text-xs leading-relaxed')}>{v}</td>
+             <td className={cn(td, 'whitespace-nowrap text-xs text-muted-foreground leading-relaxed')}>{who}</td>
+             <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{desc}</td>
+           </tr>
+         ))}
               </DataTable>
 
               <H2 id="faq">常见问题</H2>
@@ -331,7 +352,7 @@ export function Docs({ lang }: { lang: Lang }) {
               </P>
             </>
           ) : (
-            <EnDoc H2={H2} H3={H3} P={P} UL={UL} A={A} C={C} e2eHref={e2eHref} />
+            <EnDoc H2={H2} H3={H3} P={P} UL={UL} A={A} C={C} />
           )}
 
           <p className="mt-7 text-[13px] text-subtle-foreground">
@@ -354,7 +375,6 @@ function EnDoc({
   UL,
   A,
   C,
-  e2eHref,
 }: {
   H2: (p: { id: string; children: React.ReactNode }) => React.ReactElement
   H3: (p: { children: React.ReactNode }) => React.ReactElement
@@ -362,7 +382,6 @@ function EnDoc({
   UL: (p: { children: React.ReactNode }) => React.ReactElement
   A: (p: { href: string; children: React.ReactNode; external?: boolean }) => React.ReactElement
   C: (p: { children: React.ReactNode }) => React.ReactElement
-  e2eHref: string
 }) {
   return (
     <>
@@ -399,7 +418,10 @@ function EnDoc({
       <H2 id="broker">Configure broker</H2>
       <P>
         The only required setting: <C>EASYWORK_BROKER_URL</C> — points at the oauth broker (per-platform OAuth
-        app ids / GitLab apiBase are all served by the broker), <b>no local config files needed</b>.
+        app ids / GitLab apiBase are all served by the broker), <b>no local config files needed</b>. The value
+        is distributed by the internal deployment (see the internal auth doc); <b>external trial is not
+        available yet</b> — installing the public npm package itself does not depend on the broker, only the
+        login flow does.
       </P>
       <P>
         Per-platform login tokens are shared globally at <C>~/.easywork/user-token.json</C> (mode 600, auto
@@ -411,13 +433,13 @@ function EnDoc({
         Prefer each host's standard CLI (<C>&quot;$(which easywork-mcp)&quot;</C> writes the absolute bin path
         into the host config, avoiding version-manager bin dirs missing from GUI host PATH).
       </P>
-      <H3>Claude Code</H3>
+      <HostH3 name="Claude Code" zh={false} />
       <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
-      <H3>Codex (~/.codex/config.toml)</H3>
+      <HostH3 name="Codex" zh={false} />
       <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
-      <H3>Cursor (~/.cursor/mcp.json)</H3>
+      <HostH3 name="Cursor" zh={false} />
       <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
-      <H3>opencode (opencode.json)</H3>
+      <HostH3 name="opencode" zh={false} />
       <P>The env field is named <C>environment</C>, unlike other hosts' <C>env</C> (verified against the official schema).</P>
       <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
 
@@ -429,7 +451,16 @@ function EnDoc({
       <CodeLight code={'Teambition  → tb_login\nGitLab      → gl_login\nFigma       → figma_login\nDingTalk    → dingtalk_login'} copyLabel="Copy" copiedText="Copied ✓" />
 
       <H2 id="tools">Tool overview</H2>
-      <P>44 atomic tools (43 domain tools + <C>guide_flow</C>), grouped by domain — see the Chinese docs table above for the full list; domains: teambition (22), gitlab (9), review (1), figma (5), dingtalk (2), e2e (1), ops (1), guide (1).</P>
+      <P>44 atomic tools (43 domain tools + <C>guide_flow</C>), grouped by domain:</P>
+      <DataTable head={['Domain', 'Tools', 'Notes']}>
+        {TOOL_ROWS.map((row) => (
+          <tr key={row.dom} className={tr}>
+            <td className={td}><Dot dom={row.dom} /> · {row.count}</td>
+            <td className={td}><Tools list={row.tools} /></td>
+            <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{row.en}</td>
+          </tr>
+        ))}
+      </DataTable>
 
       <H2 id="scenes">Scene orchestration</H2>
       <P>
@@ -467,13 +498,13 @@ function EnDoc({
           ['EASYWORK_SKIP_UPDATE_CHECK', 'MCP server', <><C>1</C> skips update check (CI)</>],
           ['EASYWORK_CONSOLE_URL', 'e2e_upload_report', <>Console address</>],
           ['EASYWORK_CONSOLE_TOKEN', 'e2e_upload_report', <>Console upload token</>],
-        ].map(([v, who, desc]) => (
-          <tr key={v as string} className={tr}>
-            <td className={cn(td, 'whitespace-nowrap font-mono text-xs')}>{v}</td>
-            <td className={cn(td, 'whitespace-nowrap text-xs text-muted-foreground')}>{who}</td>
-            <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{desc}</td>
-          </tr>
-        ))}
+         ].map(([v, who, desc]) => (
+           <tr key={v as string} className={tr}>
+             <td className={cn(td, 'whitespace-nowrap font-mono text-xs leading-relaxed')}>{v}</td>
+             <td className={cn(td, 'whitespace-nowrap text-xs text-muted-foreground leading-relaxed')}>{who}</td>
+             <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>{desc}</td>
+           </tr>
+         ))}
       </DataTable>
 
       <H2 id="faq">FAQ</H2>
