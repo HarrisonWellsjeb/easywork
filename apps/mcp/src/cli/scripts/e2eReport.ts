@@ -11,6 +11,7 @@
 import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { uploadRun } from './e2eUpload'
 
 interface StepResult {
   index?: number
@@ -370,14 +371,35 @@ const isEntry = ((): boolean => {
 })()
 
 if (isEntry) {
-  const [runDirArg, outArg] = process.argv.slice(2)
-  if (!runDirArg) {
-    console.error(
-      '用法：easywork-e2e-report <runDir> [outHtml]（runDir 含 report.json，默认输出 <runDir>/report.html）',
-    )
-    process.exit(1)
+  const argv = process.argv.slice(2)
+  if (argv[0] === 'upload') {
+    // upload 子命令：run 证据链 → easywork 管理台（apps/console）
+    const runDirArg = argv[1]
+    const visRaw = argv.find((a) => a.startsWith('--visibility='))?.split('=')[1]
+    const visibility = visRaw === 'public' || visRaw === 'internal' ? visRaw : undefined
+    const baseUrl = process.env.EASYWORK_CONSOLE_URL
+    const token = process.env.EASYWORK_CONSOLE_TOKEN
+    if (!runDirArg || !baseUrl || !token) {
+      console.error(
+        '用法：easywork-e2e-report upload <runDir> [--visibility=internal|public]\n' +
+          '需 env：EASYWORK_CONSOLE_URL（管理台地址）、EASYWORK_CONSOLE_TOKEN（上报 token）',
+      )
+      process.exit(1)
+    }
+    console.error(`>> 上报 ${resolve(runDirArg)} → ${baseUrl}`)
+    const result = await uploadRun(resolve(runDirArg), { baseUrl, token, visibility })
+    console.log(JSON.stringify(result)) // stdout 只输出结果，交付脚本消费
+  } else {
+    const [runDirArg, outArg] = argv
+    if (!runDirArg) {
+      console.error(
+        '用法：easywork-e2e-report <runDir> [outHtml]（runDir 含 report.json，默认输出 <runDir>/report.html）\n' +
+          '      easywork-e2e-report upload <runDir> [--visibility=internal|public]（上报到 easywork 管理台）',
+      )
+      process.exit(1)
+    }
+    const outPath = outArg ? resolve(outArg) : join(resolve(runDirArg), 'report.html')
+    writeFileSync(outPath, renderE2eReport(runDirArg))
+    console.log(outPath) // stdout 只输出结果路径，交付脚本消费
   }
-  const outPath = outArg ? resolve(outArg) : join(resolve(runDirArg), 'report.html')
-  writeFileSync(outPath, renderE2eReport(runDirArg))
-  console.log(outPath) // stdout 只输出结果路径，交付脚本消费
 }

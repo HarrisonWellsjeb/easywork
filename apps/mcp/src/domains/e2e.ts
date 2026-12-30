@@ -1,0 +1,36 @@
+/**
+ * e2e 域工具：e2e_upload_report——把 run 证据链整体上报到 easywork 管理台（apps/console）。
+ * 服务端按 REPORT_SCHEMA v1 核心契约校验入库；管理台地址与 token 经 MCP env 注入。
+ */
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { call } from '../toolResult'
+import { uploadRun } from '../cli/scripts/e2eUpload'
+
+export function registerE2eTools(server: McpServer): void {
+  server.registerTool(
+    'e2e_upload_report',
+    {
+      description:
+        '把 e2e run 证据链整体上报到 easywork 管理台：<runDir> 下的 report.json 与 attachments/（截图/视频/日志）一次入库，服务端按 REPORT_SCHEMA v1 校验，重复上报按 runId 覆盖修正。visibility=public 表示该 run 对公网追踪展示开放（缺省 internal 仅内部可见）。需要管理台地址与上报 token：EASYWORK_CONSOLE_URL / EASYWORK_CONSOLE_TOKEN（未配置时返回配置指引）。本地人读报告用 npx easywork-e2e-report 渲染；留痕到 Teambition 任务用 tb_add_task_comment 附件上传——两条交付通道互不影响。',
+      inputSchema: {
+        runDir: z
+          .string()
+          .describe('e2e run 目录（含 report.json，如 .yunqudev/e2e/20261228-143025-a1b2）'),
+        visibility: z.enum(['internal', 'public']).optional().describe('公开性，缺省 internal'),
+      },
+    },
+    async ({ runDir, visibility }) =>
+      call(async () => {
+        const baseUrl = process.env.EASYWORK_CONSOLE_URL
+        const token = process.env.EASYWORK_CONSOLE_TOKEN
+        if (!baseUrl || !token) {
+          return {
+            configured: false,
+            hint: '管理台未配置：在 MCP server env 注入 EASYWORK_CONSOLE_URL（apps/console 部署地址）与 EASYWORK_CONSOLE_TOKEN（服务端 E2E_UPLOAD_TOKEN）后可用',
+          }
+        }
+        return uploadRun(runDir, { baseUrl, token, visibility })
+      }),
+  )
+}

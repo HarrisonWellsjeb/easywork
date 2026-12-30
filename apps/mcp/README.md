@@ -1,6 +1,6 @@
 # easywork-mcp
 
-easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 **43 个原子工具**（42 个域工具 + `guide_flow` 场景编排指南），以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
+easywork 研发 MCP server：把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit / e2e 证据链上报等研发能力封装为 **44 个原子工具**（43 个域工具 + `guide_flow` 场景编排指南），以 stdio 传输提供给任何支持 MCP 的 AI agent（Claude Code、Cursor、Codex、opencode 等）。
 
 工具零流程耦合——每个工具独立可用，任务流程由 agent 自行编排。
 

@@ -13,7 +13,7 @@
 
 ### 1. 工具集
 
-每个 SKILL.md 的 `metadata.required-tools` 声明该场景依赖的全部工具。实现方必须以同名工具注册进 MCP `tools/list`，且关键入参语义满足下表（工具前缀：`tb_` Teambition、`gl_` GitLab、`figma_` Figma、`dingtalk_` 钉钉、`review_` 门禁、`deploy_` 运维）：
+每个 SKILL.md 的 `metadata.required-tools` 声明该场景依赖的全部工具。实现方必须以同名工具注册进 MCP `tools/list`，且关键入参语义满足下表（工具前缀：`tb_` Teambition、`gl_` GitLab、`figma_` Figma、`dingtalk_` 钉钉、`review_` 门禁、`deploy_` 运维、`e2e_` 管理台上报）：
 
 | 场景              | required-tools 摘要                    | 关键语义                                                                                                                                                                                                                                                                                                                                |
 | ----------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,14 +28,14 @@
 
 - `.yunqudev/reviews/`：commit 门禁 review 报告（JSON，结构同 `review_check_report` 入参 `report`），由 agent 写入、门禁工具读取校验。
 - `.yunqudev/figma/<fileKey>/`：节点树缓存（gitignore）。
-- `.yunqudev/e2e/<runId>/`：e2e 执行报告（`report.json` schema 见 `skills/testplan/REPORT_SCHEMA.md`，附 `summary.md` 人读摘要与 `attachments/` 证据），由 agent 写入；报告为运行工件不入库，交付经 `tb_add_task_comment` 附件上传。
+- `.yunqudev/e2e/<runId>/`：e2e 执行报告（`report.json` schema 见 `skills/testplan/REPORT_SCHEMA.md`，附 `summary.md` 人读摘要与 `attachments/` 证据），由 agent 写入；报告为运行工件不入库，交付经 `tb_add_task_comment` 附件上传；部署 easywork 管理台（`apps/console`）时可经 `e2e_upload_report` 整体入库（env：`EASYWORK_CONSOLE_URL` / `EASYWORK_CONSOLE_TOKEN`），重复上报按 runId 覆盖。
 
 ### 3. 可选环境增强（约定外，能力检测式）
 
-以下行为来自部署 `apps/webhook`（状态联动组件），**不属于工具语义**，SKILL.md 中一律以「部署了状态联动组件时」措辞出现，实现方不得让 agent 隐式依赖：
+以下行为来自部署的服务组件，**不属于工具语义**，SKILL.md 中一律以「部署了 … 时」措辞出现，实现方不得让 agent 隐式依赖：
 
-- 按 MR 标题短编号，在 MR 合并后自动流转对应 TB 任务状态；
-- 跨仓库聚合门：同短编号的全部关联 MR 合并完毕才流转，未齐时逐次评论等待清单。
+- `apps/webhook`（状态联动）：按 MR 标题短编号，在 MR 合并后自动流转对应 TB 任务状态；跨仓库聚合门：同短编号的全部关联 MR 合并完毕才流转，未齐时逐次评论等待清单。
+- `apps/console`（e2e 证据链管理台）：接收 `e2e_upload_report` 上报的 run 报告与附件（SQLite 存档，visibility 默认 internal，public 才对公网追踪展示开放），未部署时跳过入库不影响本地交付。
 
 ### 4. 版本化与弃用
 

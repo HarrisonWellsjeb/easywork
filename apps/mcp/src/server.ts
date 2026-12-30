@@ -15,6 +15,7 @@ import { registerReviewTools } from './domains/review'
 import { registerFigmaTools } from './domains/figma'
 import { registerDingTalkTools } from './domains/dingtalk'
 import { registerOpsTools } from './domains/ops'
+import { registerE2eTools } from './domains/e2e'
 import { registerGuideTools } from './domains/guide'
 import { buildInstructions, fullGuideText } from './skills'
 
@@ -43,6 +44,7 @@ export function createMcpServer(): McpServer {
   registerFigmaTools(server)
   registerDingTalkTools(server)
   registerOpsTools(server)
+  registerE2eTools(server)
   registerGuideTools(server)
   // 编排指南 resource：instructions / guide_flow 之外的第三通道，宿主 agent 可按需主动读取
   server.registerResource(

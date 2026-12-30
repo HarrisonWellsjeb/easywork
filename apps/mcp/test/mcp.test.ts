@@ -12,7 +12,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createMcpServer } from '../src/index.js'
 
-/** 预期的 43 个原子工具全名单（42 域工具 + guide_flow）。 */
+/** 预期的 44 个原子工具全名单（43 域工具 + guide_flow）。 */
 const EXPECTED_TOOLS = [
   'tb_login',
   'tb_list_my_projects',
@@ -56,6 +56,7 @@ const EXPECTED_TOOLS = [
   'dingtalk_login',
   'dingtalk_doc',
   'deploy_queryx',
+  'e2e_upload_report',
   'guide_flow',
 ]
 
@@ -69,7 +70,7 @@ async function makePair(): Promise<Client> {
   return client
 }
 
-test('全部 43 个原子工具注册', async () => {
+test('全部 44 个原子工具注册', async () => {
   const client = await makePair()
   const res = await client.listTools()
   const names = res.tools.map((t) => t.name).sort()
