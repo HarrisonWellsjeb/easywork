@@ -12,6 +12,7 @@ const { title, desc, lang } = Astro.props
 const t = {
   zh: {
     scenes: '场景',
+    traces: '追踪',
     setup: '接入',
     docs: '文档',
     cols: [
@@ -37,6 +38,7 @@ const t = {
   },
   en: {
     scenes: 'Scenes',
+    traces: 'Traces',
     setup: 'Setup',
     docs: 'Docs',
     cols: [
@@ -82,6 +84,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         <a class="brand" href={lang === 'zh' ? '/' : '/en/'}>easywork<span class="dot"></span></a>
         <div class="nav-links">
           <a href="#scenes">{t.scenes}</a>
+          <a href="/e2e/">{t.traces}</a>
           <a href="#setup">{t.setup}</a>
           <a href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">{t.docs}</a>
         </div>

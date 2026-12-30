@@ -1,0 +1,327 @@
+---
+/**
+ * e2e 追踪页正文（zh/en 双语，字典驱动；路由壳见 pages/e2e 与 pages/en/e2e）。
+ * 静态壳 + vanilla islands：客户端 fetch 管理台（PUBLIC_CONSOLE_URL）读 API 渲染。
+ * 页面专属样式必须 is:global——动态插入的 DOM 没有 Astro scoped 属性。
+ */
+interface Props {
+  lang: 'zh' | 'en'
+}
+
+const { lang } = Astro.props
+
+const consoleUrl = (import.meta.env.PUBLIC_CONSOLE_URL || '').replace(/\/+$/, '')
+
+const t = {
+  zh: {
+    heroPre: 'e2e 证据链，',
+    heroEm: '每个 run 可回放',
+    heroSubHtml:
+      'agent 在本地真实环境执行 e2e 后整体上报入库：步骤级 actual 与证据、失败归因路由、缺陷关联。匿名视图仅含标记为 <code class="mono">public</code> 的 run；当前默认内网部署，公网开放是后续开关。',
+    overview: '近况',
+    overviewSub: '数字全部来自上报入库的真实 run；没有数据时这里不会编造。',
+    statRate: '近 20 个 run 用例通过率',
+    statRateSub: 'passed',
+    statRuns: '入库 run 数（近 20 内）',
+    statRunsSub: 'public 与内部合计视图见行表',
+    statFlaky: 'flaky 候选用例',
+    statFlakySub: '跨 run 漂移或重跑命中',
+    statReason: '失败归因分布',
+    runs: 'Runs',
+    runsSub: '点击行展开该 run 的用例明细与证据。',
+    noRuns:
+      '还没有入库的 run。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
+    quality: 'Flaky 与归因',
+    qualitySub: '跨 run 状态漂移或单 run 重跑命中的用例（flaky 候选）；失败按 bug / 环境 / 用例债归因计数。',
+    thRuns: ['Run', '时间', '来源', '用例', '状态', '时长'],
+    thFlaky: ['Case', 'runs', 'failed runs', '状态数'],
+    thDetail: ['Case', '标题', '结果', '归因', '缺陷'],
+    noFlaky: '无 flaky 信号',
+    noReasons: '无失败归因记录',
+    status: { passed: '通过', failed: '失败', broken: '环境', skipped: '跳过' } as Record<string, string>,
+    reason: {
+      bug: '产品缺陷',
+      environment: '环境',
+      flaky: '偶发',
+      'test-error': '用例债',
+      'product-change': '需求变更',
+      uncategorized: '未归因',
+    } as Record<string, string>,
+    connecting: '正在连接管理台…',
+    unreachable: (c: string) =>
+      `管理台暂不可达（${c}）。部署 apps/console 并在 site 构建时注入 PUBLIC_CONSOLE_URL 后，这里展示已入库的 public run。`,
+    noConsole:
+      '未配置管理台地址（构建时注入 PUBLIC_CONSOLE_URL）。部署 apps/console 后，agent 上报的 e2e 证据链会展示在这里。',
+    loading: '载入中…',
+    detailFail: '该 run 详情载入失败',
+    branch: '分支',
+    caption:
+      '数据来源：各项目 agent 经 e2e_upload_report 上报至 easywork 管理台 · schema 见 skills/testplan/REPORT_SCHEMA.md · 匿名视图仅含 public run',
+  },
+  en: {
+    heroPre: 'Every e2e run, ',
+    heroEm: 'replayable end to end',
+    heroSubHtml:
+      'Each run is executed by your agent against the real environment and uploaded whole: step-level actuals with evidence, failure routing, defect links. Anonymous views only include runs explicitly marked <code class="mono">public</code>; the console currently deploys intranet-only — public exposure is a deployment switch.',
+    overview: 'Snapshot',
+    overviewSub: 'All numbers come from uploaded runs; nothing is invented.',
+    statRate: 'Pass rate over last 20 runs',
+    statRateSub: 'passed',
+    statRuns: 'Runs stored (last 20)',
+    statRunsSub: 'public vs internal views are gated per token',
+    statFlaky: 'Flaky-suspect cases',
+    statFlakySub: 'status drift across runs or retry hits',
+    statReason: 'Failure attribution',
+    runs: 'Runs',
+    runsSub: 'Click a row to expand its cases and evidence.',
+    noRuns:
+      'No runs stored yet. After an e2e run, the agent uploads it via e2e_upload_report; runs marked public appear here.',
+    quality: 'Flaky & attribution',
+    qualitySub:
+      'Cases whose status drifts across runs or that hit retries (flaky suspects); failures counted by bug / environment / test debt.',
+    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Duration'],
+    thFlaky: ['Case', 'runs', 'failed runs', 'statuses'],
+    thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect'],
+    noFlaky: 'No flaky signals',
+    noReasons: 'No failure records',
+    status: { passed: 'passed', failed: 'failed', broken: 'broken', skipped: 'skipped' } as Record<string, string>,
+    reason: {
+      bug: 'Product defect',
+      environment: 'Environment',
+      flaky: 'Flaky',
+      'test-error': 'Test debt',
+      'product-change': 'Requirement change',
+      uncategorized: 'Uncategorized',
+    } as Record<string, string>,
+    connecting: 'Connecting to the console…',
+    unreachable: (c: string) =>
+      `Console unreachable (${c}). Deploy apps/console and inject PUBLIC_CONSOLE_URL at site build time; stored public runs will show up here.`,
+    noConsole:
+      'No console configured (inject PUBLIC_CONSOLE_URL at site build time). Once apps/console is deployed, uploaded e2e evidence chains will appear here.',
+    loading: 'Loading…',
+    detailFail: 'Failed to load run detail',
+    branch: 'branch',
+    caption:
+      'Source: agents upload via e2e_upload_report to the easywork console · schema: skills/testplan/REPORT_SCHEMA.md · anonymous view = public runs only',
+  },
+}[lang]
+
+const other = lang === 'zh' ? '/en/e2e/' : '/e2e/'
+const otherLabel = lang === 'zh' ? 'EN' : '中文'
+---
+
+<div class="e2e-page" data-console={consoleUrl}>
+  <section class="hero-lite">
+    <div class="wrap">
+      <h1 class="rise">{t.heroPre}<em>{t.heroEm}</em></h1>
+      <p class="sub rise d1" set:html={t.heroSubHtml} />
+    </div>
+  </section>
+
+  <section class="section" id="overview">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>{t.overview}</h2>
+        <p>{t.overviewSub}</p>
+      </div>
+      <div id="stats" class="stat-grid">
+        <div class="empty">{t.connecting}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt" id="runs">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>{t.runs}</h2>
+        <p>{t.runsSub}</p>
+      </div>
+      <div id="runs-table"><div class="empty">—</div></div>
+    </div>
+  </section>
+
+  <section class="section" id="quality">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>{t.quality}</h2>
+        <p>{t.qualitySub}</p>
+      </div>
+      <div id="quality-body"><div class="empty">—</div></div>
+    </div>
+  </section>
+
+  <p class="caption" set:html={t.caption.replace(/(e2e_upload_report|skills\/testplan\/REPORT_SCHEMA\.md|public run)/g, '<span class="mono">$1</span>')} />
+</div>
+
+<style is:global>
+  /* 页面专属类名经 JS 动态插入 DOM，scoped 属性选择器无法命中，须全局 */
+  .hero-lite { padding: 120px 0 24px; }
+  .hero-lite h1 { font-size: clamp(32px, 4.6vw, 52px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; margin: 0; }
+  .hero-lite h1 em { color: #0071e3; font-style: normal; }
+  .hero-lite .sub { max-width: 720px; color: #6e6e73; font-size: 17px; line-height: 1.6; margin: 16px 0 0; }
+  .hero-lite .sub code { background: #f5f5f7; border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+
+  .empty { color: #86868b; font-size: 14px; padding: 28px 0; }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-card { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+  .stat-card .k { font-size: 12px; color: #6e6e73; margin-bottom: 8px; }
+  .stat-card .v { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat-card .v .unit { font-size: 14px; color: #86868b; font-weight: 400; margin-left: 2px; }
+  .reason-strip { display: flex; gap: 6px; margin-top: 10px; }
+  .reason-strip i { display: block; height: 6px; border-radius: 3px; }
+
+  .dbtable { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+  .dbtable table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dbtable th { text-align: left; font-weight: 500; color: #86868b; font-size: 12px; padding: 10px 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+  .dbtable td { padding: 10px 16px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); color: #1d1d1f; }
+  .dbtable tr:last-child td { border-bottom: none; }
+  .dbtable tbody tr.rowlink { cursor: pointer; }
+  .dbtable tbody tr.rowlink:hover { background: #f5f5f7; }
+  .dbtable .num { font-variant-numeric: tabular-nums; }
+  .sdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .pill { display: inline-block; font-size: 11.5px; border-radius: 6px; padding: 2px 8px; background: rgba(0, 0, 0, 0.05); color: #6e6e73; }
+  .pill.pub { background: rgba(76, 183, 130, 0.12); color: #4cb782; }
+  .chev { color: #86868b; }
+
+  .detail { margin: -1px 0 0; }
+  .detail td { background: #08090a; padding: 0 16px 20px; border-bottom: none; }
+  .detail .rt { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 12px; }
+  .detail .rt th { text-align: left; color: #8a8f98; font-weight: 400; font-size: 11px; padding: 6px 10px; border-bottom: 1px solid #26272b; }
+  .detail .rt td { color: #e8e8ea; padding: 6px 10px; border-bottom: 1px solid rgba(38, 39, 43, 0.6); }
+  .detail .rt td.res-ok { color: #4cb782; }
+  .detail .rt td.res-bad { color: #e5484d; }
+  .detail .att { display: inline-block; font-size: 11.5px; color: #8a8f98; border: 1px solid #26272b; border-radius: 6px; padding: 2px 8px; margin: 4px 6px 0 0; text-decoration: none; }
+  .detail .att:hover { color: #e8e8ea; border-color: #3a3b40; }
+  .detail .meta { color: #8a8f98; font-size: 12px; margin-top: 10px; }
+
+  .reason-rows { display: grid; gap: 8px; }
+  .reason-row { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 12px; font-size: 13px; }
+  .reason-row .bar { height: 8px; border-radius: 4px; background: #e5e5ea; overflow: hidden; }
+  .reason-row .bar i { display: block; height: 100%; background: #5e6ad2; border-radius: 4px; }
+  .reason-row .n { text-align: right; color: #6e6e73; font-variant-numeric: tabular-nums; }
+</style>
+
+<script is:inline define:vars={{ consoleUrl, t }}>
+  (() => {
+    const CONSOLE = consoleUrl
+    const T = t
+    const esc = (s) =>
+      String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+    const STATUS_COLOR = { passed: '#4cb782', failed: '#e5484d', broken: '#f2994a', skipped: '#86868b' }
+    const $stats = document.querySelector('.e2e-page #stats')
+    const $runs = document.querySelector('.e2e-page #runs-table')
+    const $quality = document.querySelector('.e2e-page #quality-body')
+
+    const fmtTime = (iso) => {
+      const d = new Date(iso)
+      return isNaN(d) ? esc(iso) : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    }
+    const dots = (r) =>
+      ['passed', 'failed', 'broken', 'skipped']
+        .map((k) => `<span class="sdot" style="background:${STATUS_COLOR[k]}" title="${T.status[k]} ${r[k]}"></span><span class="num">${r[k]}</span>`)
+        .join(' ')
+
+    const fail = () => {
+      const html = CONSOLE
+        ? `<div class="empty">${esc(T.unreachable(CONSOLE))}</div>`
+        : `<div class="empty">${esc(T.noConsole)}</div>`
+      $stats.innerHTML = html
+      $runs.innerHTML = html
+      $quality.innerHTML = html
+    }
+
+    const render = (stats) => {
+      const runs = stats.recentRuns || []
+      const totals = runs.reduce((a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }), { passed: 0, total: 0 })
+      const rate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0
+      const cats = stats.failureCategories || []
+      const catMax = Math.max(1, ...cats.map((c) => c.count))
+
+      $stats.innerHTML = `
+        <div class="stat-card"><div class="k">${esc(T.statRate)}</div><div class="v">${rate}<span class="unit">%</span></div><div class="k mono">${totals.passed}/${totals.total} ${esc(T.statRateSub)}</div></div>
+        <div class="stat-card"><div class="k">${esc(T.statRuns)}</div><div class="v">${runs.length}</div><div class="k">${esc(T.statRunsSub)}</div></div>
+        <div class="stat-card"><div class="k">${esc(T.statFlaky)}</div><div class="v">${(stats.flakyCases || []).length}</div><div class="k">${esc(T.statFlakySub)}</div></div>
+        <div class="stat-card"><div class="k">${esc(T.statReason)}</div>
+          <div class="reason-strip">${cats.map((c) => `<i style="width:${Math.round((c.count / catMax) * 100)}%;background:#5e6ad2" title="${esc(T.reason[c.category] || c.category)} ×${c.count}"></i>`).join('') || '<i style="width:8px"></i>'}</div>
+          <div class="k">${cats.map((c) => `${esc(T.reason[c.category] || c.category)} ${c.count}`).join(' · ') || esc(T.noReasons)}</div>
+        </div>`
+
+      $runs.innerHTML = runs.length
+        ? `<div class="dbtable"><table>
+            <thead><tr>${T.thRuns.map((h) => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead>
+            <tbody>${runs
+              .map(
+                (r) => `<tr class="rowlink" data-run="${esc(r.runId)}">
+                  <td class="mono">${esc(r.runId)}</td>
+                  <td class="num">${fmtTime(r.startedAt)}</td>
+                  <td><span class="pill">${esc(r.origin)}</span></td>
+                  <td class="num">${r.total}</td>
+                  <td>${dots(r)}</td>
+                  <td class="num">${Math.round(r.durationMs / 1000)}s</td>
+                  <td><span class="pill ${r.visibility === 'public' ? 'pub' : ''}">${esc(r.visibility)}</span> <span class="chev">›</span></td>
+                </tr>`,
+              )
+              .join('')}</tbody></table></div>`
+        : `<div class="empty">${esc(T.noRuns)}</div>`
+
+      const flaky = stats.flakyCases || []
+      $quality.innerHTML = `
+        <div class="dbtable" style="margin-bottom:24px"><table>
+          <thead><tr>${T.thFlaky.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>${flaky.length ? flaky.map((f) => `<tr><td class="mono">${esc(f.caseId)}</td><td class="num">${f.runs}</td><td class="num">${f.failedRuns}</td><td class="num">${f.statuses}</td></tr>`).join('') : `<tr><td colspan="4" class="empty">${esc(T.noFlaky)}</td></tr>`}</tbody></table></div>
+        <div class="reason-rows">${cats.length ? cats.map((c) => `
+          <div class="reason-row"><span>${esc(T.reason[c.category] || c.category)}</span><span class="bar"><i style="width:${Math.round((c.count / catMax) * 100)}%"></i></span><span class="n">${c.count}</span></div>`).join('') : `<div class="empty">${esc(T.noReasons)}</div>`}</div>`
+
+      $runs.querySelectorAll('tr.rowlink').forEach((tr) => {
+        tr.addEventListener('click', () => toggleDetail(tr))
+      })
+    }
+
+    const toggleDetail = async (tr) => {
+      const after = tr.nextElementSibling
+      if (after && after.classList.contains('detail')) { after.remove(); return }
+      tr.parentElement.querySelectorAll('tr.detail').forEach((d) => d.remove())
+      const runId = tr.getAttribute('data-run')
+      const loading = document.createElement('tr')
+      loading.className = 'detail'
+      loading.innerHTML = `<td colspan="7"><div class="empty">${esc(T.loading)}</div></td>`
+      tr.after(loading)
+      try {
+        const res = await fetch(`${CONSOLE}/api/e2e/runs/${encodeURIComponent(runId)}`)
+        if (!res.ok) throw new Error(String(res.status))
+        const { run, attachments } = await res.json()
+        const rows = (run.report.results || [])
+          .map(
+            (c) => `<tr>
+              <td class="mono">${esc(c.caseId)}</td>
+              <td>${esc(c.title)}</td>
+              <td class="${c.status === 'passed' ? 'res-ok' : c.status === 'failed' || c.status === 'broken' ? 'res-bad' : ''}">${esc(T.status[c.status] || c.status)}${c.attempts > 1 ? ` ×${c.attempts}` : ''}</td>
+              <td>${c.failure ? esc(T.reason[c.failure?.classification?.category] || c.failure?.classification?.category || T.reason.uncategorized) : '—'}</td>
+              <td>${c.failure?.defect?.shortId ? `<span class="mono">${esc(c.failure.defect.shortId)}</span>` : '—'}</td>
+            </tr>`,
+          )
+          .join('')
+        const atts = (attachments || [])
+          .map((a) => `<a class="att" href="${CONSOLE}/files/${encodeURIComponent(run.runId)}/${a.path.split('/').map(encodeURIComponent).join('/')}" target="_blank" rel="noopener">${esc(a.path)}</a>`)
+          .join('')
+        loading.innerHTML = `<td colspan="7"><div class="panel" style="box-shadow:none;border:1px solid #26272b">
+          <div class="panel-body" style="padding:14px 16px">
+            <div class="issue-id mono" style="font-size:12px">${esc(run.runId)} <span class="status-pill">${esc(run.title || '')}</span></div>
+            <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')}</div>
+            <table class="rt"><thead><tr>${T.thDetail.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+            ${atts ? `<div style="margin-top:10px">${atts}</div>` : ''}
+          </div></div></td>`
+      } catch {
+        loading.innerHTML = `<td colspan="7"><div class="empty">${esc(T.detailFail)}</div></td>`
+      }
+    }
+
+    if (!CONSOLE) { fail(); return }
+    fetch(`${CONSOLE}/api/e2e/stats`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then(render)
+      .catch(fail)
+  })()
+</script>

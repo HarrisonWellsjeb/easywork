@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-delegated: Astro @ `apps/site`（pnpm workspace 新成员）。用户明确要三步走：产品介绍落地页 → 文档页（怎么用）→ 未来 e2e 管理功能。选 Astro 理由：markdown 文档页一等公民、静态输出可任意托管、未来 e2e 管理按页挂交互 islands，不引入重运行时。中英双语路由（zh 默认 / en）。
+delegated: Astro @ `apps/site`（pnpm workspace 新成员）。用户明确要三步走：产品介绍落地页 → 文档页（怎么用）→ e2e 管理功能。选 Astro 理由：markdown 文档页一等公民、静态输出可任意托管、e2e 管理按页挂交互 islands，不引入重运行时。中英双语路由（zh 默认 / en）。落地页已上线；e2e 追踪页 `/e2e/` 已上线（2026-12-29，数据面 apps/console，构建时注入 PUBLIC_CONSOLE_URL）；文档页未开始。
 
 ## Users
 
@@ -23,7 +23,7 @@ easywork 把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 
 
 - **零流程耦合的原子工具 + 独立的场景编排约定**：每个工具独立可用，流程不写死在工具里；编排正文以 Agent Skills 开放标准维护，与实现分离，任何按约定提供同名工具的 server 都能复用；契约测试兜底工具改名。
 - **一次接入全平台**：Teambition/GitLab/Figma/钉钉 OAuth 免登，唯一必配项 `EASYWORK_BROKER_URL`，用户零本地配置文件。
-- **闭环不止于代码合并**：MR 合并后 webhook 按标题短编号自动流转 Teambition 任务；批量缺陷修复一句自然语言起步，agent 按改动面分组、多 worktree 并行、逐任务留痕。
+- **闭环不止于代码合并**：MR 合并后 webhook 按标题短编号自动流转 Teambition 任务；批量缺陷修复一句自然语言起步，agent 按改动面分组、多 worktree 并行、逐任务留痕；e2e 证据链经 `apps/console` 入库并在 site `/e2e/` 公开展示（public run）。
 
 ## Operating Context
 
@@ -33,9 +33,9 @@ easywork 把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 
 
 ## Capabilities and Constraints
 
-- 43 原子工具：teambition 22 / gitlab 9 / review 1 / figma 5 / dingtalk 2 / ops 1 / guide 1（guide_flow 下发场景编排全文）。
+- 44 原子工具：teambition 22 / gitlab 9 / review 1 / figma 5 / dingtalk 2 / ops 1 / e2e 1（e2e_upload_report 上报证据链）/ guide 1（guide_flow 下发场景编排全文）。
 - Node ≥20，全包 ESM；发布走 GitHub Actions tag 触发（npm trusted publishing）。
-- **e2e 管理功能为规划中（未实现）**——落地页不得将其表述为现有能力，只能作为 roadmap 方向提及（措辞需用户确认）。
+- **e2e 追踪展示已上线（2026-12-29，zh/en 双语）**：链路 = agent 本地跑 e2e → `e2e_upload_report` 上报 `apps/console`（SQLite 入库，visibility 默认 internal）→ site `/e2e/`（en `/en/e2e/`）页 islands 拉读 API。**当前按用户决定先不开公网**：console 保持 `E2E_PUBLIC_READ=false` 纯内网部署，站点 `/e2e/` 对公网访客显示「未连接」空态；公网开放是部署开关（`E2E_PUBLIC_READ=true` + `E2E_CORS_ORIGINS=<site域名>`），非代码改动。开放前任何文案不得把内部（internal）数据表述为公网可见。
 - 宿主 sandbox / 受限网络下 npx 不可用，必须本地安装（文档页要讲清这个坑）。
 
 ## Brand Commitments
