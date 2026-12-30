@@ -125,6 +125,16 @@ a {
   font-family: var(--font-mono);
 }
 
+/* ---------- app 变体（chrome="app" 管理台页）：灰地面 + 白卡，营销节拍不生效 ---------- */
+body.app {
+  background: var(--bg-alt);
+}
+
+.nav-links a[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 /* ---------- nav ---------- */
 
 .nav {

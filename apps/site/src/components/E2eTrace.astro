@@ -14,12 +14,15 @@ const consoleUrl = (import.meta.env.PUBLIC_CONSOLE_URL || '').replace(/\/+$/, ''
 
 const t = {
   zh: {
-    heroPre: 'e2e 证据链，',
-    heroEm: '每个 run 可回放',
-    heroSubHtml:
-      'agent 在本地真实环境执行 e2e 后整体上报入库：步骤级 actual 与证据、失败归因路由、缺陷关联。匿名视图仅含标记为 <code class="mono">public</code> 的 run；当前默认内网部署，公网开放是后续开关。',
-    overview: '近况',
-    overviewSub: '数字全部来自上报入库的真实 run；没有数据时这里不会编造。',
+    headTag: '证据链管理台',
+    headSub:
+      'agent 在真实环境执行的每个 run：步骤、证据、归因、缺陷关联全程留痕。匿名视图仅含标记为 public 的 run。',
+    connInit: '连接中',
+    connOk: '已连接',
+    connDown: '不可达',
+    connNone: '未配置',
+    overview: '概览',
+    overviewSub: '近 20 个 run',
     statRate: '近 20 个 run 用例通过率',
     statRateSub: 'passed',
     statRuns: '入库 run 数（近 20 内）',
@@ -60,12 +63,15 @@ const t = {
       '数据来源：各项目 agent 经 e2e_upload_report 上报至 easywork 管理台 · schema 见 skills/testplan/REPORT_SCHEMA.md · 匿名视图仅含 public run',
   },
   en: {
-    heroPre: 'Every e2e run, ',
-    heroEm: 'replayable end to end',
-    heroSubHtml:
-      'Each run is executed by your agent against the real environment and uploaded whole: step-level actuals with evidence, failure routing, defect links. Anonymous views only include runs explicitly marked <code class="mono">public</code>; the console currently deploys intranet-only — public exposure is a deployment switch.',
-    overview: 'Snapshot',
-    overviewSub: 'All numbers come from uploaded runs; nothing is invented.',
+    headTag: 'Evidence console',
+    headSub:
+      'Every run your agent executes against real environments — step-level evidence, failure routing, defect links. Anonymous views only include runs marked public.',
+    connInit: 'Connecting',
+    connOk: 'Connected',
+    connDown: 'Unreachable',
+    connNone: 'Not configured',
+    overview: 'Overview',
+    overviewSub: 'Last 20 runs',
     statRate: 'Pass rate over last 20 runs',
     statRateSub: 'passed',
     statRuns: 'Runs stored (last 20)',
@@ -113,71 +119,90 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
 ---
 
 <div class="e2e-page" data-console={consoleUrl}>
-  <section class="hero-lite">
-    <div class="wrap">
-      <h1 class="rise">{t.heroPre}<em>{t.heroEm}</em></h1>
-      <p class="sub rise d1" set:html={t.heroSubHtml} />
-    </div>
-  </section>
-
-  <section class="section" id="overview">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>{t.overview}</h2>
-        <p>{t.overviewSub}</p>
+  <header class="app-head">
+    <div class="wrap head-row">
+      <div class="head-txt">
+        <h1>e2e <span class="head-tag">{t.headTag}</span></h1>
+        <p class="head-sub">{t.headSub}</p>
       </div>
-      <div id="stats" class="stat-grid">
-        <div class="empty">{t.connecting}</div>
-      </div>
+      <span id="conn" class="conn">{t.connInit}</span>
     </div>
-  </section>
+  </header>
 
-  <section class="section alt" id="runs">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>{t.runs}</h2>
-        <p>{t.runsSub}</p>
+  <div class="wrap app-col">
+    <section class="panelc">
+      <div class="panelc-head"><h2>{t.overview}</h2><p>{t.overviewSub}</p></div>
+      <div class="panelc-body">
+        <div id="stats" class="stat-grid"><div class="empty">{t.connecting}</div></div>
       </div>
-      <div id="runs-table"><div class="empty">—</div></div>
-    </div>
-  </section>
+    </section>
 
-  <section class="section" id="quality">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2>{t.quality}</h2>
-        <p>{t.qualitySub}</p>
-      </div>
-      <div id="quality-body"><div class="empty">—</div></div>
-    </div>
-  </section>
+    <section class="panelc">
+      <div class="panelc-head"><h2>{t.runs}</h2><p>{t.runsSub}</p></div>
+      <div class="panelc-body"><div id="runs-table"><div class="empty">—</div></div></div>
+    </section>
 
-  <p class="caption" set:html={t.caption.replace(/(e2e_upload_report|skills\/testplan\/REPORT_SCHEMA\.md|public run)/g, '<span class="mono">$1</span>')} />
+    <section class="panelc">
+      <div class="panelc-head"><h2>{t.quality}</h2><p>{t.qualitySub}</p></div>
+      <div class="panelc-body"><div id="quality-body"><div class="empty">—</div></div></div>
+    </section>
+
+    <p class="caption" set:html={t.caption.replace(/(e2e_upload_report|skills\/testplan\/REPORT_SCHEMA\.md|public run)/g, '<span class="mono">$1</span>')} />
+  </div>
 </div>
 
 <style is:global>
-  /* 页面专属类名经 JS 动态插入 DOM，scoped 属性选择器无法命中，须全局 */
-  .hero-lite { padding: 120px 0 24px; }
-  .hero-lite h1 { font-size: clamp(32px, 4.6vw, 52px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; margin: 0; }
-  .hero-lite h1 em { color: #0071e3; font-style: normal; }
-  .hero-lite .sub { max-width: 720px; color: var(--ink-2); font-size: 17px; line-height: 1.6; margin: 16px 0 0; }
-  .hero-lite .sub code { background: var(--bg-alt); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  /* 页面专属类名经 JS 动态插入 DOM，scoped 属性选择器无法命中，须全局。
+     管理台工艺（区别于营销页）：灰地面白卡面板 + 通栏表格，无 hero/section 地面切换 */
 
-  .empty { color: var(--ink-3); font-size: 14px; padding: 28px 0; }
+  /* 页头：工具栏式标题行 + console 连接状态徽标 */
+  .app-head { padding: calc(var(--nav-h) + 28px) 0 20px; }
+  .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .app-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+  .head-tag { font-size: 14px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+  .head-sub { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); max-width: 760px; }
+  .conn { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--card); border: 1px solid var(--hairline); border-radius: 980px; padding: 4px 12px; margin-bottom: 2px; white-space: nowrap; }
+  .conn::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+  .conn.ok::before { background: var(--green); }
+  .conn.bad::before { background: var(--red); }
+  @media (max-width: 700px) { .head-row { flex-direction: column; align-items: flex-start; } }
 
-  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  @media (max-width: 860px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
-  .stat-card { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 2px var(--hairline-soft); }
+  .app-col { padding-bottom: 56px; }
+
+  /* 面板：白卡 + 小节头 + 通栏内容 */
+  .panelc { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px var(--hairline-soft); }
+  .panelc + .panelc, .panelc ~ .caption { margin-top: 16px; }
+  .panelc-head { display: flex; align-items: baseline; gap: 10px; padding: 13px 20px; border-bottom: 1px solid var(--hairline); }
+  .panelc-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+  .panelc-head p { margin: 0; font-size: 12.5px; color: var(--ink-3); }
+  .panelc-body { padding: 0 20px 18px; }
+  .app-col .caption { margin-top: 16px; text-align: left; }
+
+  .empty { color: var(--ink-3); font-size: 14px; padding: 24px 0; }
+
+  /* 概览：一行四栏，栏间 hairline（Linear stat 条） */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 860px) {
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-card:nth-child(3) { border-left: none; }
+    .stat-card:nth-child(n + 3) { border-top: 1px solid var(--hairline); }
+  }
+  .stat-card { padding: 16px 20px 18px; border-left: 1px solid var(--hairline); }
+  .stat-card:first-child { border-left: none; }
   .stat-card .k { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
-  .stat-card .v { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat-card .v { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   .stat-card .v .unit { font-size: 14px; color: var(--ink-3); font-weight: 400; margin-left: 2px; }
   .reason-strip { display: flex; gap: 6px; margin-top: 10px; }
   .reason-strip i { display: block; height: 6px; border-radius: 3px; }
 
+  /* 表格：面板内通栏（去自身框），首尾列对齐面板内边距 */
   .dbtable { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px var(--hairline-soft); }
+  .panelc .dbtable { border: none; border-radius: 0; box-shadow: none; margin: 0 -20px; }
   .dbtable table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .dbtable th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 10px 16px; border-bottom: 1px solid var(--hairline); }
-  .dbtable td { padding: 10px 16px; border-bottom: 1px solid var(--hairline-soft); color: var(--ink); }
+  .dbtable th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); }
+  .dbtable td { padding: 10px 14px; border-bottom: 1px solid var(--hairline-soft); color: var(--ink); }
+  .panelc .dbtable th:first-child, .panelc .dbtable td:first-child { padding-left: 20px; }
+  .panelc .dbtable th:last-child, .panelc .dbtable td:last-child { padding-right: 20px; }
   .dbtable tr:last-child td { border-bottom: none; }
   .dbtable tbody tr.rowlink { cursor: pointer; }
   .dbtable tbody tr.rowlink:hover { background: var(--bg-alt); }
@@ -227,6 +252,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
     const $stats = document.querySelector('.e2e-page #stats')
     const $runs = document.querySelector('.e2e-page #runs-table')
     const $quality = document.querySelector('.e2e-page #quality-body')
+    const $conn = document.querySelector('.e2e-page #conn')
 
     const fmtTime = (iso) => {
       const d = new Date(iso)
@@ -264,6 +290,10 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         .join(' ')
 
     const fail = () => {
+      if ($conn) {
+        $conn.className = 'conn bad'
+        $conn.textContent = CONSOLE ? T.connDown : T.connNone
+      }
       const html = CONSOLE
         ? `<div class="empty">${esc(T.unreachable(CONSOLE))}</div>`
         : `<div class="empty">${esc(T.noConsole)}</div>`
@@ -273,6 +303,10 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
     }
 
     const render = (stats) => {
+      if ($conn) {
+        $conn.className = 'conn ok'
+        $conn.textContent = T.connOk
+      }
       const runs = stats.recentRuns || []
       const totals = runs.reduce((a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }), { passed: 0, total: 0 })
       const rate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0

@@ -5,14 +5,16 @@ interface Props {
   title: string
   desc: string
   lang: 'zh' | 'en'
+  /** marketing = 产品介绍页（默认）；app = 管理台页：同顶栏工艺，无营销 footer，灰地面 */
+  chrome?: 'marketing' | 'app'
 }
 
-const { title, desc, lang } = Astro.props
+const { title, desc, lang, chrome = 'marketing' } = Astro.props
 
 const t = {
   zh: {
     scenes: '场景',
-    traces: '追踪',
+    traces: 'e2e',
     setup: '接入',
     docs: '文档',
     docsHref: '/docs/',
@@ -41,7 +43,7 @@ const t = {
   },
   en: {
     scenes: 'Scenes',
-    traces: 'Traces',
+    traces: 'e2e',
     setup: 'Setup',
     docs: 'Docs',
     docsHref: '/en/docs/',
@@ -98,16 +100,16 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
   </head>
-  <body>
+  <body class={chrome === 'app' ? 'app' : undefined}>
     <nav class="nav">
       <div class="wrap">
         <a class="brand" href={lang === 'zh' ? '/' : '/en/'}>easywork<span class="dot"></span></a>
-        <div class="nav-links">
-          <a href="#scenes">{t.scenes}</a>
-          <a href={lang === 'zh' ? '/e2e/' : '/en/e2e/'}>{t.traces}</a>
-          <a href="#setup">{t.setup}</a>
-          <a href={t.docsHref}>{t.docs}</a>
-        </div>
+      <div class="nav-links">
+        <a href="#scenes">{t.scenes}</a>
+        <a href={lang === 'zh' ? '/e2e/' : '/en/e2e/'} aria-current={chrome === 'app' ? 'page' : undefined}>{t.traces}</a>
+        <a href="#setup">{t.setup}</a>
+        <a href={t.docsHref}>{t.docs}</a>
+      </div>
         <div class="nav-right">
           <span class="lang">{lang === 'zh' ? <b>中文</b> : <a href="/">中文</a>} ｜ {lang === 'en' ? <b>EN</b> : <a href="/en/">EN</a>}</span>
           <button class="theme-toggle" type="button" aria-label={lang === 'zh' ? '切换深浅主题' : 'Toggle theme'} title={lang === 'zh' ? '切换深浅主题' : 'Toggle theme'}>
@@ -123,24 +125,26 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
       <slot />
     </main>
 
-    <footer>
-      <div class="wrap">
-        <div class="cols">
-          {t.cols.map((col) => (
-            <div class="col">
-              <div class="h">{col.h}</div>
-              {col.links.map(([label, href]) => (
-                <a href={href}>{label}</a>
-              ))}
-            </div>
-          ))}
+    {chrome === 'marketing' && (
+      <footer>
+        <div class="wrap">
+          <div class="cols">
+            {t.cols.map((col) => (
+              <div class="col">
+                <div class="h">{col.h}</div>
+                {col.links.map(([label, href]) => (
+                  <a href={href}>{label}</a>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div class="legal">
+            <span>{t.legal}</span>
+            <span>{t.note}</span>
+          </div>
         </div>
-        <div class="legal">
-          <span>{t.legal}</span>
-          <span>{t.note}</span>
-        </div>
-      </div>
-    </footer>
+      </footer>
+    )}
 
     <script is:inline>
       document.querySelectorAll('[data-copy]').forEach((b) => {
