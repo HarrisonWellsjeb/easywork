@@ -1,0 +1,143 @@
+/** REPORT_SCHEMA v1（skills/testplan/REPORT_SCHEMA.md）的 hub 侧类型与校验。 */
+import type { Visibility } from './config'
+
+export interface E2eResultDoc {
+  caseId: string
+  title: string
+  groupPath?: string[]
+  priority?: number
+  status: 'passed' | 'failed' | 'broken' | 'skipped'
+  startedAt?: string
+  durationMs?: number
+  attempts?: number
+  failure?: {
+    reason?: string
+    classification?: { category?: string; reasoning?: string; citations?: string[] }
+    defect?: { tbTaskId?: string; shortId?: string; url?: string }
+  }
+  verification?: { method?: string; notes?: string }
+  video?: { path?: string; startMs?: number }
+  flowStatus?: { from?: string; to?: string }
+}
+
+export interface E2eReportDoc {
+  version: 1
+  runId: string
+  origin?: 'testplan' | 'ad-hoc'
+  title?: string
+  runner: { kind: 'agent' | 'human' | 'ci'; name?: string }
+  engine: { type: string; config?: unknown }
+  env?: { baseUrl?: string; gitBranch?: string; gitCommit?: string; os?: string; extra?: unknown }
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  testplan?: { projectId?: string; testplanId?: string; name?: string }
+  summary: { total: number; passed: number; failed: number; broken: number; skipped: number }
+  results: E2eResultDoc[]
+  runErrors?: string[]
+}
+
+/** runId 同时用作附件目录名：只允许字母数字、下划线、连字符（无点——防 .. 目录穿越）。 */
+export const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+
+const RESULT_STATUS: Record<string, true> = {
+  passed: true,
+  failed: true,
+  broken: true,
+  skipped: true,
+}
+const RUNNER_KIND: Record<string, true> = { agent: true, human: true, ci: true }
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/
+
+const isIso = (v: unknown): v is string =>
+  typeof v === 'string' && ISO_RE.test(v) && Number.isFinite(Date.parse(v))
+
+/**
+ * 校验 report.json 是否满足 schema v1 核心契约。
+ * 只强制数据模型完整性（版本/主键/枚举/计数），不强制证据密度（steps/evidence 是 agent 的责任）。
+ * 任何一条 result 坏则整份拒绝（不做部分接收，避免报告与账目不一致）。
+ * @returns ok=false 时 errors 逐条说明原因
+ */
+export const validateE2eReport = (
+  doc: unknown,
+): { ok: true; errors: []; doc: E2eReportDoc } | { ok: false; errors: string[] } => {
+  const errors: string[] = []
+  if (typeof doc !== 'object' || doc === null)
+    return { ok: false, errors: ['body 必须是 JSON 对象'] }
+  const d = doc as Record<string, unknown>
+
+  if (d['version'] !== 1) errors.push('version 必须是 1（schema v1）')
+  if (typeof d['runId'] !== 'string' || !RUN_ID_RE.test(d['runId'])) {
+    errors.push(`runId 必须匹配 ${RUN_ID_RE.source}（形如 20261228-143025-a1b2）`)
+  }
+
+  const runner = d['runner'] as Record<string, unknown> | undefined
+  if (typeof runner !== 'object' || runner === null || !RUNNER_KIND[String(runner['kind'])]) {
+    errors.push('runner.kind 必须是 agent | human | ci')
+  }
+
+  const engine = d['engine'] as Record<string, unknown> | undefined
+  if (
+    typeof engine !== 'object' ||
+    engine === null ||
+    typeof engine['type'] !== 'string' ||
+    !engine['type']
+  ) {
+    errors.push('engine.type 必须是非空字符串')
+  }
+
+  if (!isIso(d['startedAt'])) errors.push('startedAt 必须是 ISO 8601 时间串')
+  if (!isIso(d['finishedAt'])) errors.push('finishedAt 必须是 ISO 8601 时间串')
+  if (typeof d['durationMs'] !== 'number' || !Number.isFinite(d['durationMs'])) {
+    errors.push('durationMs 必须是数字')
+  }
+
+  const summary = d['summary'] as Record<string, unknown> | undefined
+  const SUMMARY_KEYS = ['total', 'passed', 'failed', 'broken', 'skipped'] as const
+  if (typeof summary !== 'object' || summary === null) {
+    errors.push('summary 必须含 total/passed/failed/broken/skipped 五个计数')
+  } else {
+    for (const k of SUMMARY_KEYS) {
+      if (typeof summary[k] !== 'number' || !Number.isInteger(summary[k])) {
+        errors.push(`summary.${k} 必须是整数`)
+      }
+    }
+  }
+
+  if (d['origin'] !== undefined && d['origin'] !== 'testplan' && d['origin'] !== 'ad-hoc') {
+    errors.push('origin 只能是 testplan | ad-hoc（缺省 = testplan）')
+  }
+
+  const results = d['results']
+  if (!Array.isArray(results)) {
+    errors.push('results 必须是数组')
+  } else {
+    results.forEach((r, i) => {
+      const tag = `results[${i}]`
+      if (typeof r !== 'object' || r === null) {
+        errors.push(`${tag} 必须是对象`)
+        return
+      }
+      const rr = r as Record<string, unknown>
+      if (typeof rr['caseId'] !== 'string' || !rr['caseId']) errors.push(`${tag}.caseId 必填`)
+      if (typeof rr['title'] !== 'string' || !rr['title']) errors.push(`${tag}.title 必填`)
+      if (!RESULT_STATUS[String(rr['status'])]) {
+        errors.push(`${tag}.status 必须是 passed | failed | broken | skipped`)
+      }
+    })
+  }
+
+  if (errors.length > 0) return { ok: false, errors }
+  // 核心契约已逐字段校验通过；嵌套字段（steps/attachments 等）按 schema 宽松透传
+  return { ok: true, errors: [], doc: doc as E2eReportDoc }
+}
+
+/**
+ * 解析 visibility 查询参数。
+ * @returns undefined = 未传（保留现有值）；'invalid' = 传了非法值（调用方回 400）
+ */
+export const parseVisibility = (raw: unknown): Visibility | undefined | 'invalid' => {
+  if (raw === undefined || raw === '') return undefined
+  if (raw === 'internal' || raw === 'public') return raw
+  return 'invalid'
+}

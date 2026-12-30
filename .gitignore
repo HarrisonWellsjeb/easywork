@@ -19,6 +19,11 @@ apps/webhook/dist
 # webhook Docker 镜像产物(部署时导出,不入库)
 apps/webhook/*.tar.gz
 
+# console 运行时态与 bundle 产物(不入库)
+apps/console/data
+apps/console/dist
+apps/console/*.tar.gz
+
 # oauth-server bundle 产物(部署时打包,不入库)
 apps/teambition-oauth-server/dist
 

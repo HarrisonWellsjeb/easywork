@@ -1,0 +1,14 @@
+services:
+  easywork-console:
+    image: easywork-console:0.1.0
+    container_name: easywork-console
+    restart: unless-stopped
+    ports:
+      - '3100:3100'
+    volumes:
+      - ./data:/app/data
+    environment:
+      - E2E_UPLOAD_TOKEN=${E2E_UPLOAD_TOKEN:?请在宿主 export E2E_UPLOAD_TOKEN 后再启动}
+      - E2E_PUBLIC_READ=${E2E_PUBLIC_READ:-false}
+      - E2E_CORS_ORIGINS=${E2E_CORS_ORIGINS:-}
+      - E2E_MAX_ATTACHMENT_MB=${E2E_MAX_ATTACHMENT_MB:-200}

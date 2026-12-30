@@ -14,6 +14,8 @@ export default tseslint.config(
       '**/cache/**',
       '**/assets/**',
       'apps/site/**', // astro 站点：自有工具链，不进 repo 级 lint/prettier
+      '.agents/**', // 宿主 skills 安装目录：easywork-skills 分发产物，不入库
+      '.claude/**', // 同上
     ],
   },
   {

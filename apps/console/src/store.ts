@@ -1,0 +1,430 @@
+import { mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import type { E2eReportDoc, E2eResultDoc } from './validate'
+import type { Visibility } from './config'
+
+/** runs 表摘要行（不含 report 原文）。 */
+export interface RunSummary {
+  runId: string
+  origin: string
+  title: string
+  runnerName: string
+  engine: string
+  testplanId: string
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  gitBranch: string
+  gitCommit: string
+  total: number
+  passed: number
+  failed: number
+  broken: number
+  skipped: number
+  visibility: Visibility
+  uploadedAt: string
+}
+
+/** runs 表整行（含 report.json 原文）。 */
+export interface RunRow extends RunSummary {
+  report: string
+  updatedAt: string
+}
+
+export interface AttachmentRow {
+  runId: string
+  path: string
+  size: number
+  contentType: string
+  uploadedAt: string
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS runs (
+  pk INTEGER PRIMARY KEY,
+  run_id TEXT NOT NULL UNIQUE,
+  origin TEXT,
+  title TEXT,
+  runner_kind TEXT,
+  runner_name TEXT,
+  engine TEXT,
+  testplan_id TEXT,
+  testplan_project_id TEXT,
+  env_base_url TEXT,
+  git_branch TEXT,
+  git_commit TEXT,
+  started_at TEXT NOT NULL,
+  finished_at TEXT NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  failed INTEGER NOT NULL,
+  broken INTEGER NOT NULL,
+  skipped INTEGER NOT NULL,
+  visibility TEXT NOT NULL DEFAULT 'internal',
+  report TEXT NOT NULL,
+  uploaded_at TEXT NOT NULL,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_runs_started ON runs(started_at DESC);
+CREATE TABLE IF NOT EXISTS results (
+  pk INTEGER PRIMARY KEY,
+  run_pk INTEGER NOT NULL REFERENCES runs(pk) ON DELETE CASCADE,
+  run_id TEXT NOT NULL,
+  case_id TEXT NOT NULL,
+  title TEXT,
+  group_path TEXT,
+  priority INTEGER,
+  status TEXT NOT NULL,
+  started_at TEXT,
+  duration_ms INTEGER,
+  attempts INTEGER,
+  failure_category TEXT,
+  failure_reason TEXT,
+  defect_short_id TEXT,
+  defect_url TEXT,
+  verification_method TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_results_case ON results(case_id, run_id);
+CREATE INDEX IF NOT EXISTS idx_results_run ON results(run_pk);
+CREATE TABLE IF NOT EXISTS attachments (
+  pk INTEGER PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  path TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  content_type TEXT,
+  uploaded_at TEXT NOT NULL,
+  UNIQUE(run_id, path)
+);
+`
+
+interface RunUpsertCols {
+  runId: string
+  origin: string | null
+  title: string | null
+  runnerKind: string
+  runnerName: string | null
+  engine: string
+  testplanId: string | null
+  testplanProjectId: string | null
+  envBaseUrl: string | null
+  gitBranch: string | null
+  gitCommit: string | null
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  summary: E2eReportDoc['summary']
+  visibility: Visibility
+  report: string
+}
+
+const RUN_COLS = `run_id, origin, title, runner_kind, runner_name, engine, testplan_id,
+  testplan_project_id, env_base_url, git_branch, git_commit, started_at, finished_at,
+  duration_ms, total, passed, failed, broken, skipped, visibility, report, uploaded_at, updated_at`
+
+/** 行对象 → RunSummary/RunRow（snake_case 列 → camelCase 字段）。 */
+const mapRun = (row: Record<string, unknown>): RunRow => ({
+  runId: String(row['run_id']),
+  origin: (row['origin'] as string) ?? 'testplan',
+  title: (row['title'] as string) ?? '',
+  runnerName: (row['runner_name'] as string) ?? '',
+  engine: (row['engine'] as string) ?? '',
+  testplanId: (row['testplan_id'] as string) ?? '',
+  startedAt: String(row['started_at']),
+  finishedAt: String(row['finished_at']),
+  durationMs: Number(row['duration_ms']),
+  gitBranch: (row['git_branch'] as string) ?? '',
+  gitCommit: (row['git_commit'] as string) ?? '',
+  total: Number(row['total']),
+  passed: Number(row['passed']),
+  failed: Number(row['failed']),
+  broken: Number(row['broken']),
+  skipped: Number(row['skipped']),
+  visibility: row['visibility'] as Visibility,
+  report: String(row['report']),
+  uploadedAt: String(row['uploaded_at']),
+  updatedAt: (row['updated_at'] as string) ?? '',
+})
+
+const mapAttachment = (row: Record<string, unknown>): AttachmentRow => ({
+  runId: String(row['run_id']),
+  path: String(row['path']),
+  size: Number(row['size']),
+  contentType: (row['content_type'] as string) ?? '',
+  uploadedAt: String(row['uploaded_at']),
+})
+
+export interface CaseRunRow {
+  runId: string
+  runTitle: string
+  origin: string
+  visibility: Visibility
+  startedAt: string
+  caseId: string
+  status: string
+  durationMs: number
+  attempts: number
+  failureCategory: string
+  defectShortId: string
+}
+
+export interface FlakyRow {
+  caseId: string
+  runs: number
+  failedRuns: number
+  statuses: number
+}
+
+export interface HubStore {
+  /** 按 runId 幂等入库（upsert）；重复上报覆盖摘要与 results 展开，保留首次 uploaded_at 与已有 visibility（除非显式传参） */
+  upsertRun: (
+    doc: E2eReportDoc,
+    visibility?: Visibility,
+  ) => { runId: string; created: boolean; results: number }
+  getRun: (runId: string) => RunRow | null
+  listRuns: (opts?: { limit?: number; origin?: string; visibility?: Visibility }) => RunSummary[]
+  /** caseId 跨 run 序列（趋势/flaky 原料），按 run started_at 倒序 */
+  listCaseRuns: (caseId: string) => CaseRunRow[]
+  /** flaky 候选：跨 run 状态不一致或 attempts>1 的 caseId（visibility 过滤可选） */
+  flakyCases: (visibility?: Visibility) => FlakyRow[]
+  /** 失败归因分布（failed/broken 的 classification.category 计数） */
+  failureCategories: (visibility?: Visibility) => Array<{ category: string; count: number }>
+  /** 附件账目单条（文件服务的 content-type 来源） */
+  getAttachmentMeta: (runId: string, path: string) => AttachmentRow | null
+  /** 附件账目（幂等，同路径覆盖） */
+  recordAttachment: (runId: string, path: string, size: number, contentType?: string) => void
+  listAttachments: (runId: string) => AttachmentRow[]
+  close: () => void
+}
+
+/**
+ * 创建 hub 存储层。SQLite（node:sqlite 内置模块），WAL 模式。
+ * @param dbFile 库文件路径（目录不存在自动创建）
+ */
+export const createHubStore = (dbFile: string): HubStore => {
+  mkdirSync(dirname(dbFile), { recursive: true })
+  const db = new DatabaseSync(dbFile)
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
+  db.exec(SCHEMA)
+
+  const upsertRunStmt = db.prepare(
+    `INSERT INTO runs (${RUN_COLS}) VALUES
+     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(run_id) DO UPDATE SET
+       origin=excluded.origin, title=excluded.title, runner_kind=excluded.runner_kind,
+       runner_name=excluded.runner_name, engine=excluded.engine, testplan_id=excluded.testplan_id,
+       testplan_project_id=excluded.testplan_project_id, env_base_url=excluded.env_base_url,
+       git_branch=excluded.git_branch, git_commit=excluded.git_commit,
+       started_at=excluded.started_at, finished_at=excluded.finished_at,
+       duration_ms=excluded.duration_ms, total=excluded.total, passed=excluded.passed,
+       failed=excluded.failed, broken=excluded.broken, skipped=excluded.skipped,
+       visibility=excluded.visibility, report=excluded.report, updated_at=excluded.updated_at`,
+  )
+  const getRunStmt = db.prepare(`SELECT * FROM runs WHERE run_id = ?`)
+  const delResultsStmt = db.prepare(`DELETE FROM results WHERE run_pk = ?`)
+  const insResultStmt = db.prepare(
+    `INSERT INTO results (run_pk, run_id, case_id, title, group_path, priority, status,
+       started_at, duration_ms, attempts, failure_category, failure_reason,
+       defect_short_id, defect_url, verification_method)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+  const pkStmt = db.prepare(`SELECT pk FROM runs WHERE run_id = ?`)
+
+  const insertResults = (runPk: number, runId: string, results: E2eResultDoc[]): void => {
+    delResultsStmt.run(runPk)
+    for (const r of results) {
+      const f = r.failure
+      insResultStmt.run(
+        runPk,
+        runId,
+        r.caseId,
+        r.title,
+        r.groupPath ? JSON.stringify(r.groupPath) : null,
+        r.priority ?? null,
+        r.status,
+        r.startedAt ?? null,
+        r.durationMs ?? null,
+        r.attempts ?? null,
+        f?.classification?.category ?? null,
+        f?.reason ?? null,
+        f?.defect?.shortId ?? null,
+        f?.defect?.url ?? null,
+        r.verification?.method ?? null,
+      )
+    }
+  }
+
+  return {
+    upsertRun(doc, visibility) {
+      const existing = getRunStmt.get(doc.runId) as Record<string, unknown> | undefined
+      const vis: Visibility =
+        visibility ?? (existing ? (existing['visibility'] as Visibility) : 'internal')
+      const c: RunUpsertCols = {
+        runId: doc.runId,
+        origin: doc.origin ?? 'testplan',
+        title: doc.title ?? null,
+        runnerKind: doc.runner.kind,
+        runnerName: doc.runner.name ?? null,
+        engine: doc.engine.type,
+        testplanId: doc.testplan?.testplanId ?? null,
+        testplanProjectId: doc.testplan?.projectId ?? null,
+        envBaseUrl: doc.env?.baseUrl ?? null,
+        gitBranch: doc.env?.gitBranch ?? null,
+        gitCommit: doc.env?.gitCommit ?? null,
+        startedAt: doc.startedAt,
+        finishedAt: doc.finishedAt,
+        durationMs: doc.durationMs,
+        summary: doc.summary,
+        visibility: vis,
+        report: JSON.stringify(doc),
+      }
+      upsertRunStmt.run(
+        c.runId,
+        c.origin,
+        c.title,
+        c.runnerKind,
+        c.runnerName,
+        c.engine,
+        c.testplanId,
+        c.testplanProjectId,
+        c.envBaseUrl,
+        c.gitBranch,
+        c.gitCommit,
+        c.startedAt,
+        c.finishedAt,
+        c.durationMs,
+        c.summary.total,
+        c.summary.passed,
+        c.summary.failed,
+        c.summary.broken,
+        c.summary.skipped,
+        c.visibility,
+        c.report,
+        existing ? String(existing['uploaded_at']) : new Date().toISOString(),
+        existing ? new Date().toISOString() : null,
+      )
+      const pk = Number((pkStmt.get(doc.runId) as Record<string, unknown>)['pk'])
+      db.exec('BEGIN')
+      try {
+        insertResults(pk, doc.runId, doc.results)
+        db.exec('COMMIT')
+      } catch (err) {
+        db.exec('ROLLBACK')
+        throw err
+      }
+      return { runId: doc.runId, created: !existing, results: doc.results.length }
+    },
+
+    getRun(runId) {
+      const row = getRunStmt.get(runId) as Record<string, unknown> | undefined
+      return row ? mapRun(row) : null
+    },
+
+    listRuns(opts = {}) {
+      const where: string[] = []
+      const params: (string | number)[] = []
+      if (opts.origin) {
+        where.push('origin = ?')
+        params.push(opts.origin)
+      }
+      if (opts.visibility) {
+        where.push('visibility = ?')
+        params.push(opts.visibility)
+      }
+      const limit = opts.limit ?? 50
+      const sql = `SELECT * FROM runs${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC LIMIT ${Number(limit)}`
+      return (db.prepare(sql).all(...params) as Record<string, unknown>[]).map(mapRun)
+    },
+
+    listCaseRuns(caseId) {
+      const rows = db
+        .prepare(
+          `SELECT r.case_id, r.status, r.duration_ms, r.attempts, r.failure_category, r.defect_short_id,
+                  ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at
+           FROM results r JOIN runs ru ON ru.pk = r.run_pk
+           WHERE r.case_id = ? ORDER BY ru.started_at DESC`,
+        )
+        .all(caseId) as Record<string, unknown>[]
+      return rows.map((row) => ({
+        runId: String(row['run_id']),
+        runTitle: (row['run_title'] as string) ?? '',
+        origin: (row['origin'] as string) ?? 'testplan',
+        visibility: row['visibility'] as Visibility,
+        startedAt: String(row['started_at']),
+        caseId: String(row['case_id']),
+        status: String(row['status']),
+        durationMs: Number(row['duration_ms'] ?? 0),
+        attempts: Number(row['attempts'] ?? 1),
+        failureCategory: (row['failure_category'] as string) ?? '',
+        defectShortId: (row['defect_short_id'] as string) ?? '',
+      }))
+    },
+
+    flakyCases(visibility) {
+      const visFilter = visibility ? 'WHERE ru.visibility = ?' : ''
+      const params = visibility ? [visibility] : []
+      const rows = db
+        .prepare(
+          `SELECT r.case_id AS caseId,
+                  COUNT(*) AS runs,
+                  SUM(r.status = 'failed') AS failedRuns,
+                  COUNT(DISTINCT r.status) AS statuses
+           FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
+           GROUP BY r.case_id
+           HAVING COUNT(DISTINCT r.status) > 1 OR MAX(r.attempts) > 1
+           ORDER BY runs DESC LIMIT 50`,
+        )
+        .all(...params) as Record<string, unknown>[]
+      return rows.map((row) => ({
+        caseId: String(row['caseId']),
+        runs: Number(row['runs']),
+        failedRuns: Number(row['failedRuns']),
+        statuses: Number(row['statuses']),
+      }))
+    },
+
+    failureCategories(visibility) {
+      const visFilter = visibility ? 'AND ru.visibility = ?' : ''
+      const params = visibility ? [visibility] : []
+      const rows = db
+        .prepare(
+          `SELECT COALESCE(NULLIF(r.failure_category, ''), 'uncategorized') AS category, COUNT(*) AS count
+           FROM results r JOIN runs ru ON ru.pk = r.run_pk
+           WHERE r.status IN ('failed', 'broken') ${visFilter}
+           GROUP BY category ORDER BY count DESC`,
+        )
+        .all(...params) as Record<string, unknown>[]
+      return rows.map((row) => ({ category: String(row['category']), count: Number(row['count']) }))
+    },
+
+    getAttachmentMeta(runId, path) {
+      const row = db
+        .prepare(`SELECT * FROM attachments WHERE run_id = ? AND path = ?`)
+        .get(runId, path) as Record<string, unknown> | undefined
+      return row ? mapAttachment(row) : null
+    },
+
+    recordAttachment(runId, path, size, contentType) {
+      db.prepare(
+        `INSERT INTO attachments (run_id, path, size, content_type, uploaded_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(run_id, path) DO UPDATE SET size=excluded.size, content_type=excluded.content_type, uploaded_at=excluded.uploaded_at`,
+      ).run(runId, path, size, contentType ?? null, new Date().toISOString())
+    },
+
+    listAttachments(runId) {
+      const rows = db
+        .prepare(`SELECT * FROM attachments WHERE run_id = ? ORDER BY path`)
+        .all(runId) as Record<string, unknown>[]
+      return rows.map(mapAttachment)
+    },
+
+    close() {
+      db.close()
+    },
+  }
+}
+
+/** 附件落盘目录：<dataDir>/attachments/<runId>/<path>。 */
+export const attachmentDir = (dataDir: string, runId: string): string =>
+  join(dataDir, 'attachments', runId)

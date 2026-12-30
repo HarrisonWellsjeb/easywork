@@ -1,0 +1,220 @@
+import { timingSafeEqual } from 'node:crypto'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync } from 'node:fs'
+import { dirname, resolve, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { isMain } from './main'
+import Fastify, { type FastifyInstance } from 'fastify'
+import cors from '@fastify/cors'
+import multipart from '@fastify/multipart'
+import { loadHubConfig, type HubConfig } from './config'
+import { createHubStore, attachmentDir, type HubStore } from './store'
+import { parseVisibility, RUN_ID_RE, validateE2eReport } from './validate'
+import { createLog, type Logger } from './util/log'
+
+export interface ConsoleDeps {
+  store?: HubStore
+  log?: Logger
+}
+
+/** 逐字相等且恒时比较（长度不匹配直接 false，长度本身不敏感）。 */
+const safeEqual = (a: string, b: string): boolean => {
+  const ba = Buffer.from(a)
+  const bb = Buffer.from(b)
+  return ba.length === bb.length && timingSafeEqual(ba, bb)
+}
+
+/**
+ * 构建管理台 Fastify 实例（便于测试注入依赖）。
+ * 功能域约定：路由按域隔离（/api/e2e/* 现役，未来 /api/trace/* 等平级扩展）。
+ * @param config 已加载配置
+ * @param deps 测试注入（store / log）
+ */
+export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyInstance => {
+  const log = deps.log || createLog()
+  const store = deps.store || createHubStore(resolve(config.dataDir, 'console.db'))
+
+  const app = Fastify({ logger: false, bodyLimit: 32 * 1024 * 1024 })
+  app.register(multipart, {
+    limits: { fileSize: config.maxAttachmentMb * 1024 * 1024, files: 500 },
+  })
+  if (config.corsOrigins.length > 0) {
+    app.register(cors, { origin: config.corsOrigins })
+  }
+
+  const requireToken = async (
+    req: {
+      headers: Record<string, string | string[] | undefined>
+    },
+    reply: { code: (n: number) => { send: (b: unknown) => unknown } },
+  ) => {
+    if (!config.uploadToken) {
+      return reply.code(503).send({ error: '上传未启用：服务端未配置 E2E_UPLOAD_TOKEN' })
+    }
+    const h = req.headers['authorization']
+    if (typeof h !== 'string' || !safeEqual(h, `Bearer ${config.uploadToken}`)) {
+      return reply.code(401).send({ error: 'invalid token' })
+    }
+  }
+
+  app.get('/healthz', async () => ({ status: 'ok' }))
+
+  // ── e2e 域：读侧门禁 ───────────────────────────────────────
+  // publicRead=false（默认）：数据读端点一律要 token（纯内网模式）
+  // publicRead=true：匿名放行，但只见 visibility=public；带 token 全量
+  const readTokenOk = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
+    !!config.uploadToken &&
+    typeof req.headers['authorization'] === 'string' &&
+    safeEqual(req.headers['authorization'], `Bearer ${config.uploadToken}`)
+
+  const requireReadAuth = async (
+    req: { headers: Record<string, string | string[] | undefined> },
+    reply: { code: (n: number) => { send: (b: unknown) => unknown } },
+  ) => {
+    if (config.publicRead || readTokenOk(req)) return
+    return reply.code(401).send({
+      error:
+        '读接口未开放：设 E2E_PUBLIC_READ=true 开放匿名（仅 public 数据），或携带 Bearer token',
+    })
+  }
+
+  // ── e2e 域：公开读 API（趋势 / 详情 / case 跨 run 聚合 / 统计 / 附件） ──
+  app.get<{ Querystring: { limit?: string; origin?: string } }>(
+    '/api/e2e/runs',
+    { preHandler: requireReadAuth },
+    async (req) => {
+      const authed = readTokenOk(req)
+      const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200)
+      return {
+        runs: store.listRuns({
+          limit,
+          origin: req.query.origin || undefined,
+          visibility: authed ? undefined : 'public',
+        }),
+      }
+    },
+  )
+
+  app.get<{ Params: { runId: string } }>(
+    '/api/e2e/runs/:runId',
+    { preHandler: requireReadAuth },
+    async (req, reply) => {
+      const authed = readTokenOk(req)
+      const run = store.getRun(req.params.runId)
+      if (!run || (!authed && run.visibility !== 'public')) {
+        return reply.code(404).send({ error: 'run 不存在或不可见' })
+      }
+      const report = JSON.parse(run.report) as unknown
+      return { run: { ...run, report }, attachments: store.listAttachments(run.runId) }
+    },
+  )
+
+  app.get<{ Params: { caseId: string } }>(
+    '/api/e2e/cases/:caseId',
+    { preHandler: requireReadAuth },
+    async (req, reply) => {
+      const authed = readTokenOk(req)
+      const runs = store
+        .listCaseRuns(req.params.caseId)
+        .filter((r) => authed || r.visibility === 'public')
+      if (!runs.length) return reply.code(404).send({ error: 'case 不存在或不可见' })
+      return { caseId: req.params.caseId, runs }
+    },
+  )
+
+  app.get('/api/e2e/stats', { preHandler: requireReadAuth }, async (req) => {
+    const visibility = readTokenOk(req) ? undefined : 'public'
+    return {
+      recentRuns: store.listRuns({ limit: 20, visibility }),
+      flakyCases: store.flakyCases(visibility),
+      failureCategories: store.failureCategories(visibility),
+    }
+  })
+
+  app.get<{ Params: { runId: string; '*': string } }>(
+    '/files/:runId/*',
+    { preHandler: requireReadAuth },
+    async (req, reply) => {
+      const { runId, '*': rel } = req.params
+      const authed = readTokenOk(req)
+      const run = store.getRun(runId)
+      if (!RUN_ID_RE.test(runId) || !rel || !run || (!authed && run.visibility !== 'public')) {
+        return reply.code(404).send({ error: '文件不存在或不可见' })
+      }
+      const root = resolve(attachmentDir(config.dataDir, runId))
+      const target = resolve(root, rel)
+      if (!target.startsWith(root + sep)) return reply.code(400).send({ error: '路径非法' })
+      const meta = store.getAttachmentMeta(runId, rel)
+      if (!meta || !existsSync(target)) return reply.code(404).send({ error: '文件不存在' })
+      reply.header('content-type', meta.contentType || 'application/octet-stream')
+      return reply.send(createReadStream(target))
+    },
+  )
+
+  // ── e2e 域：本地上报证据链 ─────────────────────────────────
+  app.post<{ Querystring: { visibility?: string } }>(
+    '/api/e2e/runs',
+    { preHandler: requireToken },
+    async (req, reply) => {
+      const vis = parseVisibility(req.query.visibility)
+      if (vis === 'invalid')
+        return reply.code(400).send({ error: 'visibility 只能是 internal | public' })
+      const check = validateE2eReport(req.body)
+      if (!check.ok) {
+        return reply.code(400).send({ error: 'report.json 不满足 schema v1', errors: check.errors })
+      }
+      const r = store.upsertRun(check.doc, vis)
+      log.info('e2e run upserted', { runId: r.runId, created: r.created, results: r.results })
+      return r
+    },
+  )
+
+  app.post<{ Params: { runId: string } }>(
+    '/api/e2e/runs/:runId/attachments',
+    { preHandler: requireToken },
+    async (req, reply) => {
+      const runId = req.params.runId
+      if (!RUN_ID_RE.test(runId)) return reply.code(400).send({ error: 'runId 非法' })
+      if (!req.isMultipart()) return reply.code(400).send({ error: '必须是 multipart/form-data' })
+      const root = resolve(attachmentDir(config.dataDir, runId))
+      const stored: Array<{ path: string; size: number }> = []
+      for await (const part of req.parts()) {
+        if (part.type !== 'file') continue
+        // 协议：file part 的 name（fieldname）= attachments/ 下相对路径；
+        // filename 会被 busboy basename 化且仅是来源本地名，不用它定位
+        const name = part.fieldname || ''
+        const target = resolve(root, name)
+        if (!name || !target.startsWith(root + sep)) {
+          return reply
+            .code(400)
+            .send({ error: `附件名非法：${name}（需为 attachments/ 下相对路径）` })
+        }
+        mkdirSync(dirname(target), { recursive: true })
+        await pipeline(part.file, createWriteStream(target))
+        const size = statSync(target).size
+        store.recordAttachment(runId, name, size, part.mimetype)
+        stored.push({ path: name, size })
+      }
+      if (!stored.length) {
+        return reply
+          .code(400)
+          .send({ error: '未收到任何文件 part（filename = attachments/ 下相对路径）' })
+      }
+      log.info('e2e attachments stored', { runId, count: stored.length })
+      return { runId, stored }
+    },
+  )
+
+  return app
+}
+
+const start = async (): Promise<void> => {
+  const config = loadHubConfig()
+  if (!config.uploadToken) {
+    createLog().warn('E2E_UPLOAD_TOKEN 未配置：上报端点禁用（503），读端不受影响')
+  }
+  const app = buildServer(config)
+  await app.listen({ port: config.port, host: '0.0.0.0' })
+  createLog().info('console listening', { port: config.port, dataDir: config.dataDir })
+}
+
+if (isMain(import.meta.url)) start()

@@ -1,2 +1,5 @@
 pnpm-lock.yaml
 apps/site
+.agents
+.claude
+.impeccable
