@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-delegated: Astro @ `apps/site`（pnpm workspace 新成员）。用户明确要三步走：产品介绍落地页 → 文档页（怎么用）→ e2e 管理功能。选 Astro 理由：markdown 文档页一等公民、静态输出可任意托管、e2e 管理按页挂交互 islands，不引入重运行时。中英双语路由（zh 默认 / en）。落地页已上线；e2e 追踪页 `/e2e/` 已上线（2026-12-29，数据面 apps/console，构建时注入 PUBLIC_CONSOLE_URL）；文档页未开始。
+delegated: Next.js 15（App Router）+ React 19 + Tailwind v4 + shadcn/ui @ `apps/site`。2026-12-30 由 Astro 迁移：用户要求统一 React 技术栈并采用成熟组件库（shadcn/ui，new-york 风源码组件）；营销页/文档/管理台三态同栈。管理台 API 走 next rewrites 同源代理（`/console/:path*` → EASYWORK_CONSOLE_URL，默认本机 3100），跨源 CORS 由代理消除。双主题 next-themes（跟随系统 + 手动，storageKey 'theme'）。中英双语路由（/ 默认 / /en 平行页面）。三页均已上线：落地页、文档 `/docs`、e2e 管理台 `/e2e`（数据面 apps/console）。
 
 ## Users
 

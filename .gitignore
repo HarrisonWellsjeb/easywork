@@ -62,3 +62,6 @@ figma-*.json
 # misc
 *.log
 .DS_Store
+
+# next
+.next/

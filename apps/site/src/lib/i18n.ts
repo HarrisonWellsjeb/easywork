@@ -1,0 +1,234 @@
+/** 站点双语字典与公共类型（Next 迁移自 Astro 组件内联字典）。 */
+export type Lang = 'zh' | 'en'
+
+export type Visibility = 'public' | 'internal'
+
+export interface Uploader {
+  unionId: string
+  nick: string
+  avatarUrl: string
+}
+
+/** runs 表摘要（console RunSummary）。 */
+export interface RunSummary {
+  runId: string
+  origin: string
+  title: string
+  runnerName: string
+  engine: string
+  testplanId: string
+  testplanProjectId: string
+  envBaseUrl: string
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  gitBranch: string
+  gitCommit: string
+  total: number
+  passed: number
+  failed: number
+  broken: number
+  skipped: number
+  visibility: Visibility
+  uploader: Uploader | null
+  uploadedAt: string
+}
+
+/** 用例聚合行（console CaseRow）。 */
+export interface CaseRow {
+  caseId: string
+  title: string
+  runs: number
+  failedRuns: number
+  lastStatus: string
+  lastRunId: string
+  lastStartedAt: string
+  lastDurationMs: number
+  lastOrigin: string
+  envBaseUrl: string
+  gitBranch: string
+  gitCommit: string
+  testplanId: string
+  testplanName: string
+  uploader: Uploader | null
+}
+
+/** 用例单次执行（console CaseRunRow）。 */
+export interface CaseRunRow {
+  runId: string
+  runTitle: string
+  origin: string
+  visibility: Visibility
+  startedAt: string
+  caseId: string
+  status: string
+  durationMs: number
+  attempts: number
+  failureCategory: string
+  defectShortId: string
+  envBaseUrl: string
+  gitBranch: string
+  gitCommit: string
+  testplanId: string
+  testplanName: string
+  uploader: Uploader | null
+}
+
+export interface FlakyRow {
+  caseId: string
+  runs: number
+  failedRuns: number
+  statuses: number
+}
+
+export interface FailureCategory {
+  category: string
+  count: number
+}
+
+export interface E2eStats {
+  recentRuns: RunSummary[]
+  flakyCases: FlakyRow[]
+  failureCategories: FailureCategory[]
+}
+
+/** console API 同源前缀（next rewrites 代理到 easywork-console）。 */
+export const CONSOLE_BASE = '/console'
+
+export const e2eT = {
+  zh: {
+    headTag: '证据链管理台',
+    connInit: '连接中',
+    connOk: '已连接',
+    connDown: '不可达',
+    connNone: '未配置',
+    metricRate: '通过率',
+    metricRuns: 'runs',
+    metricFlaky: 'flaky',
+    searchPh: '搜索用例 / 计划 / 环境 / 分支…',
+    tabs: { all: '全部', passed: '通过', failed: '失败', broken: '环境', flaky: 'Flaky' } as Record<string, string>,
+    thCases: ['用例', '测试计划', '环境', '版本', '最近结果', '执行', '上报人', '最近执行'],
+    thHistory: ['Run', '时间', '测试计划', '环境', '版本', '结果', '归因 / 缺陷', '时长'],
+    thRuns: ['Run', '时间', '来源', '用例', '状态', '环境', '版本', '时长', '上报人'],
+    thFlaky: ['Case', 'runs', 'failed runs', '状态数'],
+    thDetail: ['Case', '标题', '结果', '归因', '缺陷'],
+    noCases: '还没有用例。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
+    noMatch: '没有匹配的用例',
+    planAdhoc: 'ad-hoc',
+    quality: 'Flaky 与归因',
+    qualitySub: '跨 run 状态漂移或重跑命中的用例；失败按 bug / 环境 / 用例债归因计数。',
+    runs: 'Runs',
+    runsSub: '点击行展开该 run 的用例明细与证据。',
+    noRuns: '还没有入库的 run。',
+    noFlaky: '无 flaky 信号',
+    noReasons: '无失败归因记录',
+    status: { passed: '通过', failed: '失败', broken: '环境', skipped: '跳过' } as Record<string, string>,
+    reason: {
+      bug: '产品缺陷',
+      environment: '环境',
+      flaky: '偶发',
+      'test-error': '用例债',
+      'product-change': '需求变更',
+      uncategorized: '未归因',
+    } as Record<string, string>,
+    loading: '载入中…',
+    unreachA: '管理台暂不可达（',
+    unreachB: '）。部署 apps/console 并配置 next rewrites 的 EASYWORK_CONSOLE_URL 后，这里展示已入库的 public run。',
+    detailFail: '该用例历史载入失败',
+    runDetailFail: '该 run 详情载入失败',
+    relNow: '刚刚',
+    unitMin: '分钟前',
+    unitHour: '小时前',
+    unitDay: '天前',
+    lang: 'zh' as Lang,
+    caption:
+      '数据来源：各项目 agent 经 e2e_upload_report 上报至 easywork 管理台 · schema 见 skills/testplan/REPORT_SCHEMA.md · 匿名视图仅含 public run',
+  },
+  en: {
+    headTag: 'Evidence console',
+    connInit: 'Connecting',
+    connOk: 'Connected',
+    connDown: 'Unreachable',
+    connNone: 'Not configured',
+    metricRate: 'pass rate',
+    metricRuns: 'runs',
+    metricFlaky: 'flaky',
+    searchPh: 'Search cases, plans, envs, branches…',
+    tabs: { all: 'All', passed: 'Passed', failed: 'Failed', broken: 'Broken', flaky: 'Flaky' } as Record<string, string>,
+    thCases: ['Case', 'Test plan', 'Env', 'Version', 'Last result', 'Runs', 'Uploader', 'Last run'],
+    thHistory: ['Run', 'Time', 'Test plan', 'Env', 'Version', 'Result', 'Attribution / defect', 'Duration'],
+    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Env', 'Version', 'Duration', 'Uploader'],
+    thFlaky: ['Case', 'runs', 'failed runs', 'statuses'],
+    thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect'],
+    noCases: 'No cases yet. After an e2e run, the agent uploads it via e2e_upload_report; runs marked public appear here.',
+    noMatch: 'No matching cases',
+    planAdhoc: 'ad-hoc',
+    quality: 'Flaky & attribution',
+    qualitySub:
+      'Cases whose status drifts across runs or that hit retries (flaky suspects); failures counted by bug / environment / test debt.',
+    runs: 'Runs',
+    runsSub: 'Click a row to expand its cases and evidence.',
+    noRuns: 'No runs stored yet.',
+    noFlaky: 'No flaky signals',
+    noReasons: 'No failure records',
+    status: { passed: 'passed', failed: 'failed', broken: 'broken', skipped: 'skipped' } as Record<string, string>,
+    reason: {
+      bug: 'Product defect',
+      environment: 'Environment',
+      flaky: 'Flaky',
+      'test-error': 'Test debt',
+      'product-change': 'Requirement change',
+      uncategorized: 'Uncategorized',
+    } as Record<string, string>,
+    loading: 'Loading…',
+    unreachA: 'Console unreachable (',
+    unreachB: '). Deploy apps/console and set EASYWORK_CONSOLE_URL for the next rewrites; stored public runs will show up here.',
+    detailFail: 'Failed to load case history',
+    runDetailFail: 'Failed to load run detail',
+    relNow: 'just now',
+    unitMin: 'm',
+    unitHour: 'h',
+    unitDay: 'd',
+    lang: 'en' as Lang,
+    caption:
+      'Source: agents upload via e2e_upload_report to the easywork console · schema: skills/testplan/REPORT_SCHEMA.md · anonymous view = public runs only',
+  },
+}
+
+export type E2eDict = (typeof e2eT)['zh']
+
+/** 状态色（Tailwind 类，双主题一致）。 */
+export const STATUS_COLOR: Record<string, string> = {
+  passed: 'bg-success',
+  failed: 'bg-danger',
+  broken: 'bg-warning',
+  skipped: 'bg-subtle-foreground',
+}
+
+export const fmtTime = (iso: string) => {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+export const fmtRel = (iso: string, t: E2eDict) => {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return iso
+  const s = (Date.now() - d.getTime()) / 1000
+  const rel = (n: number, unit: string) => (t.lang === 'en' ? `${n}${unit} ago` : `${n} ${unit}`)
+  if (s < 60) return t.relNow
+  if (s < 3600) return rel(Math.floor(s / 60), t.unitMin)
+  if (s < 86400) return rel(Math.floor(s / 3600), t.unitHour)
+  if (s < 604800) return rel(Math.floor(s / 86400), t.unitDay)
+  return fmtTime(iso)
+}
+
+export const hostOf = (url: string) => {
+  if (!url) return '—'
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}

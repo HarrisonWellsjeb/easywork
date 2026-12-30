@@ -1,0 +1,109 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* easywork 设计 token → shadcn 变量体系（DESIGN.md：Apple 壳 + Linear/Notion 操作间） */
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #0071e3;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #6e6e73;
+  --subtle-foreground: #86868b;
+  --accent: #f5f5f7;
+  --accent-foreground: #1d1d1f;
+  --destructive: #e5484d;
+  --border: rgba(0, 0, 0, 0.08);
+  --input: rgba(0, 0, 0, 0.08);
+  --ring: #0071e3;
+  /* 状态 / 域彩（DESIGN.md status-done/progress/indigo） */
+  --success: #167a4a;
+  --warning: #b8661d;
+  --danger: #d92d20;
+  --indigo: #5e6ad2;
+}
+
+.dark {
+  --background: #0b0c0e;
+  --foreground: #f7f8f8;
+  --card: #131316;
+  --card-foreground: #f7f8f8;
+  --popover: #17181b;
+  --popover-foreground: #f7f8f8;
+  --primary: #0071e3;
+  --primary-foreground: #ffffff;
+  --secondary: #17181b;
+  --secondary-foreground: #f7f8f8;
+  --muted: #17181b;
+  --muted-foreground: #a0a5ad;
+  --subtle-foreground: #8a8f98;
+  --accent: #1d1e22;
+  --accent-foreground: #f7f8f8;
+  --destructive: #e5484d;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.09);
+  --ring: #5e6ad2;
+  --success: #4cb782;
+  --warning: #f2994a;
+  --danger: #e5484d;
+  --indigo: #828fff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-indigo: var(--indigo);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'tnum';
+  }
+}
+
+/* 管理台页面容器：Linear 式宽幅 */
+.page-wrap {
+  margin-inline: auto;
+  max-width: 1280px;
+  padding-inline: 24px;
+}
