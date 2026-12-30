@@ -1,6 +1,7 @@
 ---
 /**
- * e2e 追踪页正文（zh/en 双语，字典驱动；路由壳见 pages/e2e 与 pages/en/e2e）。
+ * e2e 管理台正文（zh/en 双语，字典驱动；路由壳见 pages/e2e 与 pages/en/e2e）。
+ * Linear 式应用布局：单行页头 + 搜索/过滤工具栏 + 用例为主列表（每次执行带环境/版本/TB 测试计划）+ run 流水。
  * 静态壳 + vanilla islands：客户端 fetch 管理台（PUBLIC_CONSOLE_URL）读 API 渲染。
  * 页面专属样式必须 is:global——动态插入的 DOM 没有 Astro scoped 属性。
  */
@@ -14,31 +15,34 @@ const consoleUrl = (import.meta.env.PUBLIC_CONSOLE_URL || '').replace(/\/+$/, ''
 
 const t = {
   zh: {
+    lang: 'zh',
     headTag: '证据链管理台',
-    headSub:
-      'agent 在真实环境执行的每个 run：步骤、证据、归因、缺陷关联全程留痕。匿名视图仅含标记为 public 的 run。',
     connInit: '连接中',
     connOk: '已连接',
     connDown: '不可达',
     connNone: '未配置',
-    overview: '概览',
-    overviewSub: '近 20 个 run',
-    statRate: '近 20 个 run 用例通过率',
-    statRateSub: 'passed',
-    statRuns: '入库 run 数（近 20 内）',
-    statRunsSub: 'public 与内部合计视图见行表',
-    statFlaky: 'flaky 候选用例',
-    statFlakySub: '跨 run 漂移或重跑命中',
-    statReason: '失败归因分布',
-    runs: 'Runs',
-    runsSub: '点击行展开该 run 的用例明细与证据。',
-    noRuns:
-      '还没有入库的 run。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
-    quality: 'Flaky 与归因',
-    qualitySub: '跨 run 状态漂移或单 run 重跑命中的用例（flaky 候选）；失败按 bug / 环境 / 用例债归因计数。',
-    thRuns: ['Run', '时间', '来源', '用例', '状态', '时长', '上报人'],
+    metricRate: '通过率',
+    metricRuns: 'runs',
+    metricFlaky: 'flaky',
+    searchPh: '搜索用例 / 计划 / 环境 / 分支…',
+    unitMin: '分钟前',
+    unitHour: '小时前',
+    unitDay: '天前',
+    casesUnit: '个用例',
+    tabs: { all: '全部', passed: '通过', failed: '失败', broken: '环境', flaky: 'Flaky' } as Record<string, string>,
+    thCases: ['用例', '测试计划', '环境', '版本', '最近结果', '执行', '上报人', '最近执行'],
+    thHistory: ['Run', '时间', '测试计划', '环境', '版本', '结果', '归因 / 缺陷', '时长'],
+    thRuns: ['Run', '时间', '来源', '用例', '状态', '环境', '版本', '时长', '上报人'],
     thFlaky: ['Case', 'runs', 'failed runs', '状态数'],
     thDetail: ['Case', '标题', '结果', '归因', '缺陷'],
+    noCases: '还没有用例。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
+    noMatch: '没有匹配的用例',
+    planAdhoc: 'ad-hoc',
+    quality: 'Flaky 与归因',
+    qualitySub: '跨 run 状态漂移或重跑命中的用例；失败按 bug / 环境 / 用例债归因计数。',
+    runs: 'Runs',
+    runsSub: '点击行展开该 run 的用例明细与证据。',
+    noRuns: '还没有入库的 run。',
     noFlaky: '无 flaky 信号',
     noReasons: '无失败归因记录',
     status: { passed: '通过', failed: '失败', broken: '环境', skipped: '跳过' } as Record<string, string>,
@@ -51,44 +55,47 @@ const t = {
       uncategorized: '未归因',
     } as Record<string, string>,
     connecting: '正在连接管理台…',
-    unreachable: (c: string) =>
-      `管理台暂不可达（${c}）。部署 apps/console 并在 site 构建时注入 PUBLIC_CONSOLE_URL 后，这里展示已入库的 public run。`,
+    unreachA: '管理台暂不可达（',
+    unreachB: '）。部署 apps/console 并在 site 构建时注入 PUBLIC_CONSOLE_URL 后，这里展示已入库的 public run。',
     noConsole:
       '未配置管理台地址（构建时注入 PUBLIC_CONSOLE_URL）。部署 apps/console 后，agent 上报的 e2e 证据链会展示在这里。',
     loading: '载入中…',
-    detailFail: '该 run 详情载入失败',
-    branch: '分支',
-    by: '上报人',
+    detailFail: '该用例历史载入失败',
+    runDetailFail: '该 run 详情载入失败',
+    relNow: '刚刚',
     caption:
       '数据来源：各项目 agent 经 e2e_upload_report 上报至 easywork 管理台 · schema 见 skills/testplan/REPORT_SCHEMA.md · 匿名视图仅含 public run',
   },
   en: {
+    lang: 'en',
     headTag: 'Evidence console',
-    headSub:
-      'Every run your agent executes against real environments — step-level evidence, failure routing, defect links. Anonymous views only include runs marked public.',
     connInit: 'Connecting',
     connOk: 'Connected',
     connDown: 'Unreachable',
     connNone: 'Not configured',
-    overview: 'Overview',
-    overviewSub: 'Last 20 runs',
-    statRate: 'Pass rate over last 20 runs',
-    statRateSub: 'passed',
-    statRuns: 'Runs stored (last 20)',
-    statRunsSub: 'public vs internal views are gated per token',
-    statFlaky: 'Flaky-suspect cases',
-    statFlakySub: 'status drift across runs or retry hits',
-    statReason: 'Failure attribution',
-    runs: 'Runs',
-    runsSub: 'Click a row to expand its cases and evidence.',
-    noRuns:
-      'No runs stored yet. After an e2e run, the agent uploads it via e2e_upload_report; runs marked public appear here.',
+    metricRate: 'pass rate',
+    metricRuns: 'runs',
+    metricFlaky: 'flaky',
+    searchPh: 'Search cases, plans, envs, branches…',
+    unitMin: 'm',
+    unitHour: 'h',
+    unitDay: 'd',
+    casesUnit: 'cases',
+    tabs: { all: 'All', passed: 'Passed', failed: 'Failed', broken: 'Broken', flaky: 'Flaky' } as Record<string, string>,
+    thCases: ['Case', 'Test plan', 'Env', 'Version', 'Last result', 'Runs', 'Uploader', 'Last run'],
+    thHistory: ['Run', 'Time', 'Test plan', 'Env', 'Version', 'Result', 'Attribution / defect', 'Duration'],
+    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Env', 'Version', 'Duration', 'Uploader'],
+    thFlaky: ['Case', 'runs', 'failed runs', 'statuses'],
+    thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect'],
+    noCases: 'No cases yet. After an e2e run, the agent uploads it via e2e_upload_report; runs marked public appear here.',
+    noMatch: 'No matching cases',
+    planAdhoc: 'ad-hoc',
     quality: 'Flaky & attribution',
     qualitySub:
       'Cases whose status drifts across runs or that hit retries (flaky suspects); failures counted by bug / environment / test debt.',
-    thRuns: ['Run', 'Time', 'Source', 'Cases', 'Status', 'Duration', 'Uploader'],
-    thFlaky: ['Case', 'runs', 'failed runs', 'statuses'],
-    thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect'],
+    runs: 'Runs',
+    runsSub: 'Click a row to expand its cases and evidence.',
+    noRuns: 'No runs stored yet.',
     noFlaky: 'No flaky signals',
     noReasons: 'No failure records',
     status: { passed: 'passed', failed: 'failed', broken: 'broken', skipped: 'skipped' } as Record<string, string>,
@@ -101,14 +108,14 @@ const t = {
       uncategorized: 'Uncategorized',
     } as Record<string, string>,
     connecting: 'Connecting to the console…',
-    unreachable: (c: string) =>
-      `Console unreachable (${c}). Deploy apps/console and inject PUBLIC_CONSOLE_URL at site build time; stored public runs will show up here.`,
+    unreachA: 'Console unreachable (',
+    unreachB: '). Deploy apps/console and inject PUBLIC_CONSOLE_URL at site build time; stored public runs will show up here.',
     noConsole:
       'No console configured (inject PUBLIC_CONSOLE_URL at site build time). Once apps/console is deployed, uploaded e2e evidence chains will appear here.',
     loading: 'Loading…',
-    detailFail: 'Failed to load run detail',
-    branch: 'branch',
-    by: 'uploader',
+    detailFail: 'Failed to load case history',
+    runDetailFail: 'Failed to load run detail',
+    relNow: 'just now',
     caption:
       'Source: agents upload via e2e_upload_report to the easywork console · schema: skills/testplan/REPORT_SCHEMA.md · anonymous view = public runs only',
   },
@@ -119,22 +126,32 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
 ---
 
 <div class="e2e-page" data-console={consoleUrl}>
-  <header class="app-head">
-    <div class="wrap head-row">
-      <div class="head-txt">
-        <h1>e2e <span class="head-tag">{t.headTag}</span></h1>
-        <p class="head-sub">{t.headSub}</p>
+  <header class="pagebar">
+    <div class="wrap pagebar-row">
+      <div class="page-id">
+        <h1>e2e</h1>
+        <span class="page-tag">{t.headTag}</span>
       </div>
+      <div id="metrics" class="metrics"></div>
       <span id="conn" class="conn">{t.connInit}</span>
     </div>
   </header>
 
   <div class="wrap app-col">
     <section class="panelc">
-      <div class="panelc-head"><h2>{t.overview}</h2><p>{t.overviewSub}</p></div>
-      <div class="panelc-body">
-        <div id="stats" class="stat-grid"><div class="empty">{t.connecting}</div></div>
+      <div class="toolbar">
+        <label class="search">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6.2" cy="6.2" r="4.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 9.5L13 13" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder={t.searchPh} autocomplete="off" />
+        </label>
+        <div class="tabs" id="tabs">
+          {Object.entries(t.tabs).map(([key, label]) => (
+            <button type="button" data-tab={key} aria-selected={key === 'all' ? 'true' : 'false'}>{label}</button>
+          ))}
+        </div>
+        <span id="case-count" class="count"></span>
       </div>
+      <div id="cases-table"><div class="empty">{t.connecting}</div></div>
     </section>
 
     <section class="panelc">
@@ -153,54 +170,56 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
 
 <style is:global>
   /* 页面专属类名经 JS 动态插入 DOM，scoped 属性选择器无法命中，须全局。
-     管理台工艺（区别于营销页）：灰地面白卡面板 + 通栏表格，无 hero/section 地面切换 */
+     Linear 式管理台：1280 宽幅、单行页头、搜索/过滤工具栏、用例为主列表，行密度优先 */
 
-  /* 页头：工具栏式标题行 + console 连接状态徽标 */
-  .app-head { padding: calc(var(--nav-h) + 28px) 0 20px; }
-  .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
-  .app-head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
-  .head-tag { font-size: 14px; font-weight: 400; color: var(--ink-3); margin-left: 6px; }
-  .head-sub { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); max-width: 760px; }
-  .conn { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--card); border: 1px solid var(--hairline); border-radius: 980px; padding: 4px 12px; margin-bottom: 2px; white-space: nowrap; }
+  .e2e-page .wrap { max-width: 1280px; }
+
+  /* 页头：单行——标题 + 内联指标 + 连接徽标 */
+  .pagebar { padding: calc(var(--nav-h) + 18px) 0 14px; }
+  .pagebar-row { display: flex; align-items: center; gap: 18px; }
+  .page-id { display: flex; align-items: baseline; gap: 10px; flex: none; }
+  .page-id h1 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -0.02em; }
+  .page-tag { font-size: 12.5px; color: var(--ink-3); }
+  .metrics { display: flex; gap: 16px; font-size: 12.5px; color: var(--ink-2); min-width: 0; overflow: hidden; white-space: nowrap; }
+  .metrics b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .conn { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); background: var(--card); border: 1px solid var(--hairline); border-radius: 980px; padding: 3px 10px; white-space: nowrap; }
   .conn::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
   .conn.ok::before { background: var(--green); }
   .conn.bad::before { background: var(--red); }
-  @media (max-width: 700px) { .head-row { flex-direction: column; align-items: flex-start; } }
+  @media (max-width: 860px) { .metrics { display: none; } }
 
   .app-col { padding-bottom: 56px; }
 
   /* 面板：白卡 + 小节头 + 通栏内容 */
-  .panelc { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px var(--hairline-soft); }
-  .panelc + .panelc, .panelc ~ .caption { margin-top: 16px; }
-  .panelc-head { display: flex; align-items: baseline; gap: 10px; padding: 13px 20px; border-bottom: 1px solid var(--hairline); }
-  .panelc-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
-  .panelc-head p { margin: 0; font-size: 12.5px; color: var(--ink-3); }
-  .panelc-body { padding: 0 20px 18px; }
-  .app-col .caption { margin-top: 16px; text-align: left; }
+  .panelc { background: var(--card); border: 1px solid var(--hairline); border-radius: 10px; overflow: hidden; }
+  .panelc + .panelc, .panelc ~ .caption { margin-top: 14px; }
+  .panelc-head { display: flex; align-items: baseline; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--hairline); }
+  .panelc-head h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+  .panelc-head p { margin: 0; font-size: 12px; color: var(--ink-3); }
+  .panelc-body { padding: 0 20px 16px; }
+  .app-col .caption { margin-top: 14px; text-align: left; }
 
-  .empty { color: var(--ink-3); font-size: 14px; padding: 24px 0; }
+  .empty { color: var(--ink-3); font-size: 13.5px; padding: 24px 0; }
 
-  /* 概览：一行四栏，栏间 hairline（Linear stat 条） */
-  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-  @media (max-width: 860px) {
-    .stat-grid { grid-template-columns: repeat(2, 1fr); }
-    .stat-card:nth-child(3) { border-left: none; }
-    .stat-card:nth-child(n + 3) { border-top: 1px solid var(--hairline); }
-  }
-  .stat-card { padding: 16px 20px 18px; border-left: 1px solid var(--hairline); }
-  .stat-card:first-child { border-left: none; }
-  .stat-card .k { font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
-  .stat-card .v { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .stat-card .v .unit { font-size: 14px; color: var(--ink-3); font-weight: 400; margin-left: 2px; }
-  .reason-strip { display: flex; gap: 6px; margin-top: 10px; }
-  .reason-strip i { display: block; height: 6px; border-radius: 3px; }
+  /* 工具栏：搜索 + 状态 tabs + 计数（Linear filter bar） */
+  .toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--hairline); }
+  .search { display: inline-flex; align-items: center; gap: 7px; flex: none; width: 264px; height: 30px; padding: 0 10px; border-radius: 8px; background: var(--bg-alt); border: 1px solid transparent; color: var(--ink-3); }
+  .search:focus-within { border-color: var(--accent); background: var(--card); }
+  .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 12.5px; color: var(--ink); }
+  .search input::placeholder { color: var(--ink-3); }
+  .tabs { display: flex; gap: 2px; }
+  .tabs button { border: none; background: transparent; border-radius: 980px; padding: 4px 11px; font-size: 12.5px; font-weight: 500; color: var(--ink-3); cursor: pointer; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected='true'] { background: var(--bg-alt); color: var(--ink); }
+  .count { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 860px) { .toolbar { flex-wrap: wrap; } .search { width: 100%; } .count { margin-left: 0; } }
 
-  /* 表格：面板内通栏（去自身框），首尾列对齐面板内边距 */
-  .dbtable { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px var(--hairline-soft); }
-  .panelc .dbtable { border: none; border-radius: 0; box-shadow: none; margin: 0 -20px; }
+  /* 表：面板内通栏（去自身框），首尾列对齐面板内边距 */
+  .dbtable { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
+  .panelc .dbtable { border: none; border-radius: 0; margin: 0 -20px; }
   .dbtable table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .dbtable th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); }
-  .dbtable td { padding: 10px 14px; border-bottom: 1px solid var(--hairline-soft); color: var(--ink); }
+  .dbtable th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 8px 14px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  .dbtable td { padding: 9px 14px; border-bottom: 1px solid var(--hairline-soft); color: var(--ink); vertical-align: middle; }
   .panelc .dbtable th:first-child, .panelc .dbtable td:first-child { padding-left: 20px; }
   .panelc .dbtable th:last-child, .panelc .dbtable td:last-child { padding-right: 20px; }
   .dbtable tr:last-child td { border-bottom: none; }
@@ -212,21 +231,31 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
   .pill.pub { background: rgba(76, 183, 130, 0.12); color: #4cb782; }
   .chev { color: var(--ink-3); }
 
-  /* 展开详情：跟随主题的内容面板（白卡/暗卡随 data-theme），不再是固定暗面板 */
-  .detail-body { padding: 10px 8px 0; }
-  .detail { margin: -1px 0 0; }
-  .detail td { background: var(--card); padding: 4px 16px 20px; border-bottom: none; }
+  /* 用例列：caseId（mono 小字）+ 标题 两行叠 */
+  .case-cell { line-height: 1.35; min-width: 220px; }
+  .case-cell .cid { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+  .case-cell .ct { font-size: 13px; color: var(--ink); }
+  .cell-mono { font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+  .cell-mono .br { color: var(--ink); }
+  .cell-mono .co { color: var(--ink-3); }
+  .cell-dim { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+
+  /* 展开详情：用例执行历史 / run 用例明细（跟随主题内容面板） */
+  .detail-body { padding: 8px 0 14px; }
+  .detail td { background: var(--card); padding: 4px 16px 16px; border-bottom: none; }
+  .panelc .dbtable .detail td:first-child { padding-left: 20px; }
+  .panelc .dbtable .detail td:last-child { padding-right: 20px; }
   .detail .issue-id { color: var(--ink); }
-  .detail .rt { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 12px; }
-  .detail .rt th { text-align: left; color: var(--ink-3); font-weight: 400; font-size: 11px; padding: 6px 10px; border-bottom: 1px solid var(--hairline); }
-  .detail .rt td { color: var(--ink); padding: 6px 10px; border-bottom: 1px solid var(--hairline-soft); }
+  .detail .meta { color: var(--ink-3); font-size: 12px; margin-bottom: 10px; }
+  .detail .meta b { color: var(--ink-2); font-weight: 500; }
+  .detail .rt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .detail .rt th { text-align: left; color: var(--ink-3); font-weight: 400; font-size: 11px; padding: 5px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  .detail .rt td { color: var(--ink); padding: 5px 10px; border-bottom: 1px solid var(--hairline-soft); }
   .detail .rt tr:last-child td { border-bottom: none; }
   .detail .rt td.res-ok { color: var(--green); }
   .detail .rt td.res-bad { color: var(--red); }
   .detail .att { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); background: var(--bg-alt); border: 1px solid var(--hairline); border-radius: 6px; padding: 2px 8px; margin: 4px 6px 0 0; text-decoration: none; }
   .detail .att:hover { color: var(--accent); border-color: var(--accent); }
-  .detail .meta { color: var(--ink-3); font-size: 12px; margin-top: 10px; }
-  .detail .meta b { color: var(--ink-2); font-weight: 500; }
 
   .reason-rows { display: grid; gap: 8px; }
   .reason-row { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 12px; font-size: 13px; }
@@ -249,15 +278,47 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
     const esc = (s) =>
       String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
     const STATUS_COLOR = { passed: '#4cb782', failed: '#e5484d', broken: '#f2994a', skipped: '#86868b' }
-    const $stats = document.querySelector('.e2e-page #stats')
+    const $metrics = document.querySelector('.e2e-page #metrics')
+    const $conn = document.querySelector('.e2e-page #conn')
+    const $cases = document.querySelector('.e2e-page #cases-table')
+    const $count = document.querySelector('.e2e-page #case-count')
+    const $q = document.querySelector('.e2e-page #q')
+    const $tabs = document.querySelector('.e2e-page #tabs')
     const $runs = document.querySelector('.e2e-page #runs-table')
     const $quality = document.querySelector('.e2e-page #quality-body')
-    const $conn = document.querySelector('.e2e-page #conn')
 
     const fmtTime = (iso) => {
       const d = new Date(iso)
       return isNaN(d) ? esc(iso) : `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
     }
+    // define:vars 只做 JSON 序列化（函数字段会丢失）：全部格式化函数在脚本体定义，t 只放字符串
+    const fmtRel = (iso) => {
+      const d = new Date(iso)
+      if (isNaN(d)) return esc(iso)
+      const s = (Date.now() - d.getTime()) / 1000
+      const rel = (n, unit) => (T.lang === 'en' ? `${n}${unit} ago` : `${n} ${unit}`)
+      if (s < 60) return T.relNow
+      if (s < 3600) return rel(Math.floor(s / 60), T.unitMin)
+      if (s < 86400) return rel(Math.floor(s / 3600), T.unitHour)
+      if (s < 604800) return rel(Math.floor(s / 86400), T.unitDay)
+      return fmtTime(iso)
+    }
+    const countFmt = (n) => (T.lang === 'en' ? `${n} cases` : `${n} 个用例`)
+    const unreach = (c) => `${T.unreachA}${c}${T.unreachB}`
+    const hostOf = (url) => {
+      if (!url) return '—'
+      try { return new URL(url).host } catch { return url }
+    }
+    const shortBranch = (b) => (b ? `<span class="br">${esc(b.length > 24 ? b.slice(0, 24) + '…' : b)}</span>` : '')
+    const versionHtml = (branch, commit) =>
+      branch || commit ? `<span class="cell-mono">${shortBranch(branch)}${branch && commit ? ' ' : ''}<span class="co">${esc(commit ? commit.slice(0, 7) : '')}</span></span>` : '<span class="cell-dim">—</span>'
+    const planHtml = (name, id, origin) =>
+      name || id
+        ? `<span class="cell-dim">${esc(name || (id ? id.slice(0, 8) : ''))}</span>`
+        : `<span class="pill">${esc(T.planAdhoc)}</span>${origin ? '' : ''}`
+    const statusHtml = (s, extra) =>
+      `<span class="sdot" style="background:${STATUS_COLOR[s] || '#86868b'}"></span>${esc(T.status[s] || s)}${extra || ''}`
+
     // 头像 + 名称；avatarUrl 缺失或加载失败 → 首字符圆底（error 事件委托统一降级）
     const uploaderHtml = (u) => {
       if (!u || (!u.nick && !u.unionId)) return '—'
@@ -295,63 +356,104 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         $conn.textContent = CONSOLE ? T.connDown : T.connNone
       }
       const html = CONSOLE
-        ? `<div class="empty">${esc(T.unreachable(CONSOLE))}</div>`
+        ? `<div class="empty">${esc(unreach(CONSOLE))}</div>`
         : `<div class="empty">${esc(T.noConsole)}</div>`
-      $stats.innerHTML = html
+      if ($metrics) $metrics.innerHTML = ''
+      $cases.innerHTML = html
       $runs.innerHTML = html
       $quality.innerHTML = html
     }
 
-    const render = (stats) => {
-      if ($conn) {
-        $conn.className = 'conn ok'
-        $conn.textContent = T.connOk
-      }
-      const runs = stats.recentRuns || []
-      const totals = runs.reduce((a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }), { passed: 0, total: 0 })
-      const rate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0
-      const cats = stats.failureCategories || []
-      const catMax = Math.max(1, ...cats.map((c) => c.count))
+    // ── 用例为主视图：聚合列表 + 搜索 + 状态过滤 + 行展开执行历史 ──
+    let CASES = []
+    let FLAKY = new Set()
+    const state = { q: '', tab: 'all' }
 
-      $stats.innerHTML = `
-        <div class="stat-card"><div class="k">${esc(T.statRate)}</div><div class="v">${rate}<span class="unit">%</span></div><div class="k mono">${totals.passed}/${totals.total} ${esc(T.statRateSub)}</div></div>
-        <div class="stat-card"><div class="k">${esc(T.statRuns)}</div><div class="v">${runs.length}</div><div class="k">${esc(T.statRunsSub)}</div></div>
-        <div class="stat-card"><div class="k">${esc(T.statFlaky)}</div><div class="v">${(stats.flakyCases || []).length}</div><div class="k">${esc(T.statFlakySub)}</div></div>
-        <div class="stat-card"><div class="k">${esc(T.statReason)}</div>
-          <div class="reason-strip">${cats.map((c) => `<i style="width:${Math.round((c.count / catMax) * 100)}%;background:#5e6ad2" title="${esc(T.reason[c.category] || c.category)} ×${c.count}"></i>`).join('') || '<i style="width:8px"></i>'}</div>
-          <div class="k">${cats.map((c) => `${esc(T.reason[c.category] || c.category)} ${c.count}`).join(' · ') || esc(T.noReasons)}</div>
-        </div>`
+    const filtered = () =>
+      CASES.filter((c) => {
+        if (state.tab === 'passed' && c.lastStatus !== 'passed') return false
+        if (state.tab === 'failed' && c.lastStatus !== 'failed') return false
+        if (state.tab === 'broken' && c.lastStatus !== 'broken') return false
+        if (state.tab === 'flaky' && !FLAKY.has(c.caseId)) return false
+        if (state.q) {
+          const hay = `${c.caseId} ${c.title} ${c.testplanName} ${c.envBaseUrl} ${c.gitBranch}`.toLowerCase()
+          if (!hay.includes(state.q)) return false
+        }
+        return true
+      })
 
-      $runs.innerHTML = runs.length
+    const renderCases = () => {
+      const rows = filtered()
+      if ($count) $count.textContent = countFmt(rows.length)
+      $cases.innerHTML = rows.length
         ? `<div class="dbtable"><table>
-            <thead><tr>${T.thRuns.map((h) => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead>
-            <tbody>${runs
+            <thead><tr>${T.thCases.map((h) => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead>
+            <tbody>${rows
               .map(
-                (r) => `<tr class="rowlink" data-run="${esc(r.runId)}">
-                  <td class="mono">${esc(r.runId)}</td>
-                  <td class="num">${fmtTime(r.startedAt)}</td>
-                  <td><span class="pill">${esc(r.origin)}</span></td>
-                  <td class="num">${r.total}</td>
-                  <td>${dots(r)}</td>
-                  <td class="num">${Math.round(r.durationMs / 1000)}s</td>
-                  <td>${uploaderHtml(r.uploader)}</td>
-                  <td><span class="pill ${r.visibility === 'public' ? 'pub' : ''}">${esc(r.visibility)}</span> <span class="chev">›</span></td>
+                (c) => `<tr class="rowlink" data-case="${esc(c.caseId)}">
+                  <td><div class="case-cell"><div class="cid">${esc(c.caseId)}</div><div class="ct">${esc(c.title)}</div></div></td>
+                  <td>${planHtml(c.testplanName, c.testplanId, c.lastOrigin)}</td>
+                  <td class="cell-mono">${esc(hostOf(c.envBaseUrl))}</td>
+                  <td>${versionHtml(c.gitBranch, c.gitCommit)}</td>
+                  <td class="num">${statusHtml(c.lastStatus)}</td>
+                  <td class="num">${c.runs}${c.failedRuns ? ` · <span style="color:var(--red)">${c.failedRuns} ${esc(T.status.failed)}</span>` : ''}</td>
+                  <td>${uploaderHtml(c.uploader)}</td>
+                  <td class="cell-dim">${fmtRel(c.lastStartedAt)}</td>
+                  <td><span class="chev">›</span></td>
                 </tr>`,
               )
               .join('')}</tbody></table></div>`
-        : `<div class="empty">${esc(T.noRuns)}</div>`
-
-      const flaky = stats.flakyCases || []
-      $quality.innerHTML = `
-        <div class="dbtable" style="margin-bottom:24px"><table>
-          <thead><tr>${T.thFlaky.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
-          <tbody>${flaky.length ? flaky.map((f) => `<tr><td class="mono">${esc(f.caseId)}</td><td class="num">${f.runs}</td><td class="num">${f.failedRuns}</td><td class="num">${f.statuses}</td></tr>`).join('') : `<tr><td colspan="4" class="empty">${esc(T.noFlaky)}</td></tr>`}</tbody></table></div>
-        <div class="reason-rows">${cats.length ? cats.map((c) => `
-          <div class="reason-row"><span>${esc(T.reason[c.category] || c.category)}</span><span class="bar"><i style="width:${Math.round((c.count / catMax) * 100)}%"></i></span><span class="n">${c.count}</span></div>`).join('') : `<div class="empty">${esc(T.noReasons)}</div>`}</div>`
-
-      $runs.querySelectorAll('tr.rowlink').forEach((tr) => {
-        tr.addEventListener('click', () => toggleDetail(tr))
+        : `<div class="empty">${CASES.length ? esc(T.noMatch) : esc(T.noCases)}</div>`
+      $cases.querySelectorAll('tr.rowlink').forEach((tr) => {
+        tr.addEventListener('click', () => toggleCase(tr))
       })
+    }
+
+    const toggleCase = async (tr) => {
+      const after = tr.nextElementSibling
+      if (after && after.classList.contains('detail')) { after.remove(); return }
+      tr.parentElement.querySelectorAll('tr.detail').forEach((d) => d.remove())
+      const caseId = tr.getAttribute('data-case')
+      const loading = document.createElement('tr')
+      loading.className = 'detail'
+      loading.innerHTML = `<td colspan="9"><div class="empty">${esc(T.loading)}</div></td>`
+      tr.after(loading)
+      try {
+        const res = await fetch(`${CONSOLE}/api/e2e/cases/${encodeURIComponent(caseId)}`)
+        if (!res.ok) throw new Error(String(res.status))
+        const { runs } = await res.json()
+        const rows = runs
+          .map(
+            (r) => `<tr>
+              <td class="mono"><a href="javascript:void(0)" data-runlink="${esc(r.runId)}" style="color:inherit">${esc(r.runId)}</a></td>
+              <td class="num">${fmtTime(r.startedAt)}</td>
+              <td>${planHtml(r.testplanName, r.testplanId, r.origin)}</td>
+              <td class="mono" style="font-size:12px">${esc(hostOf(r.envBaseUrl))}</td>
+              <td>${versionHtml(r.gitBranch, r.gitCommit)}</td>
+              <td class="${r.status === 'passed' ? 'res-ok' : r.status === 'failed' || r.status === 'broken' ? 'res-bad' : ''}">${esc(T.status[r.status] || r.status)}${r.attempts > 1 ? ` ×${r.attempts}` : ''}</td>
+              <td>${r.failureCategory ? esc(T.reason[r.failureCategory] || r.failureCategory) : '—'}${r.defectShortId ? ` · <span class="mono">${esc(r.defectShortId)}</span>` : ''}</td>
+              <td class="num">${Math.round(r.durationMs / 1000)}s</td>
+            </tr>`,
+          )
+          .join('')
+        loading.innerHTML = `<td colspan="9"><div class="detail-body">
+          <div class="meta">${esc(T.thCases[6])} <b>${esc(runs[0]?.uploader?.nick || runs[0]?.uploader?.unionId || '—')}</b> · ${esc(runs.length)} ${esc(T.metricRuns)}</div>
+          <table class="rt"><thead><tr>${T.thHistory.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+        </div></td>`
+        loading.querySelectorAll('[data-runlink]').forEach((a) => {
+          a.addEventListener('click', (ev) => {
+            ev.stopPropagation()
+            const runId = a.getAttribute('data-runlink')
+            const target = $runs.querySelector(`tr[data-run="${CSS.escape(runId)}"]`)
+            if (target) {
+              target.scrollIntoView({ block: 'center' })
+              toggleDetail(target)
+            }
+          })
+        })
+      } catch {
+        loading.innerHTML = `<td colspan="9"><div class="empty">${esc(T.detailFail)}</div></td>`
+      }
     }
 
     const toggleDetail = async (tr) => {
@@ -361,7 +463,7 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
       const runId = tr.getAttribute('data-run')
       const loading = document.createElement('tr')
       loading.className = 'detail'
-      loading.innerHTML = `<td colspan="8"><div class="empty">${esc(T.loading)}</div></td>`
+      loading.innerHTML = `<td colspan="10"><div class="empty">${esc(T.loading)}</div></td>`
       tr.after(loading)
       try {
         const res = await fetch(`${CONSOLE}/api/e2e/runs/${encodeURIComponent(runId)}`)
@@ -381,21 +483,96 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         const atts = (attachments || [])
           .map((a) => `<a class="att" href="${CONSOLE}/files/${encodeURIComponent(run.runId)}/${a.path.split('/').map(encodeURIComponent).join('/')}" target="_blank" rel="noopener">${esc(a.path)}</a>`)
           .join('')
-        loading.innerHTML = `<td colspan="8"><div class="detail-body">
-          <div class="issue-id mono" style="font-size:12px">${esc(run.runId)} <span class="status-pill">${esc(run.title || '')}</span></div>
-          <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')} · ${esc(T.by)} <b>${esc(run.uploader?.nick || run.uploader?.unionId || '—')}</b></div>
+        loading.innerHTML = `<td colspan="10"><div class="detail-body">
+          <div class="meta"><span class="mono">${esc(run.runId)}</span> ${esc(run.title || '')} · runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(run.envBaseUrl || '')} · ${esc(run.gitBranch || '')} ${esc(run.gitCommit || '')} · ${esc(run.uploader?.nick || run.uploader?.unionId || '—')}</div>
           <table class="rt"><thead><tr>${T.thDetail.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
           ${atts ? `<div style="margin-top:10px">${atts}</div>` : ''}
         </div></td>`
       } catch {
-        loading.innerHTML = `<td colspan="7"><div class="empty">${esc(T.detailFail)}</div></td>`
+        loading.innerHTML = `<td colspan="10"><div class="empty">${esc(T.runDetailFail)}</div></td>`
       }
     }
 
+    const render = (stats, cases) => {
+      if ($conn) {
+        $conn.className = 'conn ok'
+        $conn.textContent = T.connOk
+      }
+      CASES = cases || []
+      FLAKY = new Set((stats.flakyCases || []).map((f) => f.caseId))
+      const runs = stats.recentRuns || []
+      const totals = runs.reduce((a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }), { passed: 0, total: 0 })
+      const rate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0
+      const cats = stats.failureCategories || []
+      const catMax = Math.max(1, ...cats.map((c) => c.count))
+
+      if ($metrics) {
+        $metrics.innerHTML = [
+          `<span><b>${rate}%</b> ${esc(T.metricRate)}</span>`,
+          `<span><b>${runs.length}</b> ${esc(T.metricRuns)}</span>`,
+          `<span><b>${FLAKY.size}</b> ${esc(T.metricFlaky)}</span>`,
+          cats.map((c) => `<span><b>${c.count}</b> ${esc(T.reason[c.category] || c.category)}</span>`).join(''),
+        ].join('')
+      }
+
+      renderCases()
+
+      $runs.innerHTML = runs.length
+        ? `<div class="dbtable"><table>
+            <thead><tr>${T.thRuns.map((h) => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead>
+            <tbody>${runs
+              .map(
+                (r) => `<tr class="rowlink" data-run="${esc(r.runId)}">
+                  <td class="mono">${esc(r.runId)}</td>
+                  <td class="num">${fmtTime(r.startedAt)}</td>
+                  <td><span class="pill">${esc(r.origin)}</span></td>
+                  <td class="num">${r.total}</td>
+                  <td>${dots(r)}</td>
+                  <td class="cell-mono">${esc(hostOf(r.envBaseUrl))}</td>
+                  <td>${versionHtml(r.gitBranch, r.gitCommit)}</td>
+                  <td class="num">${Math.round(r.durationMs / 1000)}s</td>
+                  <td>${uploaderHtml(r.uploader)}</td>
+                  <td><span class="pill ${r.visibility === 'public' ? 'pub' : ''}">${esc(r.visibility)}</span> <span class="chev">›</span></td>
+                </tr>`,
+              )
+              .join('')}</tbody></table></div>`
+        : `<div class="empty">${esc(T.noRuns)}</div>`
+      $runs.querySelectorAll('tr.rowlink').forEach((tr) => {
+        tr.addEventListener('click', () => toggleDetail(tr))
+      })
+
+      const flaky = stats.flakyCases || []
+      $quality.innerHTML = `
+        <div class="dbtable" style="margin-bottom:20px"><table>
+          <thead><tr>${T.thFlaky.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+          <tbody>${flaky.length ? flaky.map((f) => `<tr><td class="mono">${esc(f.caseId)}</td><td class="num">${f.runs}</td><td class="num">${f.failedRuns}</td><td class="num">${f.statuses}</td></tr>`).join('') : `<tr><td colspan="4" class="empty">${esc(T.noFlaky)}</td></tr>`}</tbody></table></div>
+        <div class="reason-rows">${cats.length ? cats.map((c) => `
+          <div class="reason-row"><span>${esc(T.reason[c.category] || c.category)}</span><span class="bar"><i style="width:${Math.round((c.count / catMax) * 100)}%"></i></span><span class="n">${c.count}</span></div>`).join('') : `<div class="empty">${esc(T.noReasons)}</div>`}</div>`
+    }
+
     if (!CONSOLE) { fail(); return }
-    fetch(`${CONSOLE}/api/e2e/stats`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
-      .then(render)
+
+    if ($q) {
+      $q.addEventListener('input', () => {
+        state.q = $q.value.trim().toLowerCase()
+        renderCases()
+      })
+    }
+    if ($tabs) {
+      $tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-tab]')
+        if (!btn) return
+        state.tab = btn.getAttribute('data-tab')
+        $tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'))
+        renderCases()
+      })
+    }
+
+    Promise.all([
+      fetch(`${CONSOLE}/api/e2e/stats`).then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status))))),
+      fetch(`${CONSOLE}/api/e2e/cases`).then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status))))).catch(() => ({ cases: [] })),
+    ])
+      .then(([stats, { cases }]) => render(stats, cases))
       .catch(fail)
   })()
 </script>
