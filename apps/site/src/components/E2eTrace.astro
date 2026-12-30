@@ -187,16 +187,21 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
   .pill.pub { background: rgba(76, 183, 130, 0.12); color: #4cb782; }
   .chev { color: var(--ink-3); }
 
+  /* 展开详情：跟随主题的内容面板（白卡/暗卡随 data-theme），不再是固定暗面板 */
+  .detail-body { padding: 10px 8px 0; }
   .detail { margin: -1px 0 0; }
-  .detail td { background: var(--panel); padding: 0 16px 20px; border-bottom: none; }
+  .detail td { background: var(--card); padding: 4px 16px 20px; border-bottom: none; }
+  .detail .issue-id { color: var(--ink); }
   .detail .rt { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 12px; }
-  .detail .rt th { text-align: left; color: var(--panel-mut); font-weight: 400; font-size: 11px; padding: 6px 10px; border-bottom: 1px solid var(--panel-line); }
-  .detail .rt td { color: var(--panel-ink); padding: 6px 10px; border-bottom: 1px solid rgba(38, 39, 43, 0.6); }
-  .detail .rt td.res-ok { color: #4cb782; }
-  .detail .rt td.res-bad { color: #e5484d; }
-  .detail .att { display: inline-block; font-size: 11.5px; color: var(--panel-mut); border: 1px solid var(--panel-line); border-radius: 6px; padding: 2px 8px; margin: 4px 6px 0 0; text-decoration: none; }
-  .detail .att:hover { color: var(--panel-ink); border-color: #3a3b40; }
-  .detail .meta { color: var(--panel-mut); font-size: 12px; margin-top: 10px; }
+  .detail .rt th { text-align: left; color: var(--ink-3); font-weight: 400; font-size: 11px; padding: 6px 10px; border-bottom: 1px solid var(--hairline); }
+  .detail .rt td { color: var(--ink); padding: 6px 10px; border-bottom: 1px solid var(--hairline-soft); }
+  .detail .rt tr:last-child td { border-bottom: none; }
+  .detail .rt td.res-ok { color: var(--green); }
+  .detail .rt td.res-bad { color: var(--red); }
+  .detail .att { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); background: var(--bg-alt); border: 1px solid var(--hairline); border-radius: 6px; padding: 2px 8px; margin: 4px 6px 0 0; text-decoration: none; }
+  .detail .att:hover { color: var(--accent); border-color: var(--accent); }
+  .detail .meta { color: var(--ink-3); font-size: 12px; margin-top: 10px; }
+  .detail .meta b { color: var(--ink-2); font-weight: 500; }
 
   .reason-rows { display: grid; gap: 8px; }
   .reason-row { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 12px; font-size: 13px; }
@@ -208,7 +213,6 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
   .uploader { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; display: inline-block; }
   .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; background: var(--bg-alt); color: var(--ink-2); font-size: 10px; font-weight: 600; line-height: 1; }
-  .detail .meta .avatar { width: 16px; height: 16px; }
 </style>
 
 <script is:inline define:vars={{ consoleUrl, t }}>
@@ -341,13 +345,12 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         const atts = (attachments || [])
           .map((a) => `<a class="att" href="${CONSOLE}/files/${encodeURIComponent(run.runId)}/${a.path.split('/').map(encodeURIComponent).join('/')}" target="_blank" rel="noopener">${esc(a.path)}</a>`)
           .join('')
-        loading.innerHTML = `<td colspan="8"><div class="panel" style="box-shadow:none;border:1px solid #26272b">
-          <div class="panel-body" style="padding:14px 16px">
-            <div class="issue-id mono" style="font-size:12px">${esc(run.runId)} <span class="status-pill">${esc(run.title || '')}</span></div>
-            <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')} · ${esc(T.by)} ${uploaderHtml(run.uploader)}</div>
-            <table class="rt"><thead><tr>${T.thDetail.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-            ${atts ? `<div style="margin-top:10px">${atts}</div>` : ''}
-          </div></div></td>`
+        loading.innerHTML = `<td colspan="8"><div class="detail-body">
+          <div class="issue-id mono" style="font-size:12px">${esc(run.runId)} <span class="status-pill">${esc(run.title || '')}</span></div>
+          <div class="meta">runner ${esc(run.runnerName)} · engine ${esc(run.engine)} · ${fmtTime(run.startedAt)} · ${Math.round(run.durationMs / 1000)}s · ${esc(T.branch)} ${esc(run.gitBranch || '—')} ${esc(run.gitCommit || '')} · ${esc(T.by)} <b>${esc(run.uploader?.nick || run.uploader?.unionId || '—')}</b></div>
+          <table class="rt"><thead><tr>${T.thDetail.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+          ${atts ? `<div style="margin-top:10px">${atts}</div>` : ''}
+        </div></td>`
       } catch {
         loading.innerHTML = `<td colspan="7"><div class="empty">${esc(T.detailFail)}</div></td>`
       }
