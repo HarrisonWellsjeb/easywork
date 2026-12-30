@@ -176,6 +176,16 @@ webhook 在 MR 进入可合并状态（`merge_status === 'can_be_merged'`）时�
 
 `GET /healthz` → `{ "status": "ok" }`
 
+## 启动漏单补偿
+
+webhook 的 merge 事件只送达一次（GitLab 不重试）：服务若在磁盘满/崩溃/停机窗口短暂不可用，落在这段时间内的合并事件会永久丢失，对应 Teambition 任务不会流转。
+
+启动时会自动扫描近期已合并的 MR（`scope=all&state=merged`），对「不在幂等记录里且标题能解析出 TB 短编号」的 MR 重放与 webhook 完全相同的合并处理逻辑（聚合门 + 状态流转 + 评论 + 幂等写入），补偿后不再重复。
+
+- 回看窗口默认 **1 小时**，可用环境变量 `RECONCILE_WINDOW_MS` 覆盖（毫秒）
+- 窗口内的历史 MR 因「已在目标状态」自动跳过（幂等，不会重复流转）
+- 补偿失败只记 `reconcile: ...` 日志，不阻塞服务启动
+
 ## 工作流
 
 ```

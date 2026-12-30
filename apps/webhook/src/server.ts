@@ -10,6 +10,7 @@ import { listOpenMrsByTeambitionId } from './webhook/openMrs'
 import { startPollLoop } from './poller/pollLoop'
 import { pollMrStatus } from './poller/pollMrStatus'
 import { listAllOpenMrs } from './poller/listAllOpenMrs'
+import { createListMerged, reconcileMissedMerges } from './poller/reconcileMissedMerges'
 import { createNotifyState } from './poller/notifyState'
 import { createUserEmailCache } from './service/userCache'
 import { createProcessedStore, type ProcessedStore } from './util/processedStore'
@@ -131,6 +132,49 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
   return app
 }
 
+/**
+ * 启动时漏单补偿：扫描回看窗口（默认 1h，可用 RECONCILE_WINDOW_MS 覆盖）内已合并但未处理的 MR，重放合并事件。
+ * 用于 webhook 送达失败（服务崩溃/停机窗口）后的兜底；任何异常只记日志，不阻塞服务。
+ * 窗口内命中的历史 MR 会因「已在目标状态」跳过（幂等）；窗口取小以免每次重启都全量重放。
+ * @param config 服务配置
+ * @param log 日志器
+ */
+const reconcileOnStartup = async (config: WebhookConfig, log: Logger): Promise<void> => {
+  try {
+    const envWindow = Number(process.env.RECONCILE_WINDOW_MS)
+    const windowMs = Number.isFinite(envWindow) && envWindow > 0 ? envWindow : undefined
+    const tb = teambition as TeambitionApi
+    const store = createProcessedStore(config.processedFile)
+    await reconcileMissedMerges(
+      {
+        listMerged: createListMerged({ getGitLabConfig }),
+        hasProcessed: (key) => store.has(key),
+        markProcessed: (key, data) => store.mark(key, data),
+        processMerge: async (mr) => {
+          const tbIds = parseTeambitionIds(mr.title)
+          const mrLink = mr.webUrl ? `[MR!${mr.mrIid}](${mr.webUrl})` : ''
+          const note = mr.mrIid ? `[MR!${mr.mrIid}]已合并，任务自动流转` : config.tfsUpdateNote
+          return handleMerge(tbIds, {
+            teambition: tb,
+            statusNames: config.statusNames,
+            statusNamesByProject: config.statusNamesByProject,
+            tfsUpdateNote: note,
+            mrLink,
+            log,
+            listOpenMrs: (tbId: string) => listOpenMrsByTeambitionId(tbId, { getGitLabConfig }),
+          })
+        },
+        log,
+      },
+      { windowMs },
+    )
+  } catch (err) {
+    log.warn('reconcile: startup failed', {
+      error: err instanceof Error ? err.message : String(err),
+    })
+  }
+}
+
 const start = async (): Promise<void> => {
   const config = loadConfig()
   const app = buildServer(config)
@@ -165,6 +209,7 @@ const start = async (): Promise<void> => {
     })
     log.info('poller started', { intervalMs: config.pollerIntervalMs })
   }
+  void reconcileOnStartup(config, log)
 }
 
 const isMain = (): boolean => {
