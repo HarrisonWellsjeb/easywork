@@ -1,0 +1,131 @@
+---
+import '../styles/global.css'
+
+interface Props {
+  title: string
+  desc: string
+  lang: 'zh' | 'en'
+}
+
+const { title, desc, lang } = Astro.props
+
+const t = {
+  zh: {
+    scenes: '场景',
+    setup: '接入',
+    docs: '文档',
+    cols: [
+      {
+        h: '产品',
+        links: [
+          ['接入指南', '#setup'],
+          ['场景编排', '#orchestration'],
+          ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
+        ],
+      },
+      {
+        h: '资源',
+        links: [
+          ['GitHub', 'https://github.com/yunqutech/easywork'],
+          ['easywork-skills · npm', 'https://www.npmjs.com/package/easywork-skills'],
+          ['仓库根 README', 'https://github.com/yunqutech/easywork#readme'],
+        ],
+      },
+    ],
+    legal: '© 2026 easywork · 研发杂活，agent 全链路跑完',
+    note: 'issue 面板为真实任务 OYUZ-2058 评论节选 · 看板卡片为合成示意',
+  },
+  en: {
+    scenes: 'Scenes',
+    setup: 'Setup',
+    docs: 'Docs',
+    cols: [
+      {
+        h: 'Product',
+        links: [
+          ['Setup guide', '#setup'],
+          ['Orchestrated scenes', '#orchestration'],
+          ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
+        ],
+      },
+      {
+        h: 'Resources',
+        links: [
+          ['GitHub', 'https://github.com/yunqutech/easywork'],
+          ['easywork-skills · npm', 'https://www.npmjs.com/package/easywork-skills'],
+          ['Repo README', 'https://github.com/yunqutech/easywork#readme'],
+        ],
+      },
+    ],
+    legal: '© 2026 easywork · R&D chores, finished end-to-end by your agent',
+    note: 'Issue panel excerpts the real task OYUZ-2058 · kanban cards are illustrative',
+  },
+}[lang]
+
+const other = lang === 'zh' ? '/en/' : '/'
+const otherLabel = lang === 'zh' ? 'EN' : '中文'
+---
+
+<!doctype html>
+<html lang={lang === 'zh' ? 'zh-CN' : 'en'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={desc} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="wrap">
+        <a class="brand" href={lang === 'zh' ? '/' : '/en/'}>easywork<span class="dot"></span></a>
+        <div class="nav-links">
+          <a href="#scenes">{t.scenes}</a>
+          <a href="#setup">{t.setup}</a>
+          <a href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">{t.docs}</a>
+        </div>
+        <div class="nav-right">
+          <span class="lang">{lang === 'zh' ? <b>中文</b> : <a href="/">中文</a>} ｜ {lang === 'en' ? <b>EN</b> : <a href="/en/">EN</a>}</span>
+          <a class="gh" href="https://github.com/yunqutech/easywork" target="_blank" rel="noopener">GitHub <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5l5-5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <div class="cols">
+          {t.cols.map((col) => (
+            <div class="col">
+              <div class="h">{col.h}</div>
+              {col.links.map(([label, href]) => (
+                <a href={href}>{label}</a>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div class="legal">
+          <span>{t.legal}</span>
+          <span>{t.note}</span>
+        </div>
+      </div>
+    </footer>
+
+    <script is:inline>
+      document.querySelectorAll('[data-copy]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(b.getAttribute('data-copy'))
+          } catch {}
+          const t = b.textContent
+          b.textContent = b.getAttribute('data-copied') || '✓'
+          setTimeout(() => (b.textContent = t), 1500)
+        })
+      })
+    </script>
+  </body>
+</html>

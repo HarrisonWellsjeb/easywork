@@ -1,0 +1,310 @@
+---
+import Base from '../../layouts/Base.astro'
+---
+
+<Base
+  title="easywork · R&D chores, finished end-to-end by your agent"
+  desc="easywork wraps Teambition / GitLab / Figma / DingTalk into 43 atomic MCP tools. Your AI coding agent orchestrates the full R&D loop: pick up tasks, fix, MR, review, leave traces, auto-transition."
+  lang="en"
+>
+  <!-- hero -->
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="rise">R&amp;D chores, <em>done by your agent</em></h1>
+      <p class="sub rise d1">
+        easywork wraps Teambition / GitLab / Figma / DingTalk into 43 atomic MCP tools —
+        your AI coding tool orchestrates them: tasks, fixes, MRs, reviews, traces, transitions.
+      </p>
+      <div class="cta-row">
+        <a class="btn-primary" href="#setup">Get started</a>
+        <span class="cmd">
+          <span><span class="dollar">$</span> npx -y easywork-mcp</span>
+          <button data-copy="npx -y easywork-mcp" data-copied="Copied ✓">Copy</button>
+        </span>
+      </div>
+      <div class="platforms rise d3">
+        <span class="chip"><b>Teambition</b></span>
+        <span class="chip"><b>GitLab</b></span>
+        <span class="chip"><b>Figma</b></span>
+        <span class="chip"><b>DingTalk</b></span>
+        <span class="chip">inside <b>Claude Code · Codex · Cursor · opencode</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- proof -->
+  <section class="section" id="proof">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>The full life of one real defect</h2>
+        <p>
+          OYUZ-2058: the agent located the root cause on a real PolarDB-X 5.4.22 instance,
+          verified the fix against the live database, opened MRs across two repos — and the task
+          auto-transitioned when they merged. Excerpted from the task's actual comments.
+        </p>
+      </div>
+
+      <div class="panel-stage">
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="title">OYUZ-2058 · easywork-mcp · Teambition</span>
+          </div>
+          <div class="panel-body">
+            <div class="issue-main">
+              <div class="issue-id">
+                <span>OYUZ-2058</span>
+                <span class="status-pill">Transitioned</span>
+              </div>
+              <div class="issue-title">Execution-plan review rules never match on real PolarDB-X</div>
+
+              <div class="timeline">
+                <div class="tl-item">
+                  <span class="rail"><span class="node"></span></span>
+                  <div>
+                    <div class="tl-meta"><span class="who">agent</span><span>12-18 14:32</span><span>Diagnose</span></div>
+                    <div class="tl-body">
+                      Verified on a real PolarDB-X 5.4.22: <code>EXPLAIN FORMAT=TRADITIONAL</code> returns only
+                      LOGICAL EXECUTIONPLAN — no <code>type</code> / <code>Extra</code> columns, so 4 rules match 0/4.
+                      PolarDB-X's <code>EXPLAIN EXECUTE</code> exposes them all.
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tl-item">
+                  <span class="rail"><span class="node ok"></span></span>
+                  <div>
+                    <div class="tl-meta"><span class="who">agent</span><span>12-18 15:07</span><span>Verify</span></div>
+                    <div class="tl-body">
+                      <div class="vtable">
+                        <table>
+                          <thead>
+                            <tr><th>Review rule</th><th>Before</th><th>After</th></tr>
+                          </thead>
+                          <tbody>
+                            <tr class="dim"><td>Filesort discouraged</td><td class="num">0 / 4</td><td class="res">4 / 4 hit</td></tr>
+                            <tr class="dim"><td>Temp table discouraged</td><td class="num">0 / 4</td><td class="res">4 / 4 hit</td></tr>
+                            <tr class="dim"><td>Index skip scan</td><td class="num">0 / 4</td><td class="res">4 / 4 hit</td></tr>
+                            <tr class="dim"><td>Full index scan</td><td class="num">0 / 4</td><td class="res">4 / 4 hit</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div style="margin-top:8px">MySQL 8.4.3 control group matches; zero false positives.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tl-item">
+                  <span class="rail"><span class="node ok"></span></span>
+                  <div>
+                    <div class="tl-meta"><span class="who">agent</span><span>12-18 15:41</span><span>MR</span></div>
+                    <div class="tl-body">
+                      Opened <code>!146</code> (parsers) + <code>!1562</code> (queryx), reviewer @刘成龙.
+                      Branch <code>fix-6.1.0-OYUZ-2058-explain</code> → <code>release-6.1.0</code>.
+                      <div style="margin-top:10px">
+                        <span class="attach-chip"><svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h5l2 2v7h-7z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M7.5 1.5v2h2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>e2e report · report.html (screens / recording / EXPLAIN output)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="tl-item">
+                  <span class="rail"><span class="node sys"></span></span>
+                  <div>
+                    <div class="tl-meta"><span class="who">System</span><span>12-18 16:02</span></div>
+                    <div class="sysline">webhook: MRs merged — task auto-transitioned → Done</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="issue-side">
+              <div class="field"><span>Sprint</span><b>6.1.0</b></div>
+              <div class="field"><span>Type</span><b>Defect</b></div>
+              <div class="field"><span>Assignee</span><b>agent</b></div>
+              <div class="field"><span>Reviewer</span><b>刘成龙</b></div>
+              <div class="field"><span>Platform</span><b>PolarDB-X</b></div>
+              <div class="field"><span>Branch</span><b class="mono" style="font-size:11px">fix-…-explain</b></div>
+              <div class="field"><span>Comments</span><b class="mono">12 traces</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="caption">Real record · task <span class="mono">OYUZ-2058</span> · every step traced in Teambition / GitLab — not staged</p>
+    </div>
+  </section>
+
+  <!-- setup -->
+  <section class="section alt" id="setup">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Three steps, one required address</h2>
+        <p>OAuth sign-in per platform, shared tokens that refresh themselves — no local config files.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="no">01</div>
+          <h3>Install globally</h3>
+          <p>Node ≥ 20. One-time install; pin versions to upgrade.</p>
+          <div class="codeblock">$ npm i -g easywork-mcp</div>
+        </div>
+        <div class="step">
+          <div class="no">02</div>
+          <h3>Register with your host</h3>
+          <p>Use each host's standard CLI so the binary path is absolute.</p>
+          <div class="codeblock">
+            <span class="c"># Claude Code</span><br />
+            $ claude mcp add easywork-mcp \<br />
+            &nbsp;&nbsp;--env EASYWORK_BROKER_URL=&lt;broker&gt; \<br />
+            &nbsp;&nbsp;-- "$(which easywork-mcp)"
+          </div>
+          <div class="hosts">
+            <span class="chip"><b>Claude Code</b></span>
+            <span class="chip">Codex</span>
+            <span class="chip">Cursor</span>
+            <span class="chip">opencode</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="no">03</div>
+          <h3>Let the agent sign in</h3>
+          <p>The agent calls a login tool → browser OAuth → token saved and refreshed.</p>
+          <div class="codeblock">
+            <span class="g">✓</span> tb_login&nbsp;&nbsp;&nbsp;<span class="c"># gitlab / figma / dingtalk likewise</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- management -->
+  <section class="section" id="scenes">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>You watch the board. The agent moves it.</h2>
+        <p>The Teambition task flow is the agent's kanban; 43 atomic tools are its control panel.</p>
+      </div>
+
+      <div class="duo">
+        <div class="board">
+          <div>
+            <div class="col-head"><span class="cdot" style="background:#8a8f98"></span>Todo · 2</div>
+            <div class="col-card">
+              <div class="t">PolarDB-X filter on review-rules page shows only 1 rule</div>
+              <div class="m"><span>OYUZ-2061</span><span class="tag">Defect</span></div>
+            </div>
+            <div class="col-card">
+              <div class="t">Sharded-table deep audit lacks EXPLAIN EXECUTE support</div>
+              <div class="m"><span>OYUZ-2063</span><span class="tag">Defect</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="col-head"><span class="cdot" style="background:#f2994a"></span>In progress · 1</div>
+            <div class="col-card">
+              <div class="t">Batch-fix my open defects in sprint 610</div>
+              <div class="m"><span>OYUZ-2060</span><span class="tag">agent</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="col-head"><span class="cdot" style="background:#4cb782"></span>Merged · 3</div>
+            <div class="col-card">
+              <div class="t">Execution-plan review rules never match on PolarDB-X</div>
+              <div class="m"><span>OYUZ-2058</span><span class="tag" style="color:#4cb782;border-color:#4cb782">Transitioned</span></div>
+            </div>
+            <div class="col-card">
+              <div class="t">Auto-reply to review comments; MR description completion</div>
+              <div class="m"><span>OYUZ-2049</span><span class="tag" style="color:#4cb782;border-color:#4cb782">Transitioned</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="db">
+          <div class="db-head">
+            <span class="name">Tool library · All tools</span>
+            <span class="count">43 atomic tools</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Domain</th><th>Representative tools</th><th>What they do</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="dom"><i style="background:#5e6ad2"></i>teambition</span></td>
+                <td><code>tb_query_tasks</code> <code>tb_create_mr</code></td>
+                <td class="desc">TQL batch selection, sprints, comment traces, transitions</td>
+              </tr>
+              <tr>
+                <td><span class="dom"><i style="background:#fc6d26"></i>gitlab</span></td>
+                <td><code>gl_create_mr</code> <code>gl_mr_threads</code></td>
+                <td class="desc">Cross-project MRs, review threads read &amp; reply</td>
+              </tr>
+              <tr>
+                <td><span class="dom"><i style="background:#4cb782"></i>review</span></td>
+                <td><code>review_check_report</code></td>
+                <td class="desc">Commit gate: review-report validation</td>
+              </tr>
+              <tr>
+                <td><span class="dom"><i style="background:#a259ff"></i>figma</span></td>
+                <td><code>figma_to_code</code> <code>figma_inspect</code></td>
+                <td class="desc">Deterministic design-to-React, per-node specs</td>
+              </tr>
+              <tr>
+                <td><span class="dom"><i style="background:#0089ff"></i>dingtalk</span></td>
+                <td><code>dingtalk_doc</code></td>
+                <td class="desc">Export DingTalk docs to Markdown</td>
+              </tr>
+              <tr>
+                <td><span class="dom"><i style="background:#86868b"></i>guide</span></td>
+                <td><code>guide_flow</code></td>
+                <td class="desc">Serve scene orchestration: tool order, args, trace format</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="caption">Board entries are synthetic illustrations · tool list is real — all 43 in the npm README</p>
+    </div>
+  </section>
+
+  <!-- scene flow -->
+  <section class="section alt" id="orchestration">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Batch defect fixes start with one sentence</h2>
+        <p>Orchestration lives in conventions, not tools: the agent reads it once, then decides on its own.</p>
+      </div>
+      <div class="nl-line">
+        <span class="quote">“Batch-fix my open defects in sprint 610”<span class="cursor"></span></span>
+      </div>
+      <div class="flow">
+        <div class="node"><div class="k">TQL</div><div class="v">Select my defects</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="k">GROUP</div><div class="v">Group by change surface</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="k">WORKTREE</div><div class="v">Parallel branches</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="k">MR</div><div class="v">One commit &amp; MR each</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="k">MERGE</div><div class="v">Auto-transition on merge</div></div>
+      </div>
+      <p class="caption">
+        <span class="mono">guide_flow('batch-defect-fix')</span> serves the full recipe · also in the library: testplan sync / Figma-to-code / commit gate
+      </p>
+    </div>
+  </section>
+
+  <!-- closing -->
+  <section class="closing">
+    <div class="wrap">
+      <h2>Tonight, let it finish one chore.</h2>
+      <p>One install, four platforms, the whole loop.</p>
+      <div class="cta-row">
+        <span class="cmd">
+          <span><span class="dollar">$</span> npx -y easywork-mcp</span>
+          <button data-copy="npx -y easywork-mcp" data-copied="Copied ✓">Copy</button>
+        </span>
+        <a class="btn-primary" href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">View on npm</a>
+      </div>
+    </div>
+  </section>
+</Base>

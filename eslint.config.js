@@ -7,7 +7,14 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   eslintConfigPrettier,
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/workflow/**', '**/cache/**', '**/assets/**'],
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/workflow/**',
+      '**/cache/**',
+      '**/assets/**',
+      'apps/site/**', // astro 站点：自有工具链，不进 repo 级 lint/prettier
+    ],
   },
   {
     rules: {
