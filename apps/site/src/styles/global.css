@@ -1,12 +1,14 @@
 /* easywork site — Apple 壳 × Linear/Notion 管理语言 */
 
 :root {
+  color-scheme: light;
   --bg: #ffffff;
   --bg-alt: #f5f5f7;
   --ink: #1d1d1f;
   --ink-2: #6e6e73;
   --ink-3: #86868b;
   --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-soft: rgba(0, 0, 0, 0.06);
   --accent: #0071e3;
   --accent-hover: #0077ed;
   --indigo: #5e6ad2;
@@ -14,12 +16,24 @@
   --amber: #f2994a;
   --red: #e5484d;
 
+  --card: #ffffff;
+  --chip-bg: #ffffff;
+  --nav-bg: rgba(255, 255, 255, 0.78);
+  --code-inline-bg: #f5f5f7;
+
+  --cb-bg: #f5f5f7;
+  --cb-ink: #1d1d1f;
+  --cb-line: rgba(0, 0, 0, 0.12);
+  --cb-ok: #167a4a;
+
   --panel: #08090a;
   --panel-2: #131316;
   --panel-3: #1c1d21;
   --panel-line: #26272b;
   --panel-ink: #e8e8ea;
   --panel-mut: #8a8f98;
+  --panel-ink-2: #c9ccd1;
+  --panel-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.35);
 
   --radius-lg: 20px;
   --radius-md: 12px;
@@ -31,6 +45,37 @@
   --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
 
   --nav-h: 52px;
+}
+
+/* 暗色主题：壳转暗、面板抬亮一档保持层次；切换由 Base.astro 的 data-theme 驱动 */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  /* 壳转暗后，暗面板抬亮一档保层次；面板内部文字/分隔维持既有深色系 */
+  --bg: #0b0b0d;
+  --bg-alt: #141417;
+  --ink: #f5f5f7;
+  --ink-2: #a1a1a6;
+  --ink-3: #86868b;
+  --hairline: rgba(255, 255, 255, 0.12);
+  --hairline-soft: rgba(255, 255, 255, 0.08);
+
+  --card: #1c1c1f;
+  --chip-bg: #1c1c1f;
+  --nav-bg: rgba(17, 17, 20, 0.72);
+  --code-inline-bg: #2a2a2e;
+
+  --cb-bg: #1c1c1f;
+  --cb-ink: #e8e8ea;
+  --cb-line: rgba(255, 255, 255, 0.1);
+  --cb-ok: #4cb782;
+
+  --panel: #131316;
+  --panel-2: #1b1c20;
+  --panel-3: #222328;
+  --panel-line: #33343a;
+  --panel-ink: #e8e8ea;
+  --panel-mut: #9a9fa8;
+  --panel-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6);
 }
 
 * {
@@ -47,10 +92,6 @@ html {
   }
 
   .rise {
-    animation: none;
-  }
-
-  .nl-line .quote .cursor {
     animation: none;
   }
 }
@@ -93,7 +134,7 @@ a {
   align-items: center;
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--nav-bg);
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -144,6 +185,41 @@ a {
 .nav-right .lang b {
   color: var(--ink);
   font-weight: 600;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 980px;
+  border: 1px solid var(--hairline);
+  background: var(--chip-bg);
+  color: var(--ink-2);
+  cursor: pointer;
+  padding: 0;
+}
+
+.theme-toggle:hover {
+  color: var(--ink);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-toggle .i-sun {
+  display: none;
+}
+
+html[data-theme='dark'] .theme-toggle .i-sun {
+  display: block;
+}
+
+html[data-theme='dark'] .theme-toggle .i-moon {
+  display: none;
 }
 
 .nav-right .gh {
@@ -235,7 +311,7 @@ a {
   border: 1px solid var(--hairline);
   border-radius: 7px;
   padding: 4px 10px;
-  background: #fff;
+  background: var(--card);
   transition:
     color 0.15s ease,
     border-color 0.15s ease;
@@ -276,7 +352,7 @@ a:focus-visible,
   border: 1px solid var(--hairline);
   border-radius: 980px;
   padding: 5px 13px;
-  background: #fff;
+  background: var(--chip-bg);
 }
 
 .chip b {
@@ -336,7 +412,7 @@ a:focus-visible,
   border: 1px solid var(--panel-line);
   border-radius: var(--radius-lg);
   box-shadow:
-    0 30px 80px -20px rgba(0, 0, 0, 0.35),
+    var(--panel-shadow),
     0 0 0 1px rgba(255, 255, 255, 0.02) inset;
   overflow: hidden;
   text-align: left;
@@ -612,27 +688,6 @@ a:focus-visible,
   color: var(--ink-2);
 }
 
-.codeblock {
-  margin-top: 16px;
-  background: var(--panel);
-  border: 1px solid var(--panel-line);
-  border-radius: var(--radius-md);
-  padding: 13px 16px;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  color: var(--panel-ink);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-.codeblock .c {
-  color: var(--panel-mut);
-}
-
-.codeblock .g {
-  color: var(--green);
-}
-
 .hosts {
   margin-top: 10px;
   display: flex;
@@ -712,7 +767,7 @@ a:focus-visible,
 /* Notion 风格 database */
 
 .db {
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--hairline);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -790,78 +845,6 @@ a:focus-visible,
   background: var(--bg-alt);
   border-radius: 5px;
   padding: 1px 6px;
-}
-
-/* ---------- flow（场景编排） ---------- */
-
-.flow {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0;
-  flex-wrap: wrap;
-}
-
-.flow .node {
-  border: 1px solid var(--hairline);
-  background: #fff;
-  border-radius: var(--radius-md);
-  padding: 14px 18px;
-  min-width: 128px;
-  text-align: center;
-}
-
-.flow .node .k {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  color: var(--ink-3);
-  letter-spacing: 0.04em;
-}
-
-.flow .node .v {
-  margin-top: 5px;
-  font-size: 13.5px;
-  font-weight: 560;
-}
-
-.flow .arrow {
-  align-self: center;
-  color: var(--ink-3);
-  padding: 0 10px;
-  font-size: 15px;
-}
-
-.nl-line {
-  margin: 0 auto 34px;
-  max-width: 620px;
-  text-align: center;
-}
-
-.nl-line .quote {
-  display: inline-block;
-  font-size: 15px;
-  background: #fff;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  padding: 12px 20px;
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.nl-line .quote .cursor {
-  display: inline-block;
-  width: 1px;
-  height: 14px;
-  background: var(--accent);
-  margin-left: 2px;
-  vertical-align: -2px;
-  animation: blink 1.2s steps(1) infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
 }
 
 /* ---------- closing ---------- */

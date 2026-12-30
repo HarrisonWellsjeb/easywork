@@ -2,7 +2,7 @@
 /**
  * 代码块：轻语法着色（注释灰 / 成功行绿）+ 复制按钮（复用 Base 的 [data-copy] 委托）。
  * variant 按物理场景选（craft floor：Light or dark picked by the physical use scene）：
- *  - light（默认）：内容页 / 亮色壳中的操作指引与文档——浅灰底、ink 字，可读性第一；
+ *  - auto（默认）：跟随站点主题（light/dark 由 data-theme 变量驱动）；
  *  - dark：暗面板展示物内部（终端模拟、issue 面板），属双地面规则的「面板」。
  * code 由自家页面静态传入（非用户输入），行级 class 由组件生成。
  * pre>code 显式 reset，避免宿主页面的 inline-code 样式（浅底 + padding）污染代码块。
@@ -13,11 +13,11 @@ interface Props {
   copied?: string
   /** 面板标题（可选） */
   title?: string
-  /** light = 内容页浅色（默认）；dark = 暗面板内部 */
-  variant?: 'light' | 'dark'
+  /** auto = 跟随站点主题（默认，data-theme 变量驱动）；dark = 固定深色（暗面板展示物内部） */
+  variant?: 'auto' | 'dark'
 }
 
-const { code, copied = '已复制 ✓', title, variant = 'light' } = Astro.props
+const { code, copied = '已复制 ✓', title, variant = 'auto' } = Astro.props
 
 const lines = code.split('\n').map((line) => {
   const t = line.trimStart()
@@ -62,22 +62,22 @@ const copyText = code
   .cb-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; }
   .cb-title { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; }
   .cb-copy { font-size: 11.5px; background: transparent; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
-  .cb-copy:hover { color: #1d1d1f; }
+  .cb-copy:hover { color: var(--cb-ink); }
   .cb-copy:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
   .cb-float { position: absolute; top: 8px; right: 8px; z-index: 1; }
   .cb-pre { margin: 0; padding: 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; }
   .cb-pre code { display: block; background: none; padding: 0; font-size: inherit; }
-  .cb-pre .cmt { color: #86868b; }
+  .cb-pre .cmt { color: var(--ink-3); }
   .cb-pre .cmdline { color: inherit; }
 
   /* light：内容页 / 亮色壳（可读性第一） */
-  .cb-light { background: #f5f5f7; border: 1px solid rgba(0, 0, 0, 0.08); }
-  .cb-light .cb-bar { border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
-  .cb-light .cb-title { color: #86868b; }
-  .cb-light .cb-copy { color: #6e6e73; border: 1px solid rgba(0, 0, 0, 0.12); }
-  .cb-light .cb-float { background: #f5f5f7; }
-  .cb-light .cb-pre { color: #1d1d1f; }
-  .cb-light .cb-pre .ok { color: #167a4b; }
+  .cb-auto { background: var(--cb-bg); border: 1px solid var(--cb-line); }
+  .cb-auto .cb-bar { border-bottom: 1px solid var(--cb-line); }
+  .cb-auto .cb-title { color: var(--ink-3); }
+  .cb-auto .cb-copy { color: var(--ink-2); border: 1px solid var(--cb-line); }
+  .cb-auto .cb-float { background: var(--cb-bg); }
+  .cb-auto .cb-pre { color: var(--cb-ink); }
+  .cb-auto .cb-pre .ok { color: #167a4b; }
 
   /* dark：暗面板展示物内部 */
   .cb-dark { background: #08090a; border: 1px solid rgba(255, 255, 255, 0.04); }

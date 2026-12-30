@@ -295,36 +295,36 @@ import CodeBlock from '../../../components/CodeBlock.astro'
 
   <style is:global>
     /* Content page (Read mode): light long-form typography, compact hierarchy, readable light code blocks */
-    .docs-head { padding: 72px 0 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+    .docs-head { padding: 72px 0 8px; border-bottom: 1px solid var(--hairline); }
     .docs-head h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 10px; }
-    .docs-head .lede { font-size: 15.5px; color: #6e6e73; line-height: 1.7; margin: 0 0 20px; }
+    .docs-head .lede { font-size: 15.5px; color: var(--ink-2); line-height: 1.7; margin: 0 0 20px; }
 
     .docs-body { padding: 32px 0 96px; }
     .docs-grid { display: grid; grid-template-columns: 172px 1fr; gap: 44px; align-items: start; }
     @media (max-width: 860px) { .docs-grid { grid-template-columns: 1fr; } .docs-toc { position: static; } }
     .docs-toc { position: sticky; top: 76px; display: grid; gap: 1px; }
-    .docs-toc a { font-size: 13px; color: #6e6e73; text-decoration: none; padding: 4px 10px; border-radius: 6px; }
-    .docs-toc a:hover { color: #1d1d1f; background: #f5f5f7; }
+    .docs-toc a { font-size: 13px; color: var(--ink-2); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
+    .docs-toc a:hover { color: var(--ink); background: var(--code-inline-bg); }
 
     .docs-main { max-width: 720px; min-width: 0; }
     .docs-main h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 8px; scroll-margin-top: 76px; }
     .docs-main h2:first-child { margin-top: 0; padding-top: 0; }
     .docs-main h3 { font-size: 15.5px; font-weight: 650; margin: 22px 0 8px; }
-    .docs-main p { font-size: 14.5px; line-height: 1.8; color: #1d1d1f; margin: 8px 0; }
-    .docs-main ul { font-size: 14.5px; line-height: 1.8; color: #1d1d1f; padding-left: 18px; margin: 8px 0; }
-    .docs-main p code, .docs-main li code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86em; background: #f5f5f7; border-radius: 5px; padding: 1px 6px; }
+    .docs-main p { font-size: 14.5px; line-height: 1.8; color: var(--ink); margin: 8px 0; }
+    .docs-main ul { font-size: 14.5px; line-height: 1.8; color: var(--ink); padding-left: 18px; margin: 8px 0; }
+    .docs-main p code, .docs-main li code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86em; background: var(--code-inline-bg); border-radius: 5px; padding: 1px 6px; }
     .docs-main .cb { margin: 12px 0; }
     .docs-main a { color: #0071e3; text-decoration: none; }
     .docs-main a:hover { text-decoration: underline; }
     .docs-main .caption { text-align: left; padding: 28px 0 0; }
 
-    .docs-main .db { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; overflow: hidden; margin: 12px 0; }
+    .docs-main .db { background: var(--card); border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; overflow: hidden; margin: 12px 0; }
     .docs-main .db table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    .docs-main .db th { text-align: left; font-weight: 500; color: #86868b; font-size: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); white-space: nowrap; }
+    .docs-main .db th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
     .docs-main .db td { padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); vertical-align: top; }
     .docs-main .db tr:last-child td { border-bottom: none; }
-    .docs-main .db .tools code { display: inline-block; background: #f5f5f7; margin: 2px 4px 2px 0; font-size: 11.5px; }
-    .docs-main .db .desc { color: #6e6e73; font-size: 12.5px; line-height: 1.6; }
+    .docs-main .db .tools code { display: inline-block; background: var(--code-inline-bg); margin: 2px 4px 2px 0; font-size: 11.5px; }
+    .docs-main .db .desc { color: var(--ink-2); font-size: 12.5px; line-height: 1.6; }
     .docs-main .db .mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; white-space: nowrap; }
     .dom { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
     .dom i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }

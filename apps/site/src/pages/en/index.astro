@@ -335,13 +335,13 @@ import CodeBlock from '../../components/CodeBlock.astro'
     .step-more a:hover { text-decoration: underline; }
 
     .term { max-width: 880px; margin: 0 auto; }
-    .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: #e8e8ea; }
-    .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #26272b; }
+    .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: var(--panel-ink); }
+    .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-line); }
     .t-prompt { color: #4cb782; margin-right: 8px; }
-    .t-line { color: #c9ccd1; }
-    .t-tool { color: #e8e8ea; background: rgba(94, 106, 210, 0.22); border-radius: 5px; padding: 1px 6px; margin-right: 2px; }
+    .t-line { color: var(--panel-ink-2); }
+    .t-tool { color: var(--panel-ink); background: rgba(94, 106, 210, 0.22); border-radius: 5px; padding: 1px 6px; margin-right: 2px; }
     .t-ok { color: #4cb782; }
-    .t-sys { color: #8a8f98; margin-top: 8px; }
+    .t-sys { color: var(--panel-mut); margin-top: 8px; }
     .t-done { color: #4cb782; margin-top: 8px; }
   </style>
 </Base>
