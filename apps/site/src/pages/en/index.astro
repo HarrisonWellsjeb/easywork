@@ -1,19 +1,20 @@
 ---
 import Base from '../../layouts/Base.astro'
+import CodeBlock from '../../components/CodeBlock.astro'
 ---
 
 <Base
-  title="easywork · R&D chores, finished end-to-end by your agent"
-  desc="easywork wraps Teambition / GitLab / Figma / DingTalk into 43 atomic MCP tools. Your AI coding agent orchestrates the full R&D loop: pick up tasks, fix, MR, review, leave traces, auto-transition."
+  title="easywork · Your R&D loop, done by your agent"
+  desc="easywork wraps Teambition / GitLab / Figma / DingTalk / e2e evidence into 44 atomic MCP tools. Your AI coding agent orchestrates the full R&D loop: pick up tasks, fix, MR, review, trace, auto-transition, test tracking."
   lang="en"
 >
   <!-- hero -->
   <section class="hero">
     <div class="wrap">
-      <h1 class="rise">R&amp;D chores, <em>done by your agent</em></h1>
+      <h1 class="rise">Your R&amp;D loop, <em>done by your agent</em></h1>
       <p class="sub rise d1">
-        easywork wraps Teambition / GitLab / Figma / DingTalk into 43 atomic MCP tools —
-        your AI coding tool orchestrates them: tasks, fixes, MRs, reviews, traces, transitions.
+        easywork wraps Teambition / GitLab / Figma / DingTalk / e2e evidence into 44 atomic MCP tools —
+        your AI coding tool orchestrates them: tasks, fixes, MRs, reviews, traces, transitions, test tracking.
       </p>
       <div class="cta-row">
         <a class="btn-primary" href="#setup">Get started</a>
@@ -146,32 +147,30 @@ import Base from '../../layouts/Base.astro'
           <div class="no">01</div>
           <h3>Install globally</h3>
           <p>Node ≥ 20. One-time install; pin versions to upgrade.</p>
-          <div class="codeblock">$ npm i -g easywork-mcp</div>
+          <CodeBlock code={'$ npm i -g easywork-mcp'} copied="Copied ✓" />
+          <p class="step-more"><a href="/en/docs/#install">npx quick try &amp; sandbox limits →</a></p>
         </div>
         <div class="step">
           <div class="no">02</div>
           <h3>Register with your host</h3>
           <p>Use each host's standard CLI so the binary path is absolute.</p>
-          <div class="codeblock">
-            <span class="c"># Claude Code</span><br />
-            $ claude mcp add easywork-mcp \<br />
-            &nbsp;&nbsp;--env EASYWORK_BROKER_URL=&lt;broker&gt; \<br />
-            &nbsp;&nbsp;-- "$(which easywork-mcp)"
-          </div>
+          <CodeBlock
+            code={'# Claude Code\n$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
+            copied="Copied ✓"
+          />
           <div class="hosts">
             <span class="chip"><b>Claude Code</b></span>
-            <span class="chip">Codex</span>
-            <span class="chip">Cursor</span>
-            <span class="chip">opencode</span>
+            <a class="chip" href="/en/docs/#hosts">Codex</a>
+            <a class="chip" href="/en/docs/#hosts">Cursor</a>
+            <a class="chip" href="/en/docs/#hosts">opencode</a>
+            <a class="chip" href="/en/docs/#hosts">All configs →</a>
           </div>
         </div>
         <div class="step">
           <div class="no">03</div>
           <h3>Let the agent sign in</h3>
           <p>The agent calls a login tool → browser OAuth → token saved and refreshed.</p>
-          <div class="codeblock">
-            <span class="g">✓</span> tb_login&nbsp;&nbsp;&nbsp;<span class="c"># gitlab / figma / dingtalk likewise</span>
-          </div>
+          <CodeBlock code={'$ agent calls tb_login\n✓ Signed in · gitlab / figma / dingtalk likewise'} copied="Copied ✓" />
         </div>
       </div>
     </div>
@@ -182,7 +181,7 @@ import Base from '../../layouts/Base.astro'
     <div class="wrap">
       <div class="sec-head">
         <h2>You watch the board. The agent moves it.</h2>
-        <p>The Teambition task flow is the agent's kanban; 43 atomic tools are its control panel.</p>
+        <p>The Teambition task flow is the agent's kanban; 44 atomic tools are its control panel.</p>
       </div>
 
       <div class="duo">
@@ -221,7 +220,7 @@ import Base from '../../layouts/Base.astro'
         <div class="db">
           <div class="db-head">
             <span class="name">Tool library · All tools</span>
-            <span class="count">43 atomic tools</span>
+            <span class="count">44 atomic tools</span>
           </div>
           <table>
             <thead>
@@ -254,6 +253,11 @@ import Base from '../../layouts/Base.astro'
                 <td class="desc">Export DingTalk docs to Markdown</td>
               </tr>
               <tr>
+                <td><span class="dom"><i style="background:#f2994a"></i>e2e</span></td>
+                <td><code>e2e_upload_report</code></td>
+                <td class="desc">Upload e2e evidence to the console: <a href="/en/e2e/">trace page</a>, cross-run aggregates</td>
+              </tr>
+              <tr>
                 <td><span class="dom"><i style="background:#86868b"></i>guide</span></td>
                 <td><code>guide_flow</code></td>
                 <td class="desc">Serve scene orchestration: tool order, args, trace format</td>
@@ -262,33 +266,50 @@ import Base from '../../layouts/Base.astro'
           </table>
         </div>
       </div>
-      <p class="caption">Board entries are synthetic illustrations · tool list is real — all 43 in the npm README</p>
+      <p class="caption">Board entries are synthetic illustrations · tool list is real — all 44 in the <a href="/en/docs/#tools">docs · tool overview</a></p>
     </div>
   </section>
 
-  <!-- scene flow -->
+  <!-- scene flow: Claude Code CLI terminal -->
   <section class="section alt" id="orchestration">
     <div class="wrap">
       <div class="sec-head">
         <h2>Batch defect fixes start with one sentence</h2>
-        <p>Orchestration lives in conventions, not tools: the agent reads it once, then decides on its own.</p>
+        <p>Orchestration lives in conventions, not tools: the agent reads it once (guide_flow), then decides on its own. Session below is synthetic.</p>
       </div>
-      <div class="nl-line">
-        <span class="quote">“Batch-fix my open defects in sprint 610”<span class="cursor"></span></span>
+
+      <div class="panel term">
+        <div class="panel-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="title">claude code · easywork-mcp · synthetic</span>
+        </div>
+        <div class="panel-body term-body">
+          <div class="t-user"><span class="t-prompt">❯</span>Batch-fix my open defects in sprint 610</div>
+          <div class="t-line">
+            <span class="t-tool">guide_flow</span>('batch-defect-fix') — recipe loaded, executing autonomously
+          </div>
+          <div class="t-line">
+            <span class="t-tool">tb_search_sprints</span> "610" → <span class="t-ok">sprint 610</span> (id 64f0…)
+          </div>
+          <div class="t-line">
+            <span class="t-tool">tb_query_tasks</span> TQL: sprintId=… AND isDone=false AND sfcId=defect AND mine only
+            → <span class="t-ok">12 defects</span>
+          </div>
+          <div class="t-line">Group by change surface → <span class="t-ok">3 groups</span> (parsers rules / workbench frontend / backend audit) → git worktree ×3 in parallel</div>
+          <div class="t-line">
+            <span class="t-tool">gl_create_mr</span> !145 !146 !147 (all ticket ids in title) · one commit &amp; MR each
+          </div>
+          <div class="t-line">
+            <span class="t-tool">gl_reply_thread</span> review replies · <span class="t-tool">tb_add_task_comment</span> per-task traces
+          </div>
+          <div class="t-sys">webhook: all 3 MRs merged → 12 tasks auto-transitioned</div>
+          <div class="t-done">✓ 12 defects fixed &amp; merged, tasks auto-transitioned · fully traced in Teambition / GitLab</div>
+        </div>
       </div>
-      <div class="flow">
-        <div class="node"><div class="k">TQL</div><div class="v">Select my defects</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">GROUP</div><div class="v">Group by change surface</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">WORKTREE</div><div class="v">Parallel branches</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">MR</div><div class="v">One commit &amp; MR each</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">MERGE</div><div class="v">Auto-transition on merge</div></div>
-      </div>
+
       <p class="caption">
-        <span class="mono">guide_flow('batch-defect-fix')</span> serves the full recipe · also in the library: testplan sync / Figma-to-code / commit gate
+        <span class="mono">guide_flow('batch-defect-fix')</span> serves the full recipe · also in the library: testplan sync / Figma-to-code / commit gate ·
+        session is a <a href="/en/docs/#scenes">synthetic illustration</a>
       </p>
     </div>
   </section>
@@ -296,15 +317,31 @@ import Base from '../../layouts/Base.astro'
   <!-- closing -->
   <section class="closing">
     <div class="wrap">
-      <h2>Tonight, let it finish one chore.</h2>
+      <h2>Tonight, let it finish one piece of real work.</h2>
       <p>One install, four platforms, the whole loop.</p>
       <div class="cta-row">
         <span class="cmd">
           <span><span class="dollar">$</span> npx -y easywork-mcp</span>
           <button data-copy="npx -y easywork-mcp" data-copied="Copied ✓">Copy</button>
         </span>
-        <a class="btn-primary" href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">View on npm</a>
+        <a class="btn-primary" href="/en/docs/">Read the docs</a>
       </div>
     </div>
   </section>
+
+  <style is:global>
+    .step-more { margin: 10px 0 0; font-size: 13px; }
+    .step-more a { color: #0071e3; text-decoration: none; }
+    .step-more a:hover { text-decoration: underline; }
+
+    .term { max-width: 880px; margin: 0 auto; }
+    .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: #e8e8ea; }
+    .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #26272b; }
+    .t-prompt { color: #4cb782; margin-right: 8px; }
+    .t-line { color: #c9ccd1; }
+    .t-tool { color: #e8e8ea; background: rgba(94, 106, 210, 0.22); border-radius: 5px; padding: 1px 6px; margin-right: 2px; }
+    .t-ok { color: #4cb782; }
+    .t-sys { color: #8a8f98; margin-top: 8px; }
+    .t-done { color: #4cb782; margin-top: 8px; }
+  </style>
 </Base>

@@ -17,7 +17,7 @@ delegated: Astro @ `apps/site`（pnpm workspace 新成员）。用户明确要�
 
 ## Product Purpose
 
-easywork 把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit 等研发能力封装为 43 个原子 MCP 工具（42 域工具 + `guide_flow`），以 stdio 提供给任何支持 MCP 的 AI agent；跨工具场景流程（批量缺陷修复、测试计划联动、Figma 转码、commit 门禁等）以 skills 约定（仓库根 `skills/`）统一下发，由 agent 自主编排。成功 = 研发同事用一句自然语言让 agent 完成原本要手动切八个页面的研发杂活。
+easywork 把 Teambition / GitLab / Figma / 钉钉 / code review / 规范 commit / e2e 证据链上报等研发能力封装为 44 个原子 MCP 工具（43 域工具 + `guide_flow`），以 stdio 提供给任何支持 MCP 的 AI agent；跨工具场景流程（批量缺陷修复、测试计划联动、Figma 转码、commit 门禁等）以 skills 约定（仓库根 `skills/`）统一下发，由 agent 自主编排。成功 = 研发同事用一句自然语言让 agent 完成原本要手动切八个页面的研发协作动作。**对外话术（2026-12-29 用户钉定）：不再说「研发杂活」——能力已覆盖研发协作全链路（任务 / MR / 评审 / 门禁 / 测试 / e2e 追踪），统一口径「研发协作，agent 全链路跑完」**。
 
 ## Positioning
 

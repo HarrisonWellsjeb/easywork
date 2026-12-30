@@ -1,0 +1,66 @@
+---
+/**
+ * 代码块：深底终端材质 + 轻语法着色（注释灰 / 成功行绿）+ 右上复制按钮。
+ * 复制按钮复用 Base.astro 的 [data-copy] 事件委托（点击变 ✓ 后还原）。
+ * code 由自家页面静态传入（非用户输入），行级 class 由组件生成。
+ */
+interface Props {
+  code: string
+  /** 复制按钮的成功反馈文案（随页面语言） */
+  copied?: string
+  /** 面板标题（可选，如 "claude code"） */
+  title?: string
+}
+
+const { code, copied = '已复制 ✓', title } = Astro.props
+
+const lines = code.split('\n').map((line) => {
+  const t = line.trimStart()
+  if (t.startsWith('#')) return { cls: 'cmt', line }
+  if (t.startsWith('✓')) return { cls: 'ok', line }
+  if (t.startsWith('$')) return { cls: 'cmdline', line }
+  return { cls: '', line }
+})
+
+// 复制时剥掉 $ 提示符
+const copyText = code
+  .split('\n')
+  .map((l) => l.replace(/^\$\s+/, ''))
+  .join('\n')
+  .trim()
+---
+
+<div class="cb">
+  {
+    title && (
+      <div class="cb-bar">
+        <span class="cb-title">{title}</span>
+        <button class="cb-copy" data-copy={copyText} data-copied={copied}>
+          复制
+        </button>
+      </div>
+    )
+  }
+  {
+    !title && (
+      <button class="cb-copy cb-float" data-copy={copyText} data-copied={copied}>
+        复制
+      </button>
+    )
+  }
+  <pre class="cb-pre"><code>{lines.map(({ cls, line }) => <span class={cls || undefined}>{line + '\n'}</span>)}</code></pre>
+</div>
+
+<style is:global>
+  .cb { position: relative; background: #08090a; border: 1px solid rgba(255, 255, 255, 0.04); border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
+  .cb-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #26272b; }
+  .cb-title { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; color: #8a8f98; }
+  .cb-copy { font-size: 11.5px; color: #8a8f98; background: transparent; border: 1px solid #26272b; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
+  .cb-copy:hover { color: #e8e8ea; border-color: #3a3b40; }
+  .cb-copy:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
+  .cb-float { position: absolute; top: 8px; right: 8px; z-index: 1; background: #131316; }
+  .cb-pre { margin: 0; padding: 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; color: #e8e8ea; }
+  .cb-pre .cmt { color: #8a8f98; }
+  .cb-pre .ok { color: #4cb782; }
+  .cb-pre .cmdline { color: #e8e8ea; }
+</style>

@@ -1,19 +1,20 @@
 ---
 import Base from '../layouts/Base.astro'
+import CodeBlock from '../components/CodeBlock.astro'
 ---
 
 <Base
-  title="easywork · 研发杂活，agent 全链路跑完"
-  desc="easywork 把 Teambition / GitLab / Figma / 钉钉封装为 43 个原子 MCP 工具，你的 AI 编码工具自行编排研发全链路：领任务、修复、MR、评审、留痕、自动流转。"
+  title="easywork · 研发协作，agent 全链路跑完"
+  desc="easywork 把 Teambition / GitLab / Figma / 钉钉 / e2e 证据链封装为 44 个原子 MCP 工具，你的 AI 编码工具自行编排研发全链路：领任务、修复、MR、评审、留痕、自动流转、测试追踪。"
   lang="zh"
 >
   <!-- hero -->
   <section class="hero">
     <div class="wrap">
-      <h1 class="rise">研发杂活，<em>agent 全链路跑完</em></h1>
+      <h1 class="rise">研发协作，<em>agent 全链路跑完</em></h1>
       <p class="sub rise d1">
-        easywork 把 Teambition / GitLab / Figma / 钉钉封装成 43 个原子 MCP 工具——
-        你的 AI 编码工具自己编排：领任务、修复、MR、评审、留痕、流转。
+        easywork 把 Teambition / GitLab / Figma / 钉钉 / e2e 证据链封装成 44 个原子 MCP 工具——
+        你的 AI 编码工具自己编排：领任务、修复、MR、评审、留痕、流转、测试追踪。
       </p>
       <div class="cta-row">
         <a class="btn-primary" href="#setup">开始接入</a>
@@ -145,32 +146,30 @@ import Base from '../layouts/Base.astro'
           <div class="no">01</div>
           <h3>全局安装</h3>
           <p>Node ≥ 20，一次性联网安装，升级锁版本。</p>
-          <div class="codeblock">$ npm i -g easywork-mcp</div>
+          <CodeBlock code={'$ npm i -g easywork-mcp'} />
+          <p class="step-more"><a href="/docs/#install">npx 免安装试用与 sandbox 限制 →</a></p>
         </div>
         <div class="step">
           <div class="no">02</div>
           <h3>注册到你的宿主</h3>
           <p>优先用宿主标准 CLI 注册，bin 绝对路径写进宿主配置。</p>
-          <div class="codeblock">
-            <span class="c"># Claude Code</span><br />
-            $ claude mcp add easywork-mcp \<br />
-            &nbsp;&nbsp;--env EASYWORK_BROKER_URL=&lt;broker&gt; \<br />
-            &nbsp;&nbsp;-- "$(which easywork-mcp)"
-          </div>
+          <CodeBlock
+            code={'# Claude Code\n$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
+            copied="已复制 ✓"
+          />
           <div class="hosts">
             <span class="chip"><b>Claude Code</b></span>
-            <span class="chip">Codex</span>
-            <span class="chip">Cursor</span>
-            <span class="chip">opencode</span>
+            <a class="chip" href="/docs/#hosts">Codex</a>
+            <a class="chip" href="/docs/#hosts">Cursor</a>
+            <a class="chip" href="/docs/#hosts">opencode</a>
+            <a class="chip" href="/docs/#hosts">全部配置 →</a>
           </div>
         </div>
         <div class="step">
           <div class="no">03</div>
           <h3>让 agent 登录各平台</h3>
           <p>agent 调 login 工具 → 浏览器 OAuth 授权 → token 落盘自动刷新。</p>
-          <div class="codeblock">
-            <span class="g">✓</span> tb_login&nbsp;&nbsp;&nbsp;<span class="c"># gitlab / figma / dingtalk 同理</span>
-          </div>
+          <CodeBlock code={'$ agent 调用 tb_login\n✓ 登录成功 · gitlab / figma / dingtalk 同理'} copied="已复制 ✓" />
         </div>
       </div>
     </div>
@@ -181,7 +180,7 @@ import Base from '../layouts/Base.astro'
     <div class="wrap">
       <div class="sec-head">
         <h2>管理界面你来看，动作 agent 来做</h2>
-        <p>Teambition 任务流就是 agent 的看板；43 个原子工具是它的操作面板。</p>
+        <p>Teambition 任务流就是 agent 的看板；44 个原子工具是它的操作面板。</p>
       </div>
 
       <div class="duo">
@@ -220,7 +219,7 @@ import Base from '../layouts/Base.astro'
         <div class="db">
           <div class="db-head">
             <span class="name">工具库 · All tools</span>
-            <span class="count">43 个原子工具</span>
+            <span class="count">44 个原子工具</span>
           </div>
           <table>
             <thead>
@@ -253,6 +252,11 @@ import Base from '../layouts/Base.astro'
                 <td class="desc">钉钉文档导出 Markdown</td>
               </tr>
               <tr>
+                <td><span class="dom"><i style="background:#f2994a"></i>e2e</span></td>
+                <td><code>e2e_upload_report</code></td>
+                <td class="desc">e2e 证据链上报管理台：<a href="/e2e/">追踪页展示</a>、跨 run 聚合</td>
+              </tr>
+              <tr>
                 <td><span class="dom"><i style="background:#86868b"></i>guide</span></td>
                 <td><code>guide_flow</code></td>
                 <td class="desc">下发场景编排全文：工具顺序、参数、留痕格式</td>
@@ -261,33 +265,50 @@ import Base from '../layouts/Base.astro'
           </table>
         </div>
       </div>
-      <p class="caption">面板任务数据合成示意 · 工具清单真实，全部 43 个见 npm README</p>
+      <p class="caption">面板任务数据合成示意 · 工具清单真实，全部 44 个见<a href="/docs/#tools">文档 · 工具总览</a></p>
     </div>
   </section>
 
-  <!-- 场景编排 -->
+  <!-- 场景编排：Claude Code CLI 终端场景 -->
   <section class="section alt" id="orchestration">
     <div class="wrap">
       <div class="sec-head">
         <h2>批量缺陷修复，一句自然语言起步</h2>
-        <p>场景编排约定与实现分离：agent 读一次编排，之后自主决策执行。</p>
+        <p>场景编排约定与实现分离：agent 读一次编排（guide_flow），之后自主决策执行。以下为合成示意会话。</p>
       </div>
-      <div class="nl-line">
-        <span class="quote">“把 610 迭代我名下的缺陷批量修掉”<span class="cursor"></span></span>
+
+      <div class="panel term">
+        <div class="panel-bar">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <span class="title">claude code · easywork-mcp · 合成示意</span>
+        </div>
+        <div class="panel-body term-body">
+          <div class="t-user"><span class="t-prompt">❯</span>把 610 迭代我名下的缺陷批量修掉</div>
+          <div class="t-line">
+            <span class="t-tool">guide_flow</span>('batch-defect-fix') — 读入编排全文，开始自主执行
+          </div>
+          <div class="t-line">
+            <span class="t-tool">tb_search_sprints</span> "610" → <span class="t-ok">610 迭代</span>（id 64f0…）
+          </div>
+          <div class="t-line">
+            <span class="t-tool">tb_query_tasks</span> TQL: sprintId=… AND isDone=false AND sfcId=缺陷 AND 只看我
+            → <span class="t-ok">12 个缺陷</span>
+          </div>
+          <div class="t-line">按改动面分组 → <span class="t-ok">3 组</span>（parsers 规则 / 工作台前端 / 后端审核流）→ git worktree ×3 并行</div>
+          <div class="t-line">
+            <span class="t-tool">gl_create_mr</span> !145 !146 !147（标题含全部短编号）· 每组单 commit 单 MR
+          </div>
+          <div class="t-line">
+            <span class="t-tool">gl_reply_thread</span> 评审意见回帖 · <span class="t-tool">tb_add_task_comment</span> 逐任务留痕
+          </div>
+          <div class="t-sys">webhook: 3 个 MR 全部合并 → 12 个任务自动流转</div>
+          <div class="t-done">✓ 12 个缺陷全部修复合并，任务已自动流转 · 全程 Teambition / GitLab 留痕</div>
+        </div>
       </div>
-      <div class="flow">
-        <div class="node"><div class="k">TQL</div><div class="v">圈选我名下缺陷</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">GROUP</div><div class="v">按改动面分组</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">WORKTREE</div><div class="v">多分支并行</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">MR</div><div class="v">每组单 commit 单 MR</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="k">MERGE</div><div class="v">合并自动流转</div></div>
-      </div>
+
       <p class="caption">
-        <span class="mono">guide_flow('batch-defect-fix')</span> 下发完整编排 · 场景库还有：测试计划联动 / Figma 设计稿转码 / commit 门禁
+        <span class="mono">guide_flow('batch-defect-fix')</span> 下发完整编排 · 场景库还有：测试计划联动 / Figma 设计稿转码 / commit 门禁 ·
+        会话为<a href="/docs/#scenes">合成示意</a>
       </p>
     </div>
   </section>
@@ -295,15 +316,33 @@ import Base from '../layouts/Base.astro'
   <!-- closing -->
   <section class="closing">
     <div class="wrap">
-      <h2>今晚，让它跑完一件研发杂活。</h2>
+      <h2>今晚，让它跑完一件研发的事。</h2>
       <p>一次安装，四个平台，agent 全链路。</p>
       <div class="cta-row">
         <span class="cmd">
           <span><span class="dollar">$</span> npx -y easywork-mcp</span>
           <button data-copy="npx -y easywork-mcp" data-copied="已复制 ✓">复制</button>
         </span>
-        <a class="btn-primary" href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">查看 npm 包</a>
+        <a class="btn-primary" href="/docs/">看文档教程</a>
       </div>
     </div>
   </section>
+
+  <style is:global>
+    /* 三步接入的次要链接 */
+    .step-more { margin: 10px 0 0; font-size: 13px; }
+    .step-more a { color: #0071e3; text-decoration: none; }
+    .step-more a:hover { text-decoration: underline; }
+
+    /* Claude Code 终端场景（orchestration 区） */
+    .term { max-width: 880px; margin: 0 auto; }
+    .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: #e8e8ea; }
+    .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #26272b; }
+    .t-prompt { color: #4cb782; margin-right: 8px; }
+    .t-line { color: #c9ccd1; }
+    .t-tool { color: #e8e8ea; background: rgba(94, 106, 210, 0.22); border-radius: 5px; padding: 1px 6px; margin-right: 2px; }
+    .t-ok { color: #4cb782; }
+    .t-sys { color: #8a8f98; margin-top: 8px; }
+    .t-done { color: #4cb782; margin-top: 8px; }
+  </style>
 </Base>

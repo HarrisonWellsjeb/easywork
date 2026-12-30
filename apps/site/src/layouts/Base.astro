@@ -15,12 +15,15 @@ const t = {
     traces: '追踪',
     setup: '接入',
     docs: '文档',
+    docsHref: '/docs/',
     cols: [
       {
         h: '产品',
         links: [
           ['接入指南', '#setup'],
           ['场景编排', '#orchestration'],
+          ['e2e 证据链追踪', '/e2e/'],
+          ['文档教程', '/docs/'],
           ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
         ],
       },
@@ -33,7 +36,7 @@ const t = {
         ],
       },
     ],
-    legal: '© 2026 easywork · 研发杂活，agent 全链路跑完',
+    legal: '© 2026 easywork · 研发协作，agent 全链路跑完',
     note: 'issue 面板为真实任务 OYUZ-2058 评论节选 · 看板卡片为合成示意',
   },
   en: {
@@ -41,12 +44,15 @@ const t = {
     traces: 'Traces',
     setup: 'Setup',
     docs: 'Docs',
+    docsHref: '/en/docs/',
     cols: [
       {
         h: 'Product',
         links: [
           ['Setup guide', '#setup'],
           ['Orchestrated scenes', '#orchestration'],
+          ['e2e evidence trace', '/en/e2e/'],
+          ['Docs & tutorial', '/en/docs/'],
           ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
         ],
       },
@@ -59,7 +65,7 @@ const t = {
         ],
       },
     ],
-    legal: '© 2026 easywork · R&D chores, finished end-to-end by your agent',
+    legal: '© 2026 easywork · Your R&D loop, finished end-to-end by your agent',
     note: 'Issue panel excerpts the real task OYUZ-2058 · kanban cards are illustrative',
   },
 }[lang]
@@ -84,13 +90,13 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
         <a class="brand" href={lang === 'zh' ? '/' : '/en/'}>easywork<span class="dot"></span></a>
         <div class="nav-links">
           <a href="#scenes">{t.scenes}</a>
-          <a href="/e2e/">{t.traces}</a>
+          <a href={lang === 'zh' ? '/e2e/' : '/en/e2e/'}>{t.traces}</a>
           <a href="#setup">{t.setup}</a>
-          <a href="https://www.npmjs.com/package/easywork-mcp" target="_blank" rel="noopener">{t.docs}</a>
+          <a href={t.docsHref}>{t.docs}</a>
         </div>
         <div class="nav-right">
           <span class="lang">{lang === 'zh' ? <b>中文</b> : <a href="/">中文</a>} ｜ {lang === 'en' ? <b>EN</b> : <a href="/en/">EN</a>}</span>
-          <a class="gh" href="https://github.com/yunqutech/easywork" target="_blank" rel="noopener">GitHub <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5l5-5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="gh" href="https://github.com/yunqutech/easywork">GitHub <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 7.5l5-5M3.5 2.5h4v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         </div>
       </div>
     </nav>
