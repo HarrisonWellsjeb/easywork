@@ -132,3 +132,47 @@ test('stop 后不再轮询', async () => {
   await wait(60)
   assert.equal(count, countAtStop)
 })
+
+test('reconcilePast：每轮 poll 后调用一次', async () => {
+  const state = createNotifyState(tmpFile())
+  let reconcileCalls = 0
+  const handle = startPollLoop({
+    state,
+    log: silentLog,
+    intervalMs: 1000,
+    runImmediately: true,
+    listOpenMergeRequests: async () => [{ projectId: '45', mrIid: 1077 }],
+    pollOne: async () => ({ action: 'skipped', notified: [], reason: '' }),
+    reconcilePast: async () => {
+      reconcileCalls++
+    },
+  })
+  await wait(50)
+  handle.stop()
+  assert.equal(reconcileCalls, 1)
+})
+
+test('reconcilePast 抛错：不影响本轮其它逻辑（下一轮照常）', async () => {
+  const state = createNotifyState(tmpFile())
+  let pollCalls = 0
+  let reconcileCalls = 0
+  const handle = startPollLoop({
+    state,
+    log: silentLog,
+    intervalMs: 30,
+    runImmediately: true,
+    listOpenMergeRequests: async () => [{ projectId: '45', mrIid: 1077 }],
+    pollOne: async () => {
+      pollCalls++
+      return { action: 'skipped', notified: [], reason: '' }
+    },
+    reconcilePast: async () => {
+      reconcileCalls++
+      throw new Error('reconcile boom')
+    },
+  })
+  await wait(80)
+  handle.stop()
+  assert.ok(pollCalls >= 2)
+  assert.ok(reconcileCalls >= 2)
+})

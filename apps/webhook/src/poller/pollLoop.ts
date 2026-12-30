@@ -8,6 +8,8 @@ export interface PollLoopDeps {
   log?: Logger
   listOpenMergeRequests: () => Promise<OpenMrRef[]>
   pollOne: (input: { projectId: string; mrIid: number }) => Promise<PollAction>
+  /** 每轮附加的漏单补偿（如无 webhook 的项目）：异常只记日志，不影响本轮其它逻辑 */
+  reconcilePast?: () => Promise<void>
   intervalMs?: number
   runImmediately?: boolean
 }
@@ -73,6 +75,16 @@ export const startPollLoop = (deps: PollLoopDeps): PollLoopHandle => {
     }
 
     log?.info?.('poll cycle done', { processed: openMrs.length, notified, failed, cleaned })
+
+    if (deps.reconcilePast) {
+      try {
+        await deps.reconcilePast()
+      } catch (err) {
+        log?.warn?.('poll reconcile failed', {
+          error: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
   }
 
   const schedule = (): void => {

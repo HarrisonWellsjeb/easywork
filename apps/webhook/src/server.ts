@@ -133,47 +133,60 @@ export const buildServer = (config: WebhookConfig, deps: ServerDeps = {}): Fasti
 }
 
 /**
- * 启动时漏单补偿：扫描回看窗口（默认 1h，可用 RECONCILE_WINDOW_MS 覆盖）内已合并但未处理的 MR，重放合并事件。
- * 用于 webhook 送达失败（服务崩溃/停机窗口）后的兜底；任何异常只记日志，不阻塞服务。
- * 窗口内命中的历史 MR 会因「已在目标状态」跳过（幂等）；窗口取小以免每次重启都全量重放。
+ * 漏单补偿：扫描回看窗口内已合并但未处理的 MR，重放合并事件。
+ * 用于 webhook 送达失败（服务崩溃/停机窗口）或无 webhook hook 的项目兜底。
+ * 窗口内命中的历史 MR 会因「已在目标状态」跳过（幂等）；默认 1h，可用 RECONCILE_WINDOW_MS 覆盖。
  * @param config 服务配置
  * @param log 日志器
+ * @param opts.windowMs 显式回看窗口（毫秒），缺省读 env 或默认窗口
  */
+export const runReconcile = async (
+  config: WebhookConfig,
+  log: Logger,
+  opts: { windowMs?: number } = {},
+): Promise<void> => {
+  const envWindow = Number(process.env.RECONCILE_WINDOW_MS)
+  const windowMs =
+    opts.windowMs ?? (Number.isFinite(envWindow) && envWindow > 0 ? envWindow : undefined)
+  const tb = teambition as TeambitionApi
+  const store = createProcessedStore(config.processedFile)
+  await reconcileMissedMerges(
+    {
+      listMerged: createListMerged({ getGitLabConfig }),
+      hasProcessed: (key) => store.has(key),
+      markProcessed: (key, data) => store.mark(key, data),
+      processMerge: async (mr) => {
+        const tbIds = parseTeambitionIds(mr.title)
+        const mrLink = mr.webUrl ? `[MR!${mr.mrIid}](${mr.webUrl})` : ''
+        const note = mr.mrIid ? `[MR!${mr.mrIid}]已合并，任务自动流转` : config.tfsUpdateNote
+        return handleMerge(tbIds, {
+          teambition: tb,
+          statusNames: config.statusNames,
+          statusNamesByProject: config.statusNamesByProject,
+          tfsUpdateNote: note,
+          mrLink,
+          log,
+          listOpenMrs: (tbId: string) => listOpenMrsByTeambitionId(tbId, { getGitLabConfig }),
+        })
+      },
+      log,
+    },
+    { windowMs },
+  )
+}
+
 const reconcileOnStartup = async (config: WebhookConfig, log: Logger): Promise<void> => {
   try {
-    const envWindow = Number(process.env.RECONCILE_WINDOW_MS)
-    const windowMs = Number.isFinite(envWindow) && envWindow > 0 ? envWindow : undefined
-    const tb = teambition as TeambitionApi
-    const store = createProcessedStore(config.processedFile)
-    await reconcileMissedMerges(
-      {
-        listMerged: createListMerged({ getGitLabConfig }),
-        hasProcessed: (key) => store.has(key),
-        markProcessed: (key, data) => store.mark(key, data),
-        processMerge: async (mr) => {
-          const tbIds = parseTeambitionIds(mr.title)
-          const mrLink = mr.webUrl ? `[MR!${mr.mrIid}](${mr.webUrl})` : ''
-          const note = mr.mrIid ? `[MR!${mr.mrIid}]已合并，任务自动流转` : config.tfsUpdateNote
-          return handleMerge(tbIds, {
-            teambition: tb,
-            statusNames: config.statusNames,
-            statusNamesByProject: config.statusNamesByProject,
-            tfsUpdateNote: note,
-            mrLink,
-            log,
-            listOpenMrs: (tbId: string) => listOpenMrsByTeambitionId(tbId, { getGitLabConfig }),
-          })
-        },
-        log,
-      },
-      { windowMs },
-    )
+    await runReconcile(config, log)
   } catch (err) {
     log.warn('reconcile: startup failed', {
       error: err instanceof Error ? err.message : String(err),
     })
   }
 }
+
+/** 每轮 poller 的漏单回看窗口（近 15 分钟），避免重复扫全量历史。 */
+const POLL_RECONCILE_WINDOW_MS = 15 * 60 * 1000
 
 const start = async (): Promise<void> => {
   const config = loadConfig()
@@ -204,6 +217,8 @@ const start = async (): Promise<void> => {
           getMergeRequestDetail,
           getMergeRequestDiscussions,
         }),
+      // 每轮顺带回看近 15 分钟已合并但未处理的 MR：兜住无 webhook hook 的项目 + 送达失败窗口
+      reconcilePast: () => runReconcile(config, log, { windowMs: POLL_RECONCILE_WINDOW_MS }),
       intervalMs: config.pollerIntervalMs,
       log,
     })
