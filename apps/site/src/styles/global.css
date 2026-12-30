@@ -409,13 +409,14 @@ a:focus-visible,
   position: relative;
 }
 
+/* 与 CodeBlock 终端窗同一工艺：恒深色窗 + macOS 彩点 + sans 标题 + Apple 产品影（radius 14 与 .cb-term 一致） */
 .panel {
   background: var(--panel);
-  border: 1px solid var(--panel-line);
-  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
   box-shadow:
-    var(--panel-shadow),
-    0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+    3px 5px 30px rgba(0, 0, 0, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.12);
   overflow: hidden;
   text-align: left;
 }
@@ -424,27 +425,43 @@ a:focus-visible,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--panel-line);
-  background: var(--panel-2);
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .panel-bar .dots {
   display: flex;
-  gap: 7px;
+  gap: 8px;
+  flex: none;
 }
 
 .panel-bar .dots i {
-  width: 11px;
-  height: 11px;
+  display: block;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  background: #3a3b3f;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+
+.panel-bar .dots i:nth-child(1) {
+  background: #ff5f57;
+}
+
+.panel-bar .dots i:nth-child(2) {
+  background: #febc2e;
+}
+
+.panel-bar .dots i:nth-child(3) {
+  background: #28c840;
 }
 
 .panel-bar .title {
-  font-family: var(--font-mono);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   font-size: 12.5px;
-  color: var(--panel-mut);
+  font-weight: 600;
+  color: #b0b0b5;
+  letter-spacing: -0.05px;
   margin-inline: auto;
 }
 
