@@ -145,7 +145,7 @@ import CodeBlock from '../components/CodeBlock.astro'
         <div class="step">
           <h3>全局安装</h3>
           <p>Node ≥ 20，升级锁版本。</p>
-          <CodeBlock terminal variant="dark" title="Terminal" code={'$ npm i -g easywork-mcp\n✓ added 1 package in 2s'} copied="已复制 ✓" />
+          <CodeBlock terminal title="Terminal" code={'$ npm i -g easywork-mcp\n✓ added 1 package in 2s'} copied="已复制 ✓" />
           <p class="step-more"><a href="/docs/#install">npx 免安装试用与 sandbox 限制 →</a></p>
         </div>
         <div class="step">
@@ -153,7 +153,6 @@ import CodeBlock from '../components/CodeBlock.astro'
           <p>用宿主标准 CLI，bin 绝对路径写进宿主配置。</p>
           <CodeBlock
             terminal
-            variant="dark"
             title="Claude Code"
             code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="已复制 ✓"
@@ -163,7 +162,7 @@ import CodeBlock from '../components/CodeBlock.astro'
         <div class="step">
           <h3>让 agent 登录</h3>
           <p>agent 调 login 工具，浏览器授权，token 自动刷新。</p>
-          <CodeBlock terminal variant="dark" title="agent" code={'$ agent 调用 tb_login\n✓ 登录成功 · gitlab / figma / dingtalk 同理'} copied="已复制 ✓" />
+          <CodeBlock terminal title="agent" code={'$ agent 调用 tb_login\n✓ 登录成功 · gitlab / figma / dingtalk 同理'} copied="已复制 ✓" />
           <p class="step-more"><a href="/docs/#login">各平台登录详情 →</a></p>
         </div>
       </div>

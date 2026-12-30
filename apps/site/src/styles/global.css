@@ -25,6 +25,7 @@
   --cb-ink: #1d1d1f;
   --cb-line: rgba(0, 0, 0, 0.12);
   --cb-ok: #167a4a;
+  --cb-bar-bg: #f5f5f7;
 
   --panel: #08090a;
   --panel-2: #131316;
@@ -68,6 +69,7 @@ html[data-theme='dark'] {
   --cb-ink: #e8e8ea;
   --cb-line: rgba(255, 255, 255, 0.1);
   --cb-ok: #4cb782;
+  --cb-bar-bg: rgba(255, 255, 255, 0.03);
 
   --panel: #131316;
   --panel-2: #1b1c20;

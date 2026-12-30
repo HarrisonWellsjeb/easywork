@@ -100,6 +100,13 @@ const copyText = code
 
   /* dark：暗面板展示物内部 */
   .cb-dark { background: #08090a; border: 1px solid rgba(255, 255, 255, 0.04); }
+  /* 浅色终端窗（cb-auto 随主题）：Terminal「Basic」profile——白窗 + 浅灰标题栏 + ink 标题，三点保持彩色；dark 主题下窗底随暗面板 */
+  .cb-term.cb-auto { background: var(--card); }
+  .cb-term.cb-auto .cb-titlebar { border-bottom: 1px solid var(--cb-line); background: var(--cb-bar-bg); }
+  .cb-term.cb-auto .cb-window-title { color: var(--ink); }
+  .cb-term.cb-auto .cb-copy { color: var(--ink-2); border: 0; }
+  .cb-term.cb-auto .cb-copy:hover { color: var(--ink); background: rgba(0, 0, 0, 0.05); }
+  .cb-term.cb-auto .cb-pre { padding: 13px 18px 15px; font-size: 13px; line-height: 1.6; }
   .cb-dark .cb-bar { border-bottom: 1px solid #26272b; }
   .cb-term.cb-dark { border-radius: 14px; }
   .cb-term.cb-dark .cb-titlebar { border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
