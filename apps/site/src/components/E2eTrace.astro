@@ -213,6 +213,8 @@ const otherLabel = lang === 'zh' ? 'EN' : '中文'
   .uploader { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; display: inline-block; }
   .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; background: var(--bg-alt); color: var(--ink-2); font-size: 10px; font-weight: 600; line-height: 1; }
+  /* hidden 属性会被上面的 display 覆盖（UA 的 display:none 优先级低），显式兜底 */
+  .avatar-fallback[hidden] { display: none; }
 </style>
 
 <script is:inline define:vars={{ consoleUrl, t }}>
