@@ -325,11 +325,15 @@ import CodeBlock from '../../components/CodeBlock.astro'
 
   <style is:global>
     .term { max-width: 880px; margin: 0 auto; }
+    /* 会话是单列叙事流：覆盖 .panel-body 的 issue 双列 grid（否则子元素按行流动、叙事顺序被打散） */
+    .term .panel-body { display: block; }
     .term-body { padding: 16px 18px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.9; color: var(--panel-ink); }
     .t-user { font-size: 13.5px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-line); }
     .t-prompt { color: #4cb782; margin-right: 8px; }
     .t-line { color: var(--panel-ink-2); }
     .t-tool { color: var(--panel-ink); background: rgba(94, 106, 210, 0.22); border-radius: 5px; padding: 1px 6px; margin-right: 2px; }
+    /* 浅窗（light 主题面板转浅）：紫加深、底透明度降，保工具 chip 可读 */
+    html[data-theme='light'] .t-tool { color: #4f52b2; background: rgba(94, 106, 210, 0.13); }
     .t-ok { color: #4cb782; }
     .t-sys { color: var(--panel-mut); margin-top: 8px; }
     .t-done { color: #4cb782; margin-top: 8px; }

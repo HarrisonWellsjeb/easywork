@@ -426,8 +426,8 @@ a:focus-visible,
   align-items: center;
   gap: 10px;
   padding: 11px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--panel-line);
+  background: var(--panel-2);
 }
 
 .panel-bar .dots {
@@ -460,7 +460,7 @@ a:focus-visible,
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
   font-size: 12.5px;
   font-weight: 600;
-  color: #b0b0b5;
+  color: var(--panel-mut);
   letter-spacing: -0.05px;
   margin-inline: auto;
 }
@@ -581,7 +581,7 @@ a:focus-visible,
   margin-top: 5px;
   font-size: 13px;
   line-height: 1.65;
-  color: #c9ccd1;
+  color: var(--panel-ink-2);
 }
 
 .tl-body code,
@@ -751,6 +751,20 @@ a:focus-visible,
 
 .step-more.alt-hosts a:hover {
   color: var(--accent);
+}
+
+/* light 主题：窗口/暗面板转浅——panel 变量组在窗口作用域内反转，内部全部 var(--panel*) 引用自动跟随；
+   dark 主题维持既有深色面板（:root 原值）。彩色三点 / sans 标题 / 产品影两主题共用 */
+html[data-theme='light'] .panel,
+html[data-theme='light'] .board,
+html[data-theme='light'] .db {
+  --panel: var(--card);
+  --panel-2: var(--bg-alt);
+  --panel-3: rgba(0, 0, 0, 0.05);
+  --panel-line: var(--hairline);
+  --panel-ink: var(--ink);
+  --panel-ink-2: var(--ink-2);
+  --panel-mut: var(--ink-3);
 }
 
 /* ---------- board + database ---------- */
