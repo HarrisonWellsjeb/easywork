@@ -39,6 +39,17 @@ tmp/
 # 本地散落的设计稿 dump(不入库)
 figma-*.json
 
+# impeccable skill 本体(第三方,2.4MB,每台机器 npx skills add pbakaus/impeccable@impeccable 重装,不入库;
+# 注意其沉淀工件必须入库:DESIGN.md/PRODUCT.md/.impeccable/design.json 含 world id 与 seededFrom 溯源)
+.agents/
+.claude/skills/
+
+# impeccable 过程工件(截图/diff/评审/决策图/构建状态,可派生,不入库)
+.impeccable/build/
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/critique/
+
 # misc
 *.log
 .DS_Store
