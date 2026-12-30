@@ -146,13 +146,15 @@ import CodeBlock from '../../components/CodeBlock.astro'
         <div class="step">
           <h3>Install globally</h3>
           <p>Node ≥ 20; upgrades pinned.</p>
-          <CodeBlock code={'$ npm i -g easywork-mcp'} copied="Copied ✓" />
+          <CodeBlock terminal title="Terminal" code={'$ npm i -g easywork-mcp'} copied="Copied ✓" />
           <p class="step-more"><a href="/en/docs/#install">npx quick try &amp; sandbox limits →</a></p>
         </div>
         <div class="step">
           <h3>Register with your host</h3>
           <p>Standard CLI, absolute binary path.</p>
           <CodeBlock
+            terminal
+            title="Claude Code"
             code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=<broker> \\\n    -- "$(which easywork-mcp)"'}
             copied="Copied ✓"
           />
@@ -160,8 +162,8 @@ import CodeBlock from '../../components/CodeBlock.astro'
         </div>
         <div class="step">
           <h3>Let the agent sign in</h3>
-          <p>Agent calls a login tool; browser OAuth, token saved and refreshed.</p>
-          <CodeBlock code={'$ agent calls tb_login\n✓ Signed in · gitlab / figma / dingtalk likewise'} copied="Copied ✓" />
+          <p>Agent calls a login tool; OAuth, token auto-refreshed.</p>
+          <CodeBlock terminal title="agent" code={'$ agent calls tb_login\n✓ Signed in · gitlab / figma / dingtalk likewise'} copied="Copied ✓" />
           <p class="step-more"><a href="/en/docs/#login">Per-platform sign-in details →</a></p>
         </div>
       </div>

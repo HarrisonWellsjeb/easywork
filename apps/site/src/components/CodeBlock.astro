@@ -13,11 +13,13 @@ interface Props {
   copied?: string
   /** 面板标题（可选） */
   title?: string
+  /** macOS 终端窗口样式：红黄绿三点标题栏（title 作窗口标题居中），内容区仍随 variant 配色 */
+  terminal?: boolean
   /** auto = 跟随站点主题（默认，data-theme 变量驱动）；dark = 固定深色（暗面板展示物内部） */
   variant?: 'auto' | 'dark'
 }
 
-const { code, copied = '已复制 ✓', title, variant = 'auto' } = Astro.props
+const { code, copied = '已复制 ✓', title, variant = 'auto', terminal = false } = Astro.props
 
 const lines = code.split('\n').map((line) => {
   const t = line.trimStart()
@@ -35,19 +37,24 @@ const copyText = code
   .trim()
 ---
 
-<div class:list={['cb', `cb-${variant}`]}>
+<div class:list={['cb', `cb-${variant}`, { 'cb-term': terminal }]}>
   {
-    title && (
+    terminal ? (
+      <div class="cb-titlebar">
+        <span class="cb-dots" aria-hidden="true"><i class="cb-dot-r" /><i class="cb-dot-y" /><i class="cb-dot-g" /></span>
+        <span class="cb-window-title">{title}</span>
+        <button class="cb-copy" data-copy={copyText} data-copied={copied}>
+          复制
+        </button>
+      </div>
+    ) : title ? (
       <div class="cb-bar">
         <span class="cb-title">{title}</span>
         <button class="cb-copy" data-copy={copyText} data-copied={copied}>
           复制
         </button>
       </div>
-    )
-  }
-  {
-    !title && (
+    ) : (
       <button class="cb-copy cb-float" data-copy={copyText} data-copied={copied}>
         复制
       </button>
@@ -59,6 +66,18 @@ const copyText = code
 <style is:global>
   /* 共性：结构 + 复制按钮（配色随 variant） */
   .cb { position: relative; border-radius: 12px; overflow: hidden; }
+
+  /* macOS 终端窗口：红黄绿三点 + 居中窗口标题 + ghost 复制；栏底与内容区一档亮度差造窗口层次 */
+  .cb-titlebar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--cb-line); background: var(--cb-bar-bg); }
+  .cb-dots { display: flex; gap: 7px; flex: none; }
+  .cb-dots i { display: block; width: 11px; height: 11px; border-radius: 50%; }
+  .cb-dot-r { background: #ff5f57; }
+  .cb-dot-y { background: #febc2e; }
+  .cb-dot-g { background: #28c840; }
+  .cb-window-title { flex: 1; text-align: center; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cb-term .cb-pre { padding-right: 16px; }
+  /* 复制按钮在 titlebar 右侧占位与三点近对称，保窗口标题视觉居中 */
+  .cb-titlebar .cb-copy { min-width: 47px; text-align: center; }
   .cb-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; }
   .cb-title { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; }
   .cb-copy { font-size: 11.5px; background: transparent; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
