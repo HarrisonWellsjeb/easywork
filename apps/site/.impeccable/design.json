@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T22:05:00+08:00",
+  "title": "Design System: easywork site",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Action Blue",
+        "canonical": "#0071e3",
+        "tonalRamp": [
+          "#0a2540",
+          "#0a4a8f",
+          "#0060c4",
+          "#0071e3",
+          "#2a8df0",
+          "#63acf6",
+          "#a5cbf9",
+          "#e3f0fd"
+        ]
+      },
+      "secondary": {
+        "role": "secondary",
+        "displayName": "Ops Indigo",
+        "canonical": "#5e6ad2",
+        "tonalRamp": [
+          "#1e2247",
+          "#2f3579",
+          "#454da3",
+          "#5e6ad2",
+          "#7b85e0",
+          "#9ba3ea",
+          "#bcc1f3",
+          "#e6e8fb"
+        ]
+      },
+      "status-done": {
+        "role": "semantic",
+        "displayName": "Done Green",
+        "canonical": "#4cb782",
+        "tonalRamp": [
+          "#14532d",
+          "#1d6b3c",
+          "#2b8a50",
+          "#4cb782",
+          "#6fc99c",
+          "#93dba6",
+          "#b7e9c6",
+          "#e3f7ec"
+        ]
+      },
+      "status-progress": {
+        "role": "semantic",
+        "displayName": "Progress Amber",
+        "canonical": "#f2994a",
+        "tonalRamp": [
+          "#5c3109",
+          "#7d440e",
+          "#a35c18",
+          "#f2994a",
+          "#f5ad6d",
+          "#f8c291",
+          "#fbd7b5",
+          "#fdf0e0"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Danger Red",
+        "canonical": "#e5484d",
+        "tonalRamp": [
+          "#4d0f11",
+          "#6b161a",
+          "#932025",
+          "#e5484d",
+          "#ec6f73",
+          "#f3989b",
+          "#f9c2c4",
+          "#fdeced"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1d1d1f",
+        "tonalRamp": [
+          "#000000",
+          "#1d1d1f",
+          "#333336",
+          "#515154",
+          "#6e6e73",
+          "#86868b",
+          "#a1a1a6",
+          "#e8e8ed"
+        ]
+      },
+      "bg-alt": {
+        "role": "neutral",
+        "displayName": "Paper Alt",
+        "canonical": "#f5f5f7",
+        "tonalRamp": [
+          "#3c3c43",
+          "#57575e",
+          "#77777e",
+          "#9d9da3",
+          "#bdbdc2",
+          "#d6d6da",
+          "#e8e8ec",
+          "#f5f5f7"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Black",
+        "canonical": "#08090a",
+        "tonalRamp": [
+          "#000000",
+          "#08090a",
+          "#131316",
+          "#1c1d21",
+          "#26272b",
+          "#3a3b3f",
+          "#8a8f98",
+          "#e8e8ea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero 一句论点；em 强调词为实色 Action Blue，不用渐变。"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "正文与节副文；暗面板内降至 13px/1.65。"
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "机器事实：任务号/时间戳/命令/分支/锚点/统计。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "panel-float",
+        "value": "0 30px 80px -20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.02)",
+        "purpose": "暗色 issue 面板整体浮起。"
+      },
+      {
+        "name": "card-quiet",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.04)",
+        "purpose": "白卡（database 表/引用气泡）微影。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "rise",
+        "value": "0.45s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "purpose": "入场唯一动效（eyebrow/标题/副文级），prefers-reduced-motion 关停；主动作永不参与。"
+      },
+      {
+        "name": "cursor-blink",
+        "value": "1.2s steps(1) infinite",
+        "purpose": "自然语言引用条光标；reduced-motion 关停。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "1024px"
+      },
+      {
+        "name": "sm",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "胶囊主按钮，蓝色只属于动作；hover 亮一档，焦点环 2px。",
+      "html": "<button class=\"ds-btn-primary\">开始接入</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; background: #0071e3; color: #fff; font: 500 16px/1 -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; padding: 12px 26px; border: none; border-radius: 980px; cursor: pointer; transition: background 0.18s ease; } .ds-btn-primary:hover { background: #0077ed; } .ds-btn-primary:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; } .ds-btn-primary:active { transform: translateY(0.5px); }"
+    },
+    {
+      "name": "Command Chip",
+      "kind": "custom",
+      "refersTo": "command-chip",
+      "description": "mono 命令条 + 复制小按钮；机器事实的容器。",
+      "html": "<span class=\"ds-cmd\"><span class=\"ds-cmd-line\"><span class=\"ds-dollar\">$</span> npx -y easywork-mcp</span><button class=\"ds-copy\">复制</button></span>",
+      "css": ".ds-cmd { display: inline-flex; align-items: center; gap: 12px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 13.5px; color: #1d1d1f; background: #f5f5f7; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; padding: 11px 12px 11px 16px; } .ds-cmd .ds-dollar { color: #86868b; } .ds-copy { all: unset; cursor: pointer; font: 400 12px -apple-system, sans-serif; color: #6e6e73; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 7px; padding: 4px 10px; background: #fff; } .ds-copy:hover { color: #1d1d1f; border-color: rgba(0, 0, 0, 0.2); } .ds-copy:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "胶囊元信息（平台/宿主名），白底 hairline。",
+      "html": "<span class=\"ds-chip\"><b>Teambition</b></span> <span class=\"ds-chip\">接进 <b>Claude Code</b></span>",
+      "css": ".ds-chip { display: inline-block; font-size: 12.5px; color: #6e6e73; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 980px; padding: 5px 13px; background: #fff; } .ds-chip b { color: #1d1d1f; font-weight: 560; }"
+    },
+    {
+      "name": "Status Pill Done",
+      "kind": "chip",
+      "refersTo": "status-pill-done",
+      "description": "暗面板内状态徽章：色点 + 12% 同色底。",
+      "html": "<span class=\"ds-status-done\">已流转</span>",
+      "css": ".ds-status-done { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #4cb782; background: rgba(76, 183, 130, 0.12); border-radius: 6px; padding: 3px 9px; } .ds-status-done::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #4cb782; }"
+    },
+    {
+      "name": "Code Block",
+      "kind": "custom",
+      "refersTo": "code-block",
+      "description": "终端命令/输出，暗面板同材质；注释灰、成功绿。",
+      "html": "<div class=\"ds-codeblock\"><span class=\"ds-c\"># Claude Code</span><br>$ claude mcp add easywork-mcp \\<br><span class=\"ds-g\">✓</span> tb_login</div>",
+      "css": ".ds-codeblock { background: #08090a; border: 1px solid #26272b; border-radius: 12px; padding: 13px 16px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; color: #e8e8ea; white-space: nowrap; overflow-x: auto; } .ds-codeblock .ds-c { color: #8a8f98; } .ds-codeblock .ds-g { color: #4cb782; }"
+    },
+    {
+      "name": "Database Table",
+      "kind": "card",
+      "refersTo": "chip",
+      "description": "Notion 式白卡工具库：表名+计数、灰表头、hairline 行、域彩点。",
+      "html": "<div class=\"ds-db\"><div class=\"ds-db-head\"><span class=\"ds-db-name\">工具库 · All tools</span><span class=\"ds-db-count\">43 个原子工具</span></div><table><thead><tr><th>域</th><th>代表工具</th></tr></thead><tbody><tr><td><span class=\"ds-dom\"><i style=\"background:#5e6ad2\"></i>teambition</span></td><td><code>tb_query_tasks</code></td></tr></tbody></table></div>",
+      "css": ".ds-db { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 20px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); font-family: -apple-system, 'PingFang SC', sans-serif; } .ds-db-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); } .ds-db-name { font-weight: 600; font-size: 14.5px; color: #1d1d1f; } .ds-db-count { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #86868b; } .ds-db table { width: 100%; border-collapse: collapse; font-size: 13px; } .ds-db th { text-align: left; font-weight: 500; color: #86868b; font-size: 12px; padding: 9px 18px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); } .ds-db td { padding: 11px 18px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); color: #1d1d1f; } .ds-db tr:last-child td { border-bottom: none; } .ds-dom { display: inline-flex; align-items: center; gap: 8px; font-weight: 560; } .ds-dom i { width: 9px; height: 9px; border-radius: 3px; } .ds-db code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; background: #f5f5f7; border-radius: 5px; padding: 1px 6px; }"
+    },
+    {
+      "name": "Issue Panel (signature)",
+      "kind": "card",
+      "refersTo": "status-pill-done",
+      "description": "Linear 式暗色工单：mono 任务号+状态胶囊、竖轴时间线、字段栏——信息密度即可信度。",
+      "html": "<div class=\"ds-issue\"><div class=\"ds-issue-id\"><span class=\"ds-id\">OYUZ-2058</span><span class=\"ds-status-done\">已流转</span></div><div class=\"ds-issue-title\">PolarDB-X 执行计划审核规则在真实实例上不命中</div><div class=\"ds-field\"><span>评审人</span><b>刘成龙</b></div></div>",
+      "css": ".ds-issue { background: #08090a; border: 1px solid #26272b; border-radius: 20px; padding: 24px 26px; max-width: 420px; font-family: -apple-system, 'PingFang SC', sans-serif; } .ds-issue-id { display: inline-flex; align-items: center; gap: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: #8a8f98; } .ds-id { letter-spacing: 0.02em; } .ds-issue-title { margin: 10px 0 18px; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; color: #e8e8ea; } .ds-field { display: flex; justify-content: space-between; font-size: 12.5px; color: #8a8f98; padding: 6px 0; border-bottom: 1px solid #26272b; } .ds-field b { color: #e8e8ea; font-weight: 500; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "安静的指挥台",
+    "overview": "页面是一间安静的指挥台：Apple 式亮色壳负责呼吸感与高级感——留白承担层级、字阶承担语气、hairline 承担秩序；壳内嵌一间 Linear/Notion 式的操作间——暗色 issue 面板、状态圈、mono 元数据、白底 database 表格。管理语言不是装饰，它就是页面本体：访客在读一条真实缺陷任务的一生时，\"被管理\"的感觉自己长出来。声音只有两个词：克制与可信。任何让页面显得\"营销\"、\"玩具\"或\"文档堆\"的处理都是走错方向。",
+    "keyCharacteristics": [
+      "双地面：亮壳（#ffffff / #f5f5f7 分节）+ 暗面板（#08090a 系），面板永暗、壳永亮",
+      "mono 只用于机器事实：任务号、时间戳、命令、分支名、锚点",
+      "证据密度是资产：OYUZ-2058 面板的信息密度不许为\"整洁\"稀释",
+      "动效克制：一次 0.45s 入场（reduced-motion 全关），主按钮永远不参与动画"
+    ],
+    "rules": [
+      {
+        "name": "双地面规则",
+        "body": "壳永远亮、面板永远暗；一块暗面板内不再出现亮色地面，亮壳内不再整块发黑——层次靠切换地面完成，不靠阴影堆叠。",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do 用 mono 承载一切机器事实：任务号、时间戳、分支、命令（ui-monospace 系，11–13.5px）。",
+      "Do 让暗面板保持证据密度：真实表格、真实评论节选、字段栏齐全——它就是页面的可信度来源。",
+      "Do 真实数字配来源标注（真实任务号/节选），合成示意数据必须就近标注\"合成示意/illustrative\"。",
+      "Do 分节用地面切换（#ffffff ↔ #f5f5f7），节内节奏 88px。"
+    ],
+    "donts": [
+      "Don't 用渐变文字、光晕、发光边框——headline 一律实色，强调只用实色 Action Blue em。",
+      "Don't 用 Unicode 字形当图标（▤ ↗ ✦ 等）——一律 authored inline SVG（currentColor，1.1–1.2 stroke）。",
+      "Don't 给主动作加动画或让其离开首屏；入场动效只给 eyebrow/标题/副文一级，且 prefers-reduced-motion 全关。",
+      "Don't 营销腔（空话/假数字/滚动堆料）、玩具感（游戏化/可爱插画）、文档腔（全是字没有第一眼论点）。",
+      "Don't 在暗面板内用亮色地面，或在亮壳内整块发黑——层次靠双地面切换（见双地面规则）。"
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "9c31179eb10e8bb7bff2d44786f622a8e3527c04a34b42ce021860ad4e870a63"
+  }
+}
