@@ -8,16 +8,14 @@ import CodeBlock from '../../../components/CodeBlock.astro'
   desc="Full easywork-mcp tutorial: install, register with four hosts, platform sign-in, all 44 atomic tools, scene orchestration, e2e evidence upload, env reference."
   lang="en"
 >
-  <section class="hero-lite">
+  <header class="docs-head">
     <div class="wrap">
-      <h1 class="rise">Docs &amp; tutorial</h1>
-      <p class="sub rise d1">
-        From install to a working loop: one required broker address, OAuth sign-in, shared tokens that refresh themselves.
-      </p>
+      <h1>Docs &amp; tutorial</h1>
+      <p class="lede">From install to a working loop: one required broker address, OAuth sign-in, shared tokens that refresh themselves.</p>
     </div>
-  </section>
+  </header>
 
-  <section class="section" id="docs-body">
+  <div class="docs-body">
     <div class="wrap docs-grid">
       <nav class="docs-toc" aria-label="Sections">
         <a href="#intro">What it is</a>
@@ -293,32 +291,35 @@ import CodeBlock from '../../../components/CodeBlock.astro'
         </p>
       </div>
     </div>
-  </section>
+  </div>
 
   <style is:global>
-    .hero-lite { padding: 120px 0 24px; }
-    .hero-lite h1 { font-size: clamp(32px, 4.6vw, 52px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; margin: 0; }
+    /* Content page (Read mode): light long-form typography, compact hierarchy, readable light code blocks */
+    .docs-head { padding: 72px 0 8px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+    .docs-head h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 10px; }
+    .docs-head .lede { font-size: 15.5px; color: #6e6e73; line-height: 1.7; margin: 0 0 20px; }
 
-    .docs-grid { display: grid; grid-template-columns: 180px 1fr; gap: 48px; align-items: start; }
+    .docs-body { padding: 32px 0 96px; }
+    .docs-grid { display: grid; grid-template-columns: 172px 1fr; gap: 44px; align-items: start; }
     @media (max-width: 860px) { .docs-grid { grid-template-columns: 1fr; } .docs-toc { position: static; } }
-    .docs-toc { position: sticky; top: 76px; display: grid; gap: 2px; }
-    .docs-toc a { font-size: 13.5px; color: #6e6e73; text-decoration: none; padding: 5px 10px; border-radius: 6px; }
+    .docs-toc { position: sticky; top: 76px; display: grid; gap: 1px; }
+    .docs-toc a { font-size: 13px; color: #6e6e73; text-decoration: none; padding: 4px 10px; border-radius: 6px; }
     .docs-toc a:hover { color: #1d1d1f; background: #f5f5f7; }
 
-    .docs-main { max-width: 760px; min-width: 0; }
-    .docs-main h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 48px 0 14px; scroll-margin-top: 76px; }
-    .docs-main h2:first-child { margin-top: 8px; }
-    .docs-main h3 { font-size: 17px; font-weight: 650; margin: 26px 0 10px; }
-    .docs-main p { font-size: 15px; line-height: 1.75; color: #1d1d1f; margin: 10px 0; }
-    .docs-main ul { font-size: 15px; line-height: 1.75; color: #1d1d1f; padding-left: 20px; margin: 10px 0; }
-    .docs-main code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.88em; background: #f5f5f7; border-radius: 5px; padding: 1px 6px; }
+    .docs-main { max-width: 720px; min-width: 0; }
+    .docs-main h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 8px; scroll-margin-top: 76px; }
+    .docs-main h2:first-child { margin-top: 0; padding-top: 0; }
+    .docs-main h3 { font-size: 15.5px; font-weight: 650; margin: 22px 0 8px; }
+    .docs-main p { font-size: 14.5px; line-height: 1.8; color: #1d1d1f; margin: 8px 0; }
+    .docs-main ul { font-size: 14.5px; line-height: 1.8; color: #1d1d1f; padding-left: 18px; margin: 8px 0; }
+    .docs-main p code, .docs-main li code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.86em; background: #f5f5f7; border-radius: 5px; padding: 1px 6px; }
     .docs-main .cb { margin: 12px 0; }
     .docs-main a { color: #0071e3; text-decoration: none; }
     .docs-main a:hover { text-decoration: underline; }
-    .docs-main .caption { text-align: left; padding: 24px 0 0; }
+    .docs-main .caption { text-align: left; padding: 28px 0 0; }
 
-    .docs-main .db { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; overflow: hidden; margin: 14px 0; }
-    .docs-main .db table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .docs-main .db { background: #fff; border: 1px solid rgba(0, 0, 0, 0.08); border-radius: 12px; overflow: hidden; margin: 12px 0; }
+    .docs-main .db table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     .docs-main .db th { text-align: left; font-weight: 500; color: #86868b; font-size: 12px; padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); white-space: nowrap; }
     .docs-main .db td { padding: 10px 14px; border-bottom: 1px solid rgba(0, 0, 0, 0.06); vertical-align: top; }
     .docs-main .db tr:last-child td { border-bottom: none; }

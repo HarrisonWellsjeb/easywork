@@ -1,18 +1,23 @@
 ---
 /**
- * 代码块：深底终端材质 + 轻语法着色（注释灰 / 成功行绿）+ 右上复制按钮。
- * 复制按钮复用 Base.astro 的 [data-copy] 事件委托（点击变 ✓ 后还原）。
+ * 代码块：轻语法着色（注释灰 / 成功行绿）+ 复制按钮（复用 Base 的 [data-copy] 委托）。
+ * variant 按物理场景选（craft floor：Light or dark picked by the physical use scene）：
+ *  - light（默认）：内容页 / 亮色壳中的操作指引与文档——浅灰底、ink 字，可读性第一；
+ *  - dark：暗面板展示物内部（终端模拟、issue 面板），属双地面规则的「面板」。
  * code 由自家页面静态传入（非用户输入），行级 class 由组件生成。
+ * pre>code 显式 reset，避免宿主页面的 inline-code 样式（浅底 + padding）污染代码块。
  */
 interface Props {
   code: string
   /** 复制按钮的成功反馈文案（随页面语言） */
   copied?: string
-  /** 面板标题（可选，如 "claude code"） */
+  /** 面板标题（可选） */
   title?: string
+  /** light = 内容页浅色（默认）；dark = 暗面板内部 */
+  variant?: 'light' | 'dark'
 }
 
-const { code, copied = '已复制 ✓', title } = Astro.props
+const { code, copied = '已复制 ✓', title, variant = 'light' } = Astro.props
 
 const lines = code.split('\n').map((line) => {
   const t = line.trimStart()
@@ -30,7 +35,7 @@ const copyText = code
   .trim()
 ---
 
-<div class="cb">
+<div class:list={['cb', `cb-${variant}`]}>
   {
     title && (
       <div class="cb-bar">
@@ -52,15 +57,35 @@ const copyText = code
 </div>
 
 <style is:global>
-  .cb { position: relative; background: #08090a; border: 1px solid rgba(255, 255, 255, 0.04); border-radius: 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); }
-  .cb-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #26272b; }
-  .cb-title { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; color: #8a8f98; }
-  .cb-copy { font-size: 11.5px; color: #8a8f98; background: transparent; border: 1px solid #26272b; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
-  .cb-copy:hover { color: #e8e8ea; border-color: #3a3b40; }
+  /* 共性：结构 + 复制按钮（配色随 variant） */
+  .cb { position: relative; border-radius: 12px; overflow: hidden; }
+  .cb-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; }
+  .cb-title { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; }
+  .cb-copy { font-size: 11.5px; background: transparent; border-radius: 6px; padding: 2px 9px; cursor: pointer; }
+  .cb-copy:hover { color: #1d1d1f; }
   .cb-copy:focus-visible { outline: 2px solid #0071e3; outline-offset: 2px; }
-  .cb-float { position: absolute; top: 8px; right: 8px; z-index: 1; background: #131316; }
-  .cb-pre { margin: 0; padding: 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; color: #e8e8ea; }
-  .cb-pre .cmt { color: #8a8f98; }
-  .cb-pre .ok { color: #4cb782; }
-  .cb-pre .cmdline { color: #e8e8ea; }
+  .cb-float { position: absolute; top: 8px; right: 8px; z-index: 1; }
+  .cb-pre { margin: 0; padding: 13px 16px; overflow-x: auto; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; }
+  .cb-pre code { display: block; background: none; padding: 0; font-size: inherit; }
+  .cb-pre .cmt { color: #86868b; }
+  .cb-pre .cmdline { color: inherit; }
+
+  /* light：内容页 / 亮色壳（可读性第一） */
+  .cb-light { background: #f5f5f7; border: 1px solid rgba(0, 0, 0, 0.08); }
+  .cb-light .cb-bar { border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+  .cb-light .cb-title { color: #86868b; }
+  .cb-light .cb-copy { color: #6e6e73; border: 1px solid rgba(0, 0, 0, 0.12); }
+  .cb-light .cb-float { background: #f5f5f7; }
+  .cb-light .cb-pre { color: #1d1d1f; }
+  .cb-light .cb-pre .ok { color: #167a4b; }
+
+  /* dark：暗面板展示物内部 */
+  .cb-dark { background: #08090a; border: 1px solid rgba(255, 255, 255, 0.04); }
+  .cb-dark .cb-bar { border-bottom: 1px solid #26272b; }
+  .cb-dark .cb-title { color: #8a8f98; }
+  .cb-dark .cb-copy { color: #8a8f98; border: 1px solid #26272b; }
+  .cb-dark .cb-copy:hover { color: #e8e8ea; border-color: #3a3b40; }
+  .cb-dark .cb-float { background: #131316; }
+  .cb-dark .cb-pre { color: #e8e8ea; }
+  .cb-dark .cb-pre .ok { color: #4cb782; }
 </style>
