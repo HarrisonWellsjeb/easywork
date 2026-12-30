@@ -155,6 +155,12 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     }
   })
 
+  // 用例聚合列表（用例为主视图的主数据源：每 case 附最近执行的 run 上下文）
+  app.get('/api/e2e/cases', { preHandler: requireReadAuth }, async (req) => {
+    const visibility = readTokenOk(req) ? undefined : 'public'
+    return { cases: store.listCases(visibility) }
+  })
+
   app.get<{ Params: { runId: string; '*': string } }>(
     '/files/:runId/*',
     { preHandler: requireReadAuth },

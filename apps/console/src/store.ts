@@ -17,6 +17,9 @@ export interface RunSummary {
   durationMs: number
   gitBranch: string
   gitCommit: string
+  /** 执行环境入口（report.env.baseUrl）；空 = 未上报 */
+  envBaseUrl: string
+  testplanProjectId: string
   total: number
   passed: number
   failed: number
@@ -158,6 +161,8 @@ const mapRun = (row: Record<string, unknown>): RunRow => ({
   durationMs: Number(row['duration_ms']),
   gitBranch: (row['git_branch'] as string) ?? '',
   gitCommit: (row['git_commit'] as string) ?? '',
+  envBaseUrl: (row['env_base_url'] as string) ?? '',
+  testplanProjectId: (row['testplan_project_id'] as string) ?? '',
   total: Number(row['total']),
   passed: Number(row['passed']),
   failed: Number(row['failed']),
@@ -190,6 +195,36 @@ export interface CaseRunRow {
   attempts: number
   failureCategory: string
   defectShortId: string
+  /** 该次执行所在 run 的环境入口（report.env.baseUrl） */
+  envBaseUrl: string
+  gitBranch: string
+  gitCommit: string
+  testplanId: string
+  /** report.testplan.name 快照（json_extract），空 = 未上报或 ad-hoc */
+  testplanName: string
+  uploader: { unionId: string; nick: string; avatarUrl: string } | null
+}
+
+/** 用例聚合行（listCases）：以用例为主键，附最近一次执行的 run 上下文。 */
+export interface CaseRow {
+  caseId: string
+  /** 最近一次执行的用例标题 */
+  title: string
+  /** 覆盖 run 数 */
+  runs: number
+  /** failed/broken 的执行次数 */
+  failedRuns: number
+  lastStatus: string
+  lastRunId: string
+  lastStartedAt: string
+  lastDurationMs: number
+  lastOrigin: string
+  envBaseUrl: string
+  gitBranch: string
+  gitCommit: string
+  testplanId: string
+  testplanName: string
+  uploader: { unionId: string; nick: string; avatarUrl: string } | null
 }
 
 export interface FlakyRow {
@@ -210,6 +245,8 @@ export interface HubStore {
   listRuns: (opts?: { limit?: number; origin?: string; visibility?: Visibility }) => RunSummary[]
   /** caseId 跨 run 序列（趋势/flaky 原料），按 run started_at 倒序 */
   listCaseRuns: (caseId: string) => CaseRunRow[]
+  /** 用例聚合列表（每 caseId 一行，附最近执行的 run 上下文），按最近执行倒序 */
+  listCases: (visibility?: Visibility) => CaseRow[]
   /** flaky 候选：跨 run 状态不一致或 attempts>1 的 caseId（visibility 过滤可选） */
   flakyCases: (visibility?: Visibility) => FlakyRow[]
   /** 失败归因分布（failed/broken 的 classification.category 计数） */
@@ -375,7 +412,9 @@ export const createHubStore = (dbFile: string): HubStore => {
       const rows = db
         .prepare(
           `SELECT r.case_id, r.status, r.duration_ms, r.attempts, r.failure_category, r.defect_short_id,
-                  ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at
+                  ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at,
+                  ru.env_base_url, ru.git_branch, ru.git_commit, ru.testplan_id, ru.uploader,
+                  json_extract(ru.report, '$.testplan.name') AS testplan_name
            FROM results r JOIN runs ru ON ru.pk = r.run_pk
            WHERE r.case_id = ? ORDER BY ru.started_at DESC`,
         )
@@ -392,6 +431,60 @@ export const createHubStore = (dbFile: string): HubStore => {
         attempts: Number(row['attempts'] ?? 1),
         failureCategory: (row['failure_category'] as string) ?? '',
         defectShortId: (row['defect_short_id'] as string) ?? '',
+        envBaseUrl: (row['env_base_url'] as string) ?? '',
+        gitBranch: (row['git_branch'] as string) ?? '',
+        gitCommit: (row['git_commit'] as string) ?? '',
+        testplanId: (row['testplan_id'] as string) ?? '',
+        testplanName: (row['testplan_name'] as string) ?? '',
+        uploader: parseUploader(row['uploader']),
+      }))
+    },
+
+    listCases(visibility) {
+      // 聚合（覆盖 run 数 / 失败执行数 / 最近执行）+ 最近一次执行的 run 上下文（窗口函数取每 case 最新行）
+      const visFilter = visibility ? 'WHERE ru.visibility = ?' : ''
+      const params = visibility ? [visibility] : []
+      const rows = db
+        .prepare(
+          `WITH agg AS (
+             SELECT r.case_id AS cid,
+                    COUNT(DISTINCT ru.run_id) AS runs,
+                    SUM(CASE WHEN r.status IN ('failed', 'broken') THEN 1 ELSE 0 END) AS failed_runs,
+                    MAX(ru.started_at) AS last_at
+             FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
+             GROUP BY r.case_id
+           ), ranked AS (
+             SELECT r.case_id AS cid, r.title, r.status, r.duration_ms,
+                    ru.run_id, ru.started_at, ru.origin, ru.env_base_url, ru.git_branch, ru.git_commit,
+                    ru.testplan_id, ru.uploader,
+                    json_extract(ru.report, '$.testplan.name') AS plan_name,
+                    ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY ru.started_at DESC, r.pk DESC) AS rn
+             FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
+           )
+           SELECT a.cid AS case_id, a.runs, a.failed_runs, a.last_at,
+                  k.title, k.status, k.duration_ms, k.run_id, k.origin, k.env_base_url,
+                  k.git_branch, k.git_commit, k.testplan_id, k.plan_name, k.uploader
+           FROM agg a JOIN ranked k ON k.cid = a.cid AND k.rn = 1
+           ORDER BY a.last_at DESC LIMIT 200`,
+        )
+        // visFilter 在 agg 与 ranked 两个 CTE 各出现一次：参数需绑定两份（node:sqlite 缺参不报错、静默空结果）
+        .all(...params, ...params) as Record<string, unknown>[]
+      return rows.map((row) => ({
+        caseId: String(row['case_id']),
+        title: (row['title'] as string) ?? '',
+        runs: Number(row['runs']),
+        failedRuns: Number(row['failed_runs'] ?? 0),
+        lastStatus: String(row['status']),
+        lastRunId: String(row['run_id']),
+        lastStartedAt: String(row['last_at'] ?? row['started_at']),
+        lastDurationMs: Number(row['duration_ms'] ?? 0),
+        lastOrigin: (row['origin'] as string) ?? 'testplan',
+        envBaseUrl: (row['env_base_url'] as string) ?? '',
+        gitBranch: (row['git_branch'] as string) ?? '',
+        gitCommit: (row['git_commit'] as string) ?? '',
+        testplanId: (row['testplan_id'] as string) ?? '',
+        testplanName: (row['plan_name'] as string) ?? '',
+        uploader: parseUploader(row['uploader']),
       }))
     },
 
