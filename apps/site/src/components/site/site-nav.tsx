@@ -17,9 +17,7 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN'
   }, [lang])
   const t = {
-    scenes: lang === 'zh' ? '场景' : 'Scenes',
     e2e: 'e2e',
-    setup: lang === 'zh' ? '接入' : 'Setup',
     docs: lang === 'zh' ? '文档' : 'Docs',
     toggleTheme: lang === 'zh' ? '切换深浅主题' : 'Toggle theme',
   }
@@ -30,9 +28,7 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
   // 语言切换保持当前页上下文（首页锚点回到对方首页顶部）
   const switchHref = current === 'e2e' ? (lang === 'zh' ? '/en/e2e' : '/e2e') : current === 'docs' ? (lang === 'zh' ? '/en/docs' : '/docs') : lang === 'zh' ? '/en/' : '/'
   const links: Array<{ href: string; label: string; key: 'home' | 'e2e' | 'docs' | null }> = [
-    { href: `${home}#scenes`, label: t.scenes, key: null },
     { href: e2e, label: t.e2e, key: 'e2e' },
-    { href: `${home}#setup`, label: t.setup, key: null },
     { href: docs, label: t.docs, key: 'docs' },
   ]
 
