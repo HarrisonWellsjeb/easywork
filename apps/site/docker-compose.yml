@@ -1,6 +1,6 @@
 services:
   easywork-site:
-    image: easywork-site:0.2.0
+    image: easywork-site:0.2.1
     container_name: easywork-site
     restart: unless-stopped
     network_mode: host
