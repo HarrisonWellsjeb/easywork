@@ -141,7 +141,7 @@ function ToolDetailTable({ dom, en }: { dom: string; en?: boolean }) {
       </div>
       <DataTable head={en ? ['Tool', 'Description', 'Params'] : ['工具', '说明', '入参']}>
         {tools.map((t) => (
-          <tr key={t.name} className={tr}>
+          <tr key={t.name} id={`tool-${t.name}`} className={cn(tr, 'scroll-mt-20')}>
             <td className={cn(td, 'whitespace-nowrap font-mono text-[12px] font-medium')}>
               {t.name}
             </td>

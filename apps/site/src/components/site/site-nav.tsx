@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { useTheme } from 'next-themes'
 import { Moon, Sun } from 'lucide-react'
 
+import { SiteSearch } from '@/components/site/search-dialog'
 import { StarLink } from '@/components/site/star-link'
 import { Button } from '@/components/ui/button'
 import type { Lang } from '@/lib/i18n'
@@ -75,6 +76,7 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4 text-[13px] text-muted-foreground">
+          <SiteSearch lang={lang} />
           <span>
             {lang === 'zh' ? (
               <>

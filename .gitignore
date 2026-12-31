@@ -29,6 +29,7 @@ apps/teambition-oauth-server/dist
 
 # site docker 镜像产物(不入库;next 的 .next/ 由全局规则覆盖)
 apps/site/dist
+apps/site/public/search
 
 # 本地凭证(每人自填;开发机全局放在 ~/.easywork/secrets.json)
 **/secrets.local.json
