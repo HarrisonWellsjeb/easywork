@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync } from 'node:fs'
-import { dirname, resolve, sep } from 'node:path'
+import { basename, dirname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { isMain } from './main'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -10,6 +10,24 @@ import { loadHubConfig, type HubConfig } from './config'
 import { composeDefectUrl, createHubStore, attachmentDir, type HubStore } from './store'
 import { parseVisibility, RUN_ID_RE, validateE2eReport, validatePackageRecord } from './validate'
 import { createLog, type Logger } from './util/log'
+
+/** 附件扩展名 → content-type（落库为通用类型时的预览兜底）。 */
+const EXT_CONTENT_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  json: 'application/json',
+  har: 'application/json',
+  txt: 'text/plain; charset=utf-8',
+  log: 'text/plain; charset=utf-8',
+  pdf: 'application/pdf',
+}
 
 /** 钉钉用户身份（/contact/users/me 校验成功后的结果）。 */
 export interface DingtalkMe {
@@ -192,7 +210,24 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
       if (!target.startsWith(root + sep)) return reply.code(400).send({ error: '路径非法' })
       const meta = store.getAttachmentMeta(runId, rel)
       if (!meta || !existsSync(target)) return reply.code(404).send({ error: '文件不存在' })
-      reply.header('content-type', meta.contentType || 'application/octet-stream')
+      // 旧数据可能落库 octet-stream：按扩展名兜底出可预览的 content-type，
+      // 可内联类型一律 Content-Disposition: inline（避免浏览器点击即下载）
+      const ext = rel.split('.').pop()?.toLowerCase() ?? ''
+      const type =
+        !meta.contentType || meta.contentType === 'application/octet-stream'
+          ? (EXT_CONTENT_TYPES[ext] ?? 'application/octet-stream')
+          : meta.contentType
+      reply.header('content-type', type)
+      const inlineable =
+        type.startsWith('image/') ||
+        type.startsWith('video/') ||
+        type.startsWith('text/') ||
+        type === 'application/json' ||
+        type === 'application/pdf'
+      reply.header(
+        'content-disposition',
+        `${inlineable ? 'inline' : 'attachment'}; filename="${basename(rel)}"`,
+      )
       return reply.send(createReadStream(target))
     },
   )

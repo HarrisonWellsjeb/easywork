@@ -144,6 +144,8 @@ export const e2eT = {
     thFlaky: ['用例', '执行数', '失败数', '状态数'],
     thDetail: ['用例', '标题', '结果', '归因', '缺陷', '证据'],
     runLevelEvidence: 'run 级附件（未挂到具体用例）',
+    evidenceCount: '项证据',
+    originalImg: '原图',
     noCases:
       '还没有用例。在项目里跑完 e2e 后由 agent 上报（e2e_upload_report），标记 public 的会出现在这里。',
     noMatch: '没有匹配的用例',
@@ -221,6 +223,8 @@ export const e2eT = {
     thFlaky: ['Case', 'Runs', 'Failed runs', 'Statuses'],
     thDetail: ['Case', 'Title', 'Result', 'Attribution', 'Defect', 'Evidence'],
     runLevelEvidence: 'Run-level attachments (not bound to a case)',
+    evidenceCount: 'evidence items',
+    originalImg: 'Original',
     noCases:
       'No cases yet. After an e2e run, the agent uploads it via e2e_upload_report; runs marked public appear here.',
     noMatch: 'No matching cases',

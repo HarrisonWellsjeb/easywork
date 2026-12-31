@@ -20,7 +20,15 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { ImageIcon } from 'lucide-react'
 import { MotionConfig, motion } from 'motion/react'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Table,
@@ -295,8 +303,10 @@ interface RunAttachment {
   size?: number
 }
 
+type EvidenceItem = { path: string; name?: string; type?: string }
+
 /** 汇总一个用例结果的证据路径（用例级 attachments 去重 + 步骤级 evidence） */
-function evidenceOf(c: RunCaseResult): Array<{ path: string; name?: string; type?: string }> {
+function evidenceOf(c: RunCaseResult): EvidenceItem[] {
   const out: Array<{ path: string; name?: string; type?: string }> = []
   const seen = new Set<string>()
   for (const a of c.attachments ?? []) {
@@ -320,44 +330,187 @@ const fileUrl = (runId: string, path: string): string =>
 
 const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp|svg)$/i
 
-/** 证据条：图片缩略图（懒加载、点击看原图）/ 其他附件为文件名链接 */
-function EvidenceStrip({
+const isImageItem = (it: EvidenceItem): boolean =>
+  Boolean(it.type && it.type.startsWith('image/')) || (!it.type && IMAGE_RE.test(it.path))
+
+/** 证据触发芯片：只显数量，画廊收进右侧 Sheet（避免表格被证据墙撑爆） */
+function EvidenceChip({ count, onClick }: { count: number; onClick: () => void }) {
+  if (count === 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+    >
+      <ImageIcon className="size-3" />
+      {count}
+    </button>
+  )
+}
+
+/** 页内 lightbox：大图预览 + 左右切换；不导航（杜绝浏览器因 octet-stream 触发下载） */
+function Lightbox({
   runId,
   items,
+  index,
+  onIndex,
+  onClose,
+  t,
 }: {
   runId: string
-  items: Array<{ path: string; name?: string; type?: string }>
+  items: EvidenceItem[]
+  index: number
+  onIndex: (i: number) => void
+  onClose: () => void
+  t: E2eDict
 }) {
-  if (items.length === 0) return <span className="text-muted-foreground">—</span>
+  useEffect(() => {
+    // window 捕获阶段拦截：lightbox 打开时 ESC 只关 lightbox，不透传给 Sheet（Radix 在 document 监听）
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+        return
+      }
+      if (e.key === 'ArrowLeft') onIndex((index - 1 + items.length) % items.length)
+      if (e.key === 'ArrowRight') onIndex((index + 1) % items.length)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [index, items.length, onClose, onIndex])
+  const it = items[index]
+  if (!it) return null
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {items.map((it) => {
-        const url = fileUrl(runId, it.path)
-        const label = it.name || it.path.split('/').pop() || it.path
-        const isImage =
-          (it.type && it.type.startsWith('image/')) || (!it.type && IMAGE_RE.test(it.path))
-        return isImage ? (
-          <a key={it.path} href={url} target="_blank" rel="noreferrer" title={label}>
-            <img
-              src={url}
-              alt={label}
-              loading="lazy"
-              className="h-14 w-20 rounded-md border bg-muted object-cover transition-transform hover:scale-[1.04]"
-            />
-          </a>
-        ) : (
-          <a
-            key={it.path}
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {label}
-          </a>
-        )
-      })}
-    </span>
+    <div
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/85 p-6"
+      onClick={onClose}
+    >
+      <img
+        src={fileUrl(runId, it.path)}
+        alt={it.name ?? it.path}
+        className="max-h-[78vh] max-w-full rounded-lg object-contain select-none"
+        onClick={(e) => e.stopPropagation()}
+      />
+      <div
+        className="flex items-center gap-3 text-xs text-white/80"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="cursor-pointer rounded-md px-2 py-1 hover:bg-white/15"
+          onClick={() => onIndex((index - 1 + items.length) % items.length)}
+        >
+          ←
+        </button>
+        <span className="font-mono tabular-nums">
+          {index + 1} / {items.length}
+        </span>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md px-2 py-1 hover:bg-white/15"
+          onClick={() => onIndex((index + 1) % items.length)}
+        >
+          →
+        </button>
+        <span className="max-w-[280px] truncate font-mono">
+          {it.name ?? it.path.split('/').pop()}
+        </span>
+        <a
+          href={fileUrl(runId, it.path)}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-md px-2 py-1 underline-offset-2 hover:bg-white/15 hover:underline"
+        >
+          {t.originalImg} ↗
+        </a>
+        <button
+          type="button"
+          className="cursor-pointer rounded-md px-2 py-1 hover:bg-white/15"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** 证据画廊抽屉：缩略图网格 + 点选 lightbox；ESC/遮罩关闭 */
+function EvidenceDrawer({
+  runId,
+  view,
+  onClose,
+  t,
+}: {
+  runId: string
+  view: { title: string; subtitle?: string; items: EvidenceItem[] } | null
+  onClose: () => void
+  t: E2eDict
+}) {
+  const [lb, setLb] = useState<number | null>(null)
+  useEffect(() => {
+    setLb(null)
+  }, [view])
+  return (
+    <Sheet open={view !== null} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="sm:max-w-[min(920px,92vw)]">
+        <SheetHeader>
+          <SheetTitle>{view?.title}</SheetTitle>
+          <SheetDescription>
+            {view?.subtitle ? `${view.subtitle} · ` : ''}
+            {view?.items.length ?? 0} {t.evidenceCount}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2.5">
+            {(view?.items ?? []).map((it, i) => {
+              const img = isImageItem(it)
+              const label = it.name ?? it.path.split('/').pop() ?? it.path
+              return img ? (
+                <button
+                  key={it.path}
+                  type="button"
+                  className="group cursor-pointer overflow-hidden rounded-lg border bg-muted"
+                  onClick={() => setLb(i)}
+                  title={label}
+                >
+                  <img
+                    src={fileUrl(runId, it.path)}
+                    alt={label}
+                    loading="lazy"
+                    className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]"
+                  />
+                </button>
+              ) : (
+                <a
+                  key={it.path}
+                  href={fileUrl(runId, it.path)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-16 flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-2 transition-colors hover:bg-muted"
+                >
+                  <span className="truncate font-mono text-[11.5px]">{label}</span>
+                  <span className="truncate text-[10.5px] text-muted-foreground">
+                    {it.type || it.path}
+                  </span>
+                </a>
+              )
+            })}
+          </div>
+        </div>
+      </SheetContent>
+      {view !== null && lb !== null && (
+        <Lightbox
+          runId={runId}
+          items={view.items}
+          index={lb}
+          onIndex={setLb}
+          onClose={() => setLb(null)}
+          t={t}
+        />
+      )}
+    </Sheet>
   )
 }
 
@@ -383,6 +536,12 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   >({})
   const [runPkgs, setRunPkgs] = useState<Record<string, RunPackage | undefined>>({})
   const [runAtts, setRunAtts] = useState<Record<string, RunAttachment[] | undefined>>({})
+  const [evidenceView, setEvidenceView] = useState<{
+    runId: string
+    title: string
+    subtitle?: string
+    items: EvidenceItem[]
+  } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -622,6 +781,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                     pkg={runPkgs[r.runId]}
                     atts={runAtts[r.runId]}
                     onToggle={() => toggleRun(r.runId)}
+                    onOpenEvidence={(title, subtitle, items) =>
+                      setEvidenceView({ runId: r.runId, title, subtitle, items })
+                    }
                   />
                 ))}
               </TableBody>
@@ -694,6 +856,14 @@ export function E2eConsole({ lang }: { lang: Lang }) {
 
         <p className="mt-0.5 text-[12.5px] leading-relaxed text-subtle-foreground">{t.caption}</p>
       </div>
+      {evidenceView !== null && (
+        <EvidenceDrawer
+          runId={evidenceView.runId}
+          view={evidenceView}
+          onClose={() => setEvidenceView(null)}
+          t={t}
+        />
+      )}
     </div>
   )
 }
@@ -707,6 +877,7 @@ function RunRowView({
   pkg,
   atts,
   onToggle,
+  onOpenEvidence,
 }: {
   r: E2eStats['recentRuns'][number]
   t: E2eDict
@@ -715,6 +886,7 @@ function RunRowView({
   pkg: RunPackage | undefined
   atts: RunAttachment[] | undefined
   onToggle: () => void
+  onOpenEvidence: (title: string, subtitle: string | undefined, items: EvidenceItem[]) => void
 }) {
   return (
     <>
@@ -825,7 +997,12 @@ function RunRowView({
                         })()}
                       </TableCell>
                       <TableCell className="px-2.5 py-1.5">
-                        <EvidenceStrip runId={r.runId} items={evidenceOf(c)} />
+                        <EvidenceChip
+                          count={evidenceOf(c).length}
+                          onClick={() =>
+                            onOpenEvidence(c.title || c.caseId, c.caseId, evidenceOf(c))
+                          }
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -833,7 +1010,7 @@ function RunRowView({
               </Table>
             )}
             {(() => {
-              // 未挂到任何用例的 run 级附件（如整段视频/日志）：补充列出
+              // 未挂到任何用例的 run 级附件（如整段视频/日志）：数量芯片收进同一抽屉
               const used = new Set(
                 results === 'error' || results === undefined
                   ? []
@@ -844,7 +1021,10 @@ function RunRowView({
               return (
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
                   <span className="font-medium">{t.runLevelEvidence}</span>
-                  <EvidenceStrip runId={r.runId} items={orphans} />
+                  <EvidenceChip
+                    count={orphans.length}
+                    onClick={() => onOpenEvidence(t.runLevelEvidence, r.runId, orphans)}
+                  />
                 </div>
               )
             })()}
