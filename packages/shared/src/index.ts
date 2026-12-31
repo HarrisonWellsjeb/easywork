@@ -16,4 +16,9 @@ export {
   APP_CONFIG_GUIDE,
   type EasyworkAppConfig,
 } from './appConfig'
-export { TB_PLAN_URL_TEMPLATE, buildTbPlanUrl } from './tbUrls'
+export {
+  TB_PLAN_URL_TEMPLATE,
+  TB_CASE_URL_TEMPLATE,
+  buildTbPlanUrl,
+  buildTbCaseUrl,
+} from './tbUrls'

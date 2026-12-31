@@ -162,7 +162,7 @@ function VersionCell({
   )
 }
 
-/** TB 用例跳转：用例在计划页内展示（TB 无用例级深链），链到 testplanUrl；无链接退纯文本。 */
+/** TB 用例跳转：深链直达 TB 内该用例 Modal（testcaseUrl），退计划页；均无则纯文本。 */
 function CaseLink({
   id,
   title,
@@ -191,7 +191,7 @@ function CaseLink({
       href={url}
       target="_blank"
       rel="noreferrer"
-      title={t.viewPlan}
+      title={t.viewCase}
       onClick={(e) => e.stopPropagation()}
       className="block rounded-sm leading-snug text-foreground transition-colors hover:underline underline-offset-2"
     >
@@ -328,6 +328,8 @@ interface RunCaseResult {
     classification?: { category?: string } | string
     defect?: { shortId?: string; url?: string } | string
   }
+  /** 服务端注入的用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl?: string
   /** schema v1：用例级证据（name/path/type/annotations）；path 为 run 内相对路径（attachments/...） */
   attachments?: Array<{
     name?: string
@@ -918,7 +920,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                   stats!.flakyCases.map((f) => (
                     <TableRow key={f.caseId}>
                       <TableCell className="px-3">
-                        <CaseLink id={f.caseId} title={f.title} url={f.testplanUrl} t={t} />
+                        <CaseLink id={f.caseId} title={f.title} url={f.testcaseUrl || f.testplanUrl} t={t} />
                       </TableCell>
                       <TableCell className="px-3 tabular-nums">{f.runs}</TableCell>
                       <TableCell className="px-3 tabular-nums">{f.failedRuns}</TableCell>
@@ -1064,7 +1066,7 @@ function RunRowView({
                   {results.map((c) => (
                     <TableRow key={c.caseId}>
                       <TableCell className="px-2.5 py-1.5">
-                        <CaseLink id={c.caseId} url={r.testplanUrl} t={t} />
+                        <CaseLink id={c.caseId} url={c.testcaseUrl || r.testplanUrl} t={t} />
                       </TableCell>
                       <TableCell className="px-2.5 py-1.5 text-[12.5px]">
                         {c.title || '—'}
@@ -1167,7 +1169,7 @@ function CaseRowView({
             <ChevronRight
               className={`size-4 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`}
             />
-          <CaseLink id={c.caseId} title={c.title} url={c.testplanUrl} t={t} />
+          <CaseLink id={c.caseId} title={c.title} url={c.testcaseUrl || c.testplanUrl} t={t} />
           </div>
         </TableCell>
         <TableCell className="px-3">

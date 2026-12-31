@@ -40,7 +40,7 @@ function makeRunDir(): string {
       summary: { total: 2, passed: 1, failed: 1, broken: 0, skipped: 0 },
       results: [
         {
-          caseId: 'c1',
+          caseId: '6b2ba5cf05e01d4e9f1b4372',
           title: '结账-优惠券',
           groupPath: ['交易', '结账'],
           priority: 0,
@@ -60,7 +60,7 @@ function makeRunDir(): string {
           attachments: [{ name: '截图', path: 'attachments/shot.png', type: 'image/png' }],
         },
         {
-          caseId: 'c2',
+          caseId: '6b2ba5cf05e01d4e9f1b4373',
           title: '结账-库存不足',
           status: 'failed',
           durationMs: 60000,
@@ -131,12 +131,15 @@ test('截图标注：annotations 渲染为叠框，lightbox 克隆含标注', ()
   assert.ok(html.includes('lb-shot'), 'lightbox 克隆 .shot（叠框随大图缩放）')
 })
 
-test('TB 跳转：PLAN_URL 由 projectId+testplanId 服务端构造注入，caseId 链到计划页', () => {
+test('TB 跳转：用例深链打开 TB 内用例 Modal，无计划上下文退纯文本', () => {
   const html = renderE2eReport(makeRunDir())
-  const expected =
-    'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/6b2ba50e05e01d4e9f1b42a4'
-  assert.ok(html.includes(expected), 'projectId+testplanId → www.teambition.com 计划链接')
-  assert.ok(html.includes('在 Teambition 打开测试计划'), 'caseId 链 title')
+  const caseUrl =
+    'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/6b2ba50e05e01d4e9f1b42a4/group/all/testcase/6b2ba5cf05e01d4e9f1b4373'
+  assert.ok(html.includes(caseUrl), 'caseId ObjectId → /group/all/testcase 深链')
+  assert.ok(html.includes('在 Teambition 打开用例'), 'caseId 链 title')
+  // 纯函数路径：无 testplan 时 CASE_URLS 全空，caseId 退纯文本
+  const bare = renderE2eReportHtml({ runId: 'r1', summary: { total: 0 }, results: [] })
+  assert.ok(bare.includes('const CASE_URLS = {}'))
 })
 
 test('renderE2eReportHtml：纯函数可脱离文件系统调用', () => {

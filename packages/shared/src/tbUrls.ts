@@ -10,6 +10,9 @@
 export const TB_PLAN_URL_TEMPLATE =
   'https://www.teambition.com/project/{projectId}/testplan/{testplanId}'
 
+/** TB 执行用例深链模板：打开计划内该用例 Modal（group/all = 全部分组视图）。 */
+export const TB_CASE_URL_TEMPLATE = `${TB_PLAN_URL_TEMPLATE}/group/all/testcase/{caseId}`
+
 const OBJECT_ID_RE = /^[0-9a-f]{24}$/i
 
 /**
@@ -24,4 +27,18 @@ export const buildTbPlanUrl = (
   const tid = String(testplanId ?? '').trim()
   if (!OBJECT_ID_RE.test(pid) || !OBJECT_ID_RE.test(tid)) return ''
   return TB_PLAN_URL_TEMPLATE.replace('{projectId}', pid).replace('{testplanId}', tid)
+}
+
+/**
+ * 构造执行用例深链（打开 TB 内该用例 Modal）。
+ * @returns 任一 ID 缺失或非 ObjectId 形状（如 ad-hoc 自造 slug）返回空串（调用方退计划页或纯文本）
+ */
+export const buildTbCaseUrl = (
+  projectId: string | undefined | null,
+  testplanId: string | undefined | null,
+  caseId: string | undefined | null,
+): string => {
+  const cid = String(caseId ?? '').trim()
+  const plan = buildTbPlanUrl(projectId, testplanId)
+  return plan && OBJECT_ID_RE.test(cid) ? `${plan}/group/all/testcase/${cid}` : ''
 }

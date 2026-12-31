@@ -163,6 +163,7 @@ test('stats：flaky（跨 run 状态漂移 + attempts>1）与归因分布，匿�
     caseId: 'case-b',
     title: '用例 B',
     testplanUrl: '',
+    testcaseUrl: '',
     runs: 1,
     failedRuns: 1,
     statuses: 1,

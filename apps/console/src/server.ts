@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync } from 'node:fs'
 import { basename, dirname, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { buildTbCaseUrl } from '@easywork/shared'
 import { isMain } from './main'
 import Fastify, { type FastifyInstance } from 'fastify'
 import cors from '@fastify/cors'
@@ -156,12 +157,17 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
       // defect 缺 url 但有 tbTaskId 时按模板兜底合成（与列表读取同规则）
       const report = JSON.parse(run.report) as {
         results?: Array<{
+          caseId?: string
           failure?: { defect?: { url?: string; tbTaskId?: string; shortId?: string } }
+          testcaseUrl?: string
         }>
       }
       for (const r of report.results ?? []) {
         const d = r.failure?.defect
         if (d && !d.url) d.url = composeDefectUrl(config.defectUrlTemplate, d) || undefined
+        // 用例深链（打开 TB 内该用例 Modal）按本 run 的计划上下文注入
+        r.testcaseUrl =
+          buildTbCaseUrl(run.testplanProjectId, run.testplanId, r.caseId ?? '') || undefined
       }
       return { run: { ...run, report }, attachments: store.listAttachments(run.runId) }
     },

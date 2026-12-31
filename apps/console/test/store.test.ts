@@ -52,15 +52,22 @@ test('testplanUrl：TB 跳转统一构造——url 缺省由 projectId+testplanI
         name: '12月回归',
       },
       summary: { total: 1, passed: 1, failed: 0, broken: 0, skipped: 0 },
-      results: [{ caseId: 'case-a', title: '结账-优惠券', status: 'passed', attempts: 2 }],
+      results: [
+        { caseId: '6b2ba5cf05e01d4e9f1b4373', title: '结账-优惠券', status: 'passed', attempts: 2 },
+      ],
     }),
   )
   const expected =
     'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/6b2ba50e05e01d4e9f1b42a4'
+  const caseExpected = `${expected}/group/all/testcase/6b2ba5cf05e01d4e9f1b4373`
   assert.equal(store.listRuns()[0]!.testplanUrl, expected)
   const flaky = store.flakyCases()[0]!
   assert.equal(flaky.testplanUrl, expected)
+  assert.equal(flaky.testcaseUrl, caseExpected)
   assert.equal(flaky.title, '结账-优惠券')
+  // 用例聚合行与单次执行序列同样深链到用例 Modal
+  assert.equal(store.listCases()[0]!.testcaseUrl, caseExpected)
+  assert.equal(store.listCaseRuns('6b2ba5cf05e01d4e9f1b4373')[0]!.testcaseUrl, caseExpected)
   store.close()
 })
 
@@ -75,6 +82,7 @@ test('testplanUrl：projectId 为短编号（非 ObjectId）不构造，避免�
   )
   assert.equal(store.listRuns()[0]!.testplanUrl, '')
   assert.equal(store.flakyCases()[0]!.testplanUrl, '')
+  assert.equal(store.flakyCases()[0]!.testcaseUrl, '')
   store.close()
 })
 

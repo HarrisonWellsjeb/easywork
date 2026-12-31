@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { buildTbPlanUrl } from '@easywork/shared'
+import { buildTbCaseUrl, buildTbPlanUrl } from '@easywork/shared'
 import type { E2eReportDoc, E2eResultDoc, PackageRecordDoc } from './validate'
 import type { Visibility } from './config'
 
@@ -252,6 +252,8 @@ export interface CaseRunRow {
   testplanName: string
   /** 测试计划 web 链接（testplan.url），空 = 未上报 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   uploader: { unionId: string; nick: string; avatarUrl: string } | null
 }
 
@@ -278,6 +280,8 @@ export interface CaseRow {
   testplanName: string
   /** 测试计划 web 链接（testplan.url），空 = 未上报 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   uploader: { unionId: string; nick: string; avatarUrl: string } | null
 }
 
@@ -285,8 +289,10 @@ export interface FlakyRow {
   caseId: string
   /** 最近一次执行的用例标题 */
   title: string
-  /** 最近一次执行的测试计划 web 链接（testplan.url，用例 TB 跳转落点）；空 = 未上报 */
+  /** 最近一次执行的测试计划 web 链接（testplan.url），空 = 未上报 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   runs: number
   failedRuns: number
   statuses: number
@@ -560,6 +566,11 @@ export const createHubStore = (
             row['testplan_project_id'] as string | null,
             row['testplan_id'] as string | null,
           ),
+        testcaseUrl: buildTbCaseUrl(
+          row['testplan_project_id'] as string | null,
+          row['testplan_id'] as string | null,
+          row['case_id'] as string | null,
+        ),
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -617,6 +628,11 @@ export const createHubStore = (
             row['testplan_project_id'] as string | null,
             row['testplan_id'] as string | null,
           ),
+        testcaseUrl: buildTbCaseUrl(
+          row['testplan_project_id'] as string | null,
+          row['testplan_id'] as string | null,
+          row['case_id'] as string | null,
+        ),
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -658,6 +674,11 @@ export const createHubStore = (
             row['testplan_project_id'] as string | null,
             row['testplan_id'] as string | null,
           ),
+        testcaseUrl: buildTbCaseUrl(
+          row['testplan_project_id'] as string | null,
+          row['testplan_id'] as string | null,
+          row['caseId'] as string | null,
+        ),
         runs: Number(row['runs']),
         failedRuns: Number(row['failedRuns']),
         statuses: Number(row['statuses']),

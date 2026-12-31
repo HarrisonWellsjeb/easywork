@@ -12,7 +12,12 @@ import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveConsoleUrl, uploadRun } from './e2eUpload'
-import { buildTbPlanUrl, readUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
+import {
+  buildTbCaseUrl,
+  buildTbPlanUrl,
+  readUserTokenFile,
+  resolveBrokerUrl,
+} from '@easywork/shared'
 
 interface StepResult {
   index?: number
@@ -85,10 +90,18 @@ interface ReportDoc {
  */
 export function renderE2eReportHtml(doc: ReportDoc): string {
   const payload = JSON.stringify(doc).replace(/</g, '\\u003c')
-  // TB 跳转统一构造（packages/shared tbUrls）：agent 回填 url 优先，否则由 testplanId 推导
-  const planUrlJson = JSON.stringify(
-    doc.testplan?.url || buildTbPlanUrl(doc.testplan?.projectId, doc.testplan?.testplanId),
-  ).replace(/</g, '\\u003c')
+  // TB 跳转统一构造（packages/shared tbUrls）：agent 回填 url 优先，否则由 projectId+testplanId 推导；
+  // 用例深链（打开 TB 内该用例 Modal）逐 result 构造，非 ObjectId caseId（ad-hoc slug）退计划页
+  const planUrl =
+    doc.testplan?.url || buildTbPlanUrl(doc.testplan?.projectId, doc.testplan?.testplanId)
+  const caseUrls: Record<string, string> = {}
+  for (const r of doc.results ?? []) {
+    const u =
+      buildTbCaseUrl(doc.testplan?.projectId, doc.testplan?.testplanId, r.caseId) || planUrl || ''
+    if (r.caseId) caseUrls[r.caseId] = u
+  }
+  const planUrlJson = JSON.stringify(planUrl).replace(/</g, '\\u003c')
+  const caseUrlsJson = JSON.stringify(caseUrls).replace(/</g, '\\u003c')
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -212,8 +225,9 @@ footer { margin-top: 40px; color: var(--fg-faint); font-size: 12px; }
 <script>
 'use strict'
 const doc = JSON.parse(document.getElementById('report-data').textContent)
-// TB 测试计划链接（服务端由 buildTbPlanUrl 构造注入；空串 = 无计划上下文，跳转退纯文本）
+// TB 链接（服务端由 buildTbPlanUrl/buildTbCaseUrl 构造注入；空串 = 无计划上下文，跳转退纯文本）
 const PLAN_URL = ${planUrlJson}
+const CASE_URLS = ${caseUrlsJson}
 const STATUS_LABEL = { passed: '通过', failed: '失败', broken: '故障', skipped: '跳过', blocked: '受阻' }
 const CAT_LABEL = { bug: '产品缺陷', environment: '环境问题', flaky: '偶发不稳定', 'test-error': '用例/执行错误', 'product-change': '需求变更' }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -284,8 +298,9 @@ function renderCase(c) {
   const bits = []
   const summary = caseSummaryLine(c)
   if (summary) bits.push(esc(summary))
-  bits.push(PLAN_URL
-    ? '<a class="defect-link" href="' + esc(PLAN_URL) + '" target="_blank" rel="noopener" title="在 Teambition 打开测试计划（用例所在计划页）">' + esc(c.caseId) + '</a>'
+  const caseUrl = CASE_URLS[c.caseId] || PLAN_URL
+  bits.push(caseUrl
+    ? '<a class="defect-link" href="' + esc(caseUrl) + '" target="_blank" rel="noopener" title="在 Teambition 打开用例">' + esc(c.caseId) + '</a>'
     : esc(c.caseId))
   const metaBits = bits.join(' · ')
   const verif = c.verification

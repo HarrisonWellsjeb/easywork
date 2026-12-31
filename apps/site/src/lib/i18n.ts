@@ -62,6 +62,8 @@ export interface CaseRow {
   testplanName: string
   /** 测试计划 web 链接（testplan.url），空 = 未上报 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   uploader: Uploader | null
 }
 
@@ -89,6 +91,8 @@ export interface CaseRunRow {
   testplanName: string
   /** 测试计划 web 链接（testplan.url），空 = 未上报 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   uploader: Uploader | null
 }
 
@@ -96,8 +100,10 @@ export interface FlakyRow {
   caseId: string
   /** 最近一次执行的用例标题 */
   title: string
-  /** 最近一次执行的测试计划 web 链接（用例 TB 跳转落点），空 = 无计划上下文 */
+  /** 最近一次执行的测试计划 web 链接（testplan.url），空 = 无计划上下文 */
   testplanUrl: string
+  /** 执行用例深链（打开 TB 内该用例 Modal），空 = 无计划上下文 */
+  testcaseUrl: string
   runs: number
   failedRuns: number
   statuses: number
@@ -127,6 +133,7 @@ export const e2eT = {
     viewCommit: '查看提交',
     viewDefect: '查看缺陷',
     viewPlan: '查看测试计划',
+    viewCase: '在 Teambition 打开用例',
     viewBuild: '查看构建',
     pkgTitle: '整包与环境核对',
     pkgIntact: '整包完整',
@@ -197,6 +204,7 @@ export const e2eT = {
     viewCommit: 'View commit',
     viewDefect: 'View defect',
     viewPlan: 'View test plan',
+    viewCase: 'Open case in Teambition',
     viewBuild: 'View build',
     pkgTitle: 'Package & environment verification',
     pkgIntact: 'Package intact',
