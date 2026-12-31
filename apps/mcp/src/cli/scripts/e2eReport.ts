@@ -87,7 +87,7 @@ export function renderE2eReportHtml(doc: ReportDoc): string {
   const payload = JSON.stringify(doc).replace(/</g, '\\u003c')
   // TB 跳转统一构造（packages/shared tbUrls）：agent 回填 url 优先，否则由 testplanId 推导
   const planUrlJson = JSON.stringify(
-    doc.testplan?.url || buildTbPlanUrl(doc.testplan?.testplanId),
+    doc.testplan?.url || buildTbPlanUrl(doc.testplan?.projectId, doc.testplan?.testplanId),
   ).replace(/</g, '\\u003c')
   return `<!DOCTYPE html>
 <html lang="zh-CN">

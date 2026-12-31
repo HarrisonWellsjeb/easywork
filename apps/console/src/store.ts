@@ -194,7 +194,11 @@ const mapRun = (row: Record<string, unknown>): RunRow => ({
   engine: (row['engine'] as string) ?? '',
   testplanId: (row['testplan_id'] as string) ?? '',
   testplanUrl:
-    (row['testplan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
+    (row['testplan_url'] as string) ||
+    buildTbPlanUrl(
+      row['testplan_project_id'] as string | null,
+      row['testplan_id'] as string | null,
+    ),
   startedAt: String(row['started_at']),
   finishedAt: String(row['finished_at']),
   durationMs: Number(row['duration_ms']),
@@ -518,7 +522,8 @@ export const createHubStore = (
           `SELECT r.case_id, r.status, r.duration_ms, r.attempts, r.failure_category, r.defect_short_id,
                   r.defect_url, r.defect_tb_task_id,
                   ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at,
-                  ru.env_base_url, ru.git_branch, ru.git_commit, ru.commit_url, ru.testplan_id, ru.uploader,
+                  ru.env_base_url, ru.git_branch, ru.git_commit, ru.commit_url, ru.testplan_id,
+                  ru.testplan_project_id, ru.uploader,
                   json_extract(ru.report, '$.testplan.name') AS testplan_name,
                   json_extract(ru.report, '$.testplan.url') AS testplan_url
            FROM results r JOIN runs ru ON ru.pk = r.run_pk
@@ -550,7 +555,11 @@ export const createHubStore = (
         testplanId: (row['testplan_id'] as string) ?? '',
         testplanName: (row['testplan_name'] as string) ?? '',
         testplanUrl:
-          (row['testplan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
+          (row['testplan_url'] as string) ||
+          buildTbPlanUrl(
+            row['testplan_project_id'] as string | null,
+            row['testplan_id'] as string | null,
+          ),
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -571,7 +580,7 @@ export const createHubStore = (
            ), ranked AS (
              SELECT r.case_id AS cid, r.title, r.status, r.duration_ms,
                     ru.run_id, ru.started_at, ru.origin, ru.env_base_url, ru.git_branch, ru.git_commit,
-                    ru.commit_url, ru.testplan_id, ru.uploader,
+                    ru.commit_url, ru.testplan_id, ru.testplan_project_id, ru.uploader,
                     json_extract(ru.report, '$.testplan.name') AS plan_name,
                     json_extract(ru.report, '$.testplan.url') AS plan_url,
                     ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY ru.started_at DESC, r.pk DESC) AS rn
@@ -579,7 +588,8 @@ export const createHubStore = (
            )
            SELECT a.cid AS case_id, a.runs, a.failed_runs, a.last_at,
                   k.title, k.status, k.duration_ms, k.run_id, k.origin, k.env_base_url,
-                  k.git_branch, k.git_commit, k.commit_url, k.testplan_id, k.plan_name, k.plan_url, k.uploader
+                  k.git_branch, k.git_commit, k.commit_url, k.testplan_id, k.testplan_project_id,
+                  k.plan_name, k.plan_url, k.uploader
            FROM agg a JOIN ranked k ON k.cid = a.cid AND k.rn = 1
            ORDER BY a.last_at DESC LIMIT 200`,
         )
@@ -601,7 +611,12 @@ export const createHubStore = (
         commitUrl: (row['commit_url'] as string) ?? '',
         testplanId: (row['testplan_id'] as string) ?? '',
         testplanName: (row['plan_name'] as string) ?? '',
-        testplanUrl: (row['plan_url'] as string) ?? '',
+        testplanUrl:
+          (row['plan_url'] as string) ||
+          buildTbPlanUrl(
+            row['testplan_project_id'] as string | null,
+            row['testplan_id'] as string | null,
+          ),
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -622,12 +637,13 @@ export const createHubStore = (
              HAVING COUNT(DISTINCT r.status) > 1 OR MAX(r.attempts) > 1
            ), ranked AS (
              SELECT r.case_id AS cid, r.title, ru.testplan_id AS testplan_id,
+                    ru.testplan_project_id AS testplan_project_id,
                     json_extract(ru.report, '$.testplan.url') AS plan_url,
                     ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY ru.started_at DESC, r.pk DESC) AS rn
              FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
            )
            SELECT a.cid AS caseId, a.runs AS runs, a.failed_runs AS failedRuns, a.statuses AS statuses,
-                  COALESCE(k.title, '') AS title, k.testplan_id, k.plan_url
+                  COALESCE(k.title, '') AS title, k.testplan_id, k.testplan_project_id, k.plan_url
            FROM agg a JOIN ranked k ON k.cid = a.cid AND k.rn = 1
            ORDER BY a.runs DESC LIMIT 50`,
         )
@@ -637,7 +653,11 @@ export const createHubStore = (
         caseId: String(row['caseId']),
         title: String(row['title'] ?? ''),
         testplanUrl:
-          (row['plan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
+          (row['plan_url'] as string) ||
+          buildTbPlanUrl(
+            row['testplan_project_id'] as string | null,
+            row['testplan_id'] as string | null,
+          ),
         runs: Number(row['runs']),
         failedRuns: Number(row['failedRuns']),
         statuses: Number(row['statuses']),

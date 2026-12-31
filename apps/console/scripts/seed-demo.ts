@@ -3,8 +3,9 @@ const BASE = process.env.E2E_CONSOLE_BASE ?? 'http://localhost:3100'
 const TOKEN = process.env.E2E_UPLOAD_TOKEN ?? 'dev-upload-token'
 
 const commitUrl = 'http://yunqutech.gitlab.com/execution-platform/backend/queryx/-/commit/3396ba6'
-const planUrl = 'https://tocs.teambition.net/testplan/67f0abc123def456'
-const defectUrl = 'https://tocs.teambition.net/task/680f2155def'
+const planUrl =
+  'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/67f0abc123def456'
+const defectUrl = 'https://www.teambition.com/task/680f2155def4567890abcdef'
 
 const mk = (caseId, title, group, status, failure) => ({
   caseId,

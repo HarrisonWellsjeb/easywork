@@ -32,7 +32,11 @@ function makeRunDir(): string {
       startedAt: '2026-12-28T14:30:25.000Z',
       finishedAt: '2026-12-28T14:32:37.000Z',
       durationMs: 132000,
-      testplan: { projectId: 'OYUZ', testplanId: 'tp1', name: '12月回归' },
+      testplan: {
+        projectId: '6a4dc311389ccdef3cc7baac',
+        testplanId: '6b2ba50e05e01d4e9f1b42a4',
+        name: '12月回归',
+      },
       summary: { total: 2, passed: 1, failed: 1, broken: 0, skipped: 0 },
       results: [
         {
@@ -127,9 +131,11 @@ test('截图标注：annotations 渲染为叠框，lightbox 克隆含标注', ()
   assert.ok(html.includes('lb-shot'), 'lightbox 克隆 .shot（叠框随大图缩放）')
 })
 
-test('TB 跳转：PLAN_URL 由 testplanId 服务端构造注入，caseId 链到计划页', () => {
+test('TB 跳转：PLAN_URL 由 projectId+testplanId 服务端构造注入，caseId 链到计划页', () => {
   const html = renderE2eReport(makeRunDir())
-  assert.ok(html.includes('https://tocs.teambition.net/testplan/tp1'), 'testplanId → tocs 计划链接')
+  const expected =
+    'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/6b2ba50e05e01d4e9f1b42a4'
+  assert.ok(html.includes(expected), 'projectId+testplanId → www.teambition.com 计划链接')
   assert.ok(html.includes('在 Teambition 打开测试计划'), 'caseId 链 title')
 })
 

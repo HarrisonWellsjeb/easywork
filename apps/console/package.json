@@ -1,6 +1,6 @@
 {
   "name": "@easywork/console",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "easywork 研发管理台服务端：e2e 证据链入库与追踪展示（多页面数据面，功能域持续扩展）",

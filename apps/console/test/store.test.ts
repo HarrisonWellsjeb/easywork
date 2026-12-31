@@ -42,19 +42,39 @@ const doc = (runId: string, overrides: Partial<E2eReportDoc> = {}): E2eReportDoc
   ...overrides,
 })
 
-test('testplanUrl：TB 跳转统一构造——url 缺省由 testplanId 推导（listRuns/flakyCases 同源）', () => {
+test('testplanUrl：TB 跳转统一构造——url 缺省由 projectId+testplanId 推导（listRuns/flakyCases 同源）', () => {
   const { store } = tmpDb()
   store.upsertRun(
     doc('20261228-143025-eeee', {
-      testplan: { projectId: 'OYUZ', testplanId: 'tp1', name: '12月回归' },
+      testplan: {
+        projectId: '6a4dc311389ccdef3cc7baac',
+        testplanId: '6b2ba50e05e01d4e9f1b42a4',
+        name: '12月回归',
+      },
       summary: { total: 1, passed: 1, failed: 0, broken: 0, skipped: 0 },
       results: [{ caseId: 'case-a', title: '结账-优惠券', status: 'passed', attempts: 2 }],
     }),
   )
-  assert.equal(store.listRuns()[0]!.testplanUrl, 'https://tocs.teambition.net/testplan/tp1')
+  const expected =
+    'https://www.teambition.com/project/6a4dc311389ccdef3cc7baac/testplan/6b2ba50e05e01d4e9f1b42a4'
+  assert.equal(store.listRuns()[0]!.testplanUrl, expected)
   const flaky = store.flakyCases()[0]!
-  assert.equal(flaky.testplanUrl, 'https://tocs.teambition.net/testplan/tp1')
+  assert.equal(flaky.testplanUrl, expected)
   assert.equal(flaky.title, '结账-优惠券')
+  store.close()
+})
+
+test('testplanUrl：projectId 为短编号（非 ObjectId）不构造，避免死链', () => {
+  const { store } = tmpDb()
+  store.upsertRun(
+    doc('20261228-143025-ffff', {
+      testplan: { projectId: 'OYUZ', testplanId: '6b2ba50e05e01d4e9f1b42a4', name: '12月回归' },
+      summary: { total: 1, passed: 1, failed: 0, broken: 0, skipped: 0 },
+      results: [{ caseId: 'case-a', title: '结账-优惠券', status: 'passed', attempts: 2 }],
+    }),
+  )
+  assert.equal(store.listRuns()[0]!.testplanUrl, '')
+  assert.equal(store.flakyCases()[0]!.testplanUrl, '')
   store.close()
 })
 
