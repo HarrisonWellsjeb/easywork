@@ -1,6 +1,6 @@
 // synthetic 重灌：真实 5.9.5 整包记录 + build_info 期望值口径（LIST→config 包→环境比对）
-const BASE = 'http://localhost:3100'
-const TOKEN = 'dev-upload-token'
+const BASE = process.env.E2E_CONSOLE_BASE ?? 'http://localhost:3100'
+const TOKEN = process.env.E2E_UPLOAD_TOKEN ?? 'dev-upload-token'
 
 const commitUrl = 'http://yunqutech.gitlab.com/execution-platform/backend/queryx/-/commit/3396ba6'
 const planUrl = 'https://tocs.teambition.net/testplan/67f0abc123def456'
