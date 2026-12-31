@@ -32,6 +32,24 @@ const GROUP_LABEL: Record<Group, { zh: string; en: string }> = {
   pages: { zh: '页面', en: 'Pages' },
 }
 
+/** 空查询时的快速跳转建议（本地常量，不依赖索引加载）。 */
+const SUGGESTIONS: Record<Lang, Array<{ title: string; href: string }>> = {
+  zh: [
+    { title: '文档 · 安装 / 工具 / 场景 / FAQ', href: '/docs' },
+    { title: '工具详情 · 44 个工具全量入参', href: '/docs#tool-details' },
+    { title: '场景 Skills · 编排全文', href: '/skills' },
+    { title: 'E2E 证据链上报', href: '/e2e' },
+    { title: '首页', href: '/' },
+  ],
+  en: [
+    { title: 'Docs · install / tools / scenes / FAQ', href: '/en/docs' },
+    { title: 'Tool reference · all 44 tools', href: '/en/docs#tool-details' },
+    { title: 'Skills · scene playbooks', href: '/en/skills' },
+    { title: 'E2E evidence upload', href: '/en/e2e' },
+    { title: 'Home', href: '/en/' },
+  ],
+}
+
 function load(lang: Lang): Promise<Idx> {
   const hit = cache[lang]
   if (hit) return Promise.resolve(hit)
@@ -99,8 +117,24 @@ export function SiteSearch({ lang }: { lang: Lang }) {
   }, [open, idx, failed, lang])
 
   const results = useMemo(() => (idx && q.trim() ? search(idx.records, q) : []), [idx, q])
+  const empty = q.trim() === ''
   // 组间按最高分排序（results 已按分数降序）：组序 = 该组最高分项的全局排名次序；每组截前 8。
   const groups = useMemo(() => {
+    if (empty) {
+      return [
+        {
+          gr: 'pages' as Group,
+          items: SUGGESTIONS[lang].map((s): Rec => ({
+            id: `goto:${s.href}`,
+            group: 'pages' as const,
+            title: s.title,
+            meta: lang === 'zh' ? '页面' : 'Page',
+            text: '',
+            href: s.href,
+          })),
+        },
+      ]
+    }
     const order: Group[] = []
     const map = new Map<Group, Rec[]>()
     for (const r of results) {
@@ -112,7 +146,7 @@ export function SiteSearch({ lang }: { lang: Lang }) {
       if (list.length < 8) list.push(r)
     }
     return order.map((gr) => ({ gr, items: map.get(gr)! }))
-  }, [results])
+  }, [results, empty, lang])
 
   const go = (r: Rec) => {
     setOpen(false)
@@ -169,7 +203,7 @@ export function SiteSearch({ lang }: { lang: Lang }) {
           {groups.map(({ gr, items }) => (
             <Command.Group
               key={gr}
-              heading={GROUP_LABEL[gr][lang]}
+              heading={empty && gr === 'pages' ? (lang === 'zh' ? '快速跳转' : 'Quick links') : GROUP_LABEL[gr][lang]}
               className="px-1 py-1 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
             >
               {items.map((r) => (
