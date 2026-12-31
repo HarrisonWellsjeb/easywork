@@ -85,6 +85,8 @@ codex mcp add easywork-mcp --env EASYWORK_BROKER_URL=http://<broker-host>:3001 -
 
 **通用**：任何支持 stdio MCP server 的客户端，command = 本机 `easywork-mcp` bin 绝对路径，env 注入 `EASYWORK_BROKER_URL`。
 
+建议同时安装配套场景 skills（可选，推荐）：`npx easywork-skills install --host claude`（`--host` 取 claude / codex / cursor / opencode / agents，agents 为多家宿主共用的 `.agents/skills`；默认装当前项目，`--global` 装用户级，幂等可重复执行）。装好后宿主获得原生渐进披露——场景 description 常驻上下文、命中场景才读全文，不再依赖 `guide_flow`；不装也不影响 MCP 使用，`guide_flow(name)` 随时下发同一份全文。
+
 > 新版提示：启动后后台检查一次 npm registry（带超时、失败静默、绝不阻塞连接），有新版时在 stderr 打印升级命令；每 6 小时至多真实请求一次（状态存 `<easyworkHome>/update-check.json`）。CI 环境或 `EASYWORK_SKIP_UPDATE_CHECK=1` 时跳过。
 
 ### 快速试用：npx 免安装（本地 stdio）
