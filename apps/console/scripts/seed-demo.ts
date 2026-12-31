@@ -1,9 +1,8 @@
-// synthetic 带 URL 重灌：env.commitUrl + testplan.url + defect.url 全链路演示数据
+// synthetic 重灌：真实 5.9.5 整包记录 + build_info 期望值口径（LIST→config 包→环境比对）
 const BASE = 'http://localhost:3100'
 const TOKEN = 'dev-upload-token'
 
-const sha = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'
-const commitUrl = `https://yunqutech.gitlab.com/execution-platform/backend/queryx/-/commit/${sha}`
+const commitUrl = 'http://yunqutech.gitlab.com/execution-platform/backend/queryx/-/commit/3396ba6'
 const planUrl = 'https://tocs.teambition.net/testplan/67f0abc123def456'
 const defectUrl = 'https://tocs.teambition.net/task/680f2155def'
 
@@ -70,7 +69,7 @@ const failBugNoUrl = () => ({
   defect: { tbTaskId: '680f2160ab01', shortId: 'OYUZ-2160' },
 })
 
-// 真实 Jenkins 5.9.5 整包记录（10.0.0.162 打包），verify 模拟环境核对两种结论
+// 真实 Jenkins 5.9.5 整包记录（10.0.0.162 打包），verify 用真实 build_info 组件镜像 ID
 const pkg = {
   name: 'QueryX',
   version: '5.9.5',
@@ -84,6 +83,11 @@ const pkg = {
   },
   md5: { arm64: '3fdf127c4558cfcd99981758aea95a8c', amd64: '6cbbbc1b92e653d0803529b736f5d8e9' },
 }
+const BUILD_INFO = {
+  web_service: '96ddb498a7b0',
+  query_icarus: 'bcc5f7efa99b',
+  query_ob_mysql: '5b9a2ac6e2bc',
+} as const
 
 const report = (runId, startedAt, summary, results, verify) => ({
   version: 1,
@@ -94,8 +98,8 @@ const report = (runId, startedAt, summary, results, verify) => ({
   engine: { type: 'agent-browser' },
   env: {
     baseUrl: 'https://stg.example.com',
-    gitBranch: 'release-6.1.0',
-    gitCommit: sha,
+    gitBranch: 'release-5.9.5',
+    gitCommit: '3396ba6',
     commitUrl,
     os: 'darwin/arm64',
     package: { ...pkg, verify },
@@ -122,18 +126,12 @@ const verifyIntact = {
       actual: '3fdf127c4558cfcd99981758aea95a8c',
       match: true,
     },
-    {
-      component: 'queryx 镜像 digest',
-      expected: 'sha256:7ac9e01b…',
-      actual: 'sha256:7ac9e01b…',
+    ...Object.entries(BUILD_INFO).map(([component, id]) => ({
+      component,
+      expected: id,
+      actual: id,
       match: true,
-    },
-    {
-      component: 'icarus 镜像 digest',
-      expected: 'sha256:b42d7f0a…',
-      actual: 'sha256:b42d7f0a…',
-      match: true,
-    },
+    })),
   ],
 }
 const verifyReplaced = {
@@ -145,13 +143,13 @@ const verifyReplaced = {
       actual: '3fdf127c4558cfcd99981758aea95a8c',
       match: true,
     },
-    {
-      component: 'queryx 镜像 digest',
-      expected: 'sha256:7ac9e01b…',
-      actual: 'sha256:0fe3d2c8…',
-      match: false,
-      note: 'queryx 镜像被手动替换，非整包内镜像',
-    },
+    ...Object.entries(BUILD_INFO).map(([component, id]) => ({
+      component,
+      expected: id,
+      actual: component === 'web_service' ? '0fe3d2c8a7b1' : id,
+      match: component !== 'web_service',
+      ...(component === 'web_service' ? { note: 'web_service 镜像被手动替换，非整包内镜像' } : {}),
+    })),
   ],
 }
 

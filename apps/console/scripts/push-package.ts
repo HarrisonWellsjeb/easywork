@@ -1,4 +1,6 @@
 // 整包记录推送：把 Jenkins 打包记录 JSON 注册到管理台（packages 登记簿）。
+// 主路径是 agent 核对时自取登记（整包仓库匿名 LIST + config 包解 build_info，见 skills/testplan SKILL
+// 「环境整包核对」）；本脚本供 Jenkins 打包后主动推送或手动补录，属可选替代。
 //
 // 用法：
 //   E2E_UPLOAD_TOKEN=<token> npx tsx scripts/push-package.ts <record.json>
