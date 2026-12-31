@@ -475,6 +475,12 @@ export function Docs({ lang }: { lang: Lang }) {
                 小时至多一次），有新版在 stderr 打印升级命令； CI 或{' '}
                 <C>EASYWORK_SKIP_UPDATE_CHECK=1</C> 时跳过。
               </P>
+              <P>
+                建议同时安装配套场景 skills（可选，推荐）：<C>npx easywork-skills install</C>（
+                <C>--host</C> 取 claude / codex / cursor / opencode / agents；默认装当前项目，
+                <C>--global</C> 装用户级，幂等可重复执行）。装好后场景 description 常驻上下文、命中
+                场景才读全文，不再依赖 <C>guide_flow</C>；不装也不影响 MCP 使用。
+              </P>
               <H3>npx 免安装试用</H3>
               <CodeLight
                 code={'$ npx -y easywork-mcp     # 建议锁版本：npx -y easywork-mcp@<version>'}
@@ -868,6 +874,13 @@ function EnDoc({
         (stdio). It checks npm registry for a newer version in the background (timeout-bounded,
         silent on failure, at most once per 6h) and prints the upgrade command to stderr; CI or{' '}
         <C>EASYWORK_SKIP_UPDATE_CHECK=1</C> skips it.
+      </P>
+      <P>
+        Recommended companion: install the scene skills too — <C>npx easywork-skills install</C> (
+        <C>--host</C> claude / codex / cursor / opencode / agents; project-level by default,{' '}
+        <C>--global</C> for user-level, idempotent). Installed hosts get native progressive
+        disclosure — scene descriptions stay in context, the full playbook is read on demand — and
+        no longer need <C>guide_flow</C>; without it the MCP works exactly the same.
       </P>
       <H3>npx trial without install</H3>
       <CodeLight
