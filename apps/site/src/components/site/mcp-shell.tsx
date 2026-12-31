@@ -15,7 +15,7 @@ function chapterIndex(slug?: string): number {
 /** 左侧章节列表：sticky，当前章高亮。 */
 function ChapterList({ current, lang }: { current: string; lang: Lang }) {
   return (
-    <nav aria-label={lang === 'zh' ? '章节' : 'Chapters'} className="sticky top-20 flex flex-col gap-0.5">
+    <nav aria-label={lang === 'zh' ? '章节' : 'Chapters'} className="flex w-full flex-col gap-0.5">
       {MCP_CHAPTERS.map((c, i) => (
         <Link
           key={c.slug}
@@ -77,18 +77,21 @@ export function McpChapterShell({ lang, slug }: { lang: Lang; slug?: string }) {
   return (
     <>
       <SiteNav lang={lang} current="mcp" />
-      <main className="pt-13">
+      <main className="relative pt-13">
+        {/* 章节列表：≥1360px 时挂在正文列左侧留白区（正文整列页面居中，避免左重右空） */}
+        <div className="absolute top-40 hidden w-[220px] left-[calc(50%-648px)] min-[1360px]:block">
+          <ChapterList current={ch.slug} lang={lang} />
+        </div>
         <header className="border-b">
-          <div className="page-wrap pb-5 pt-12">
+          <div className="mx-auto w-full max-w-[768px] px-6 pb-5 pt-12">
             <p className="mb-1 font-mono text-[12px] text-muted-foreground">
               MCP · {String(idx + 1).padStart(2, '0')} / {String(MCP_CHAPTERS.length).padStart(2, '0')}
             </p>
             <h1 className="text-[30px] font-bold tracking-tight">{zh ? ch.zh : ch.en}</h1>
           </div>
         </header>
-        <div className="page-wrap grid grid-cols-[188px_1fr] items-start gap-11 pb-16 pt-8 max-md:grid-cols-1">
-          <ChapterList current={ch.slug} lang={lang} />
-          <article className="min-w-0 max-w-[720px]">
+        <div className="mx-auto w-full max-w-[768px] px-6 pb-16 pt-8">
+          <article className="min-w-0 [&>h2:first-of-type]:sr-only">
             <McpChapterContent slug={ch.slug} lang={lang} />
             <p className="mt-10 text-[13px] text-muted-foreground">
               {zh ? '更多实现细节见 GitHub 仓库：' : 'Implementation details in the GitHub repo: '}
