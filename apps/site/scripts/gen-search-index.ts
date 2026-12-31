@@ -19,6 +19,8 @@ interface Rec {
   group: Group
   title: string
   meta?: string
+  /** 结果列表展示用短描述（一行截断）；text 才是全文搜索域。 */
+  desc?: string
   text: string
   href: string
 }
@@ -56,35 +58,37 @@ function stripMd(md: string): string {
     .trim()
 }
 
-interface Head {
-  level: string
-  id?: string
-  title: string
-  start: number
-  end: number
+/** 取片段第一句「散文」：剔除代码块/按钮等非叙述文本，优先含中文的句子（结果列表 desc 用）。 */
+function firstProse(fragment: string): string {
+  const t = stripHtml(
+    fragment.replace(/<pre\b[\s\S]*?<\/pre>/g, ' ').replace(/<button\b[\s\S]*?<\/button>/g, ' '),
+  )
+  const sentence = t.split(/(?<=[。！？!?])/).find((s) => /[\u4e00-\u9fff]/.test(s)) ?? t
+  return sentence.slice(0, 90)
 }
 
-/** 从预渲染 HTML 按 H2 锚点切节（H3 无 id，折叠进所属 H2）。 */
+/** 从预渲染 HTML 按 H2 锚点切节：H3 无 id，其标题与内容折叠进所属 H2（否则紧跟 H3 的节正文为空）。 */
 function docSections(html: string, base: string, lang: 'zh' | 'en'): Rec[] {
   const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html
   const clean = main.replace(/<script[\s\S]*?<\/script>/g, '')
-  const heads: Head[] = [...clean.matchAll(/<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>/g)].map((m) => ({
-    level: m[1],
-    id: /id="([^"]+)"/.exec(m[2])?.[1],
-    title: stripHtml(m[3]),
+  const h2s = [...clean.matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)].map((m) => ({
+    id: /id="([^"]+)"/.exec(m[1])?.[1],
+    title: stripHtml(m[2]),
     start: m.index ?? 0,
     end: (m.index ?? 0) + m[0].length,
   }))
   const recs: Rec[] = []
-  for (let i = 0; i < heads.length; i++) {
-    const h = heads[i]
-    if (h.level !== '2' || !h.id) continue
-    const body = stripHtml(clean.slice(h.end, heads[i + 1]?.start ?? clean.length)).slice(0, 1600)
+  for (let i = 0; i < h2s.length; i++) {
+    const h = h2s[i]
+    if (!h.id) continue
+    const section = clean.slice(h.end, h2s[i + 1]?.start ?? clean.length)
+    const body = stripHtml(section).slice(0, 1600)
     recs.push({
       id: `doc:${h.id}`,
       group: 'docs',
       title: h.title,
       meta: lang === 'zh' ? '文档' : 'Docs',
+      desc: firstProse(section),
       text: `${h.title} ${body}`,
       href: `${base}#${h.id}`,
     })
@@ -121,6 +125,7 @@ function toolRecs(lang: 'zh' | 'en'): Rec[] {
         group: 'tools',
         title: t.name,
         meta: DOM_LABEL[dom]?.[lang] ?? dom,
+        desc: t.description,
         text: `${t.name} ${t.description} ${params}`,
         href: `${base}${t.name}`,
       })
@@ -141,6 +146,7 @@ function skillRecs(lang: 'zh' | 'en'): Rec[] {
     group: 'skills',
     title: s.name,
     meta: lang === 'zh' ? '场景 SKILL.md' : 'Scene SKILL.md',
+    desc: s.description,
     text: `${s.name} ${s.description} ${stripMd(s.body)}`.slice(0, 1600),
     href: `${base}/${s.name}/SKILL.md`,
   }))
@@ -157,6 +163,7 @@ function skillRecs(lang: 'zh' | 'en'): Rec[] {
       group: 'skills',
       title: 'TOOL_CONTRACT.md',
       meta: lang === 'zh' ? '工具契约' : 'Tool contract',
+      desc: firstProse(stripMd(ctext)),
       text: stripMd(ctext).slice(0, 1600),
       href: `${base}/TOOL_CONTRACT.md`,
     })

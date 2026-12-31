@@ -13,6 +13,7 @@ interface Rec {
   group: Group
   title: string
   meta?: string
+  desc?: string
   text: string
   href: string
 }
@@ -160,9 +161,11 @@ export function SiteSearch({ lang }: { lang: Lang }) {
           />
         </div>
         <Command.List className="max-h-[340px] overflow-y-auto overscroll-contain p-2">
-          <Command.Empty className="px-3 py-8 text-center text-[13px] text-muted-foreground">
-            {lang === 'zh' ? '无匹配结果' : 'No results'}
-          </Command.Empty>
+          {q.trim() !== '' && (
+            <Command.Empty className="px-3 py-8 text-center text-[13px] text-muted-foreground">
+              {lang === 'zh' ? '无匹配结果' : 'No results'}
+            </Command.Empty>
+          )}
           {groups.map(({ gr, items }) => (
             <Command.Group
               key={gr}
@@ -174,11 +177,18 @@ export function SiteSearch({ lang }: { lang: Lang }) {
                   key={r.id}
                   value={r.id}
                   onSelect={() => go(r)}
-                  className="flex cursor-pointer items-baseline gap-2 rounded-lg px-3 py-2 text-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
+                  className="flex cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2 text-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
                 >
-                  <span className="truncate text-[13.5px] font-medium">{r.title}</span>
-                  {r.meta && (
-                    <span className="flex-none text-[11px] text-muted-foreground">{r.meta}</span>
+                  <span className="flex items-baseline gap-2">
+                    <span className="truncate text-[13.5px] font-medium">{r.title}</span>
+                    {r.meta && (
+                      <span className="flex-none text-[11px] text-muted-foreground">{r.meta}</span>
+                    )}
+                  </span>
+                  {r.desc && (
+                    <span className="truncate text-[12px] leading-snug text-muted-foreground">
+                      {r.desc}
+                    </span>
                   )}
                 </Command.Item>
               ))}
