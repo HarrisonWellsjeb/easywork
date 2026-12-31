@@ -34,7 +34,7 @@ export function FileView({
               aria-selected={mode === m}
               onClick={() => setMode(m)}
               className={cn(
-                'rounded-[5px] px-2 py-0.5 text-[11.5px] transition-colors',
+                'cursor-pointer rounded-[5px] px-2 py-0.5 text-[11.5px] transition-colors',
                 mode === m
                   ? 'bg-background font-medium text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',

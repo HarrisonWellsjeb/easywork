@@ -36,7 +36,7 @@ export function CodeLight({
           timer.current = window.setTimeout(() => setState('idle'), 1800)
         }}
         className={cn(
-          'absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] transition-opacity',
+          'absolute right-2.5 top-2.5 inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] transition-opacity',
           'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           state === 'done'

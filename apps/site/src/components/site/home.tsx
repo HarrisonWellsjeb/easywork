@@ -436,7 +436,7 @@ function CopyCmdButton({ text, label, copied }: { text: string; label: string; c
         setDone(true)
         setTimeout(() => setDone(false), 1500)
       }}
-      className="rounded-md border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+      className="cursor-pointer rounded-md border bg-muted px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
     >
       {done ? copied : label}
     </button>

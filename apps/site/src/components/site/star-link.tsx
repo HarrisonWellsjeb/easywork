@@ -22,7 +22,6 @@ export function StarLink({ lang }: { lang: 'zh' | 'en' }) {
         target="_blank"
         rel="noopener"
         aria-label={tip}
-        title={tip}
         onClick={(e) => {
           if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
           e.preventDefault()

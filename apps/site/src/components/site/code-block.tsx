@@ -36,7 +36,7 @@ export function CodeBlock({
         <button
           type="button"
           onClick={onCopy}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11px] text-[#b0b0b5] transition-colors hover:bg-white/[0.12] hover:text-white"
+          className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11px] text-[#b0b0b5] transition-colors hover:bg-white/[0.12] hover:text-white"
         >
           {copied ? copiedText : copyLabel}
         </button>
