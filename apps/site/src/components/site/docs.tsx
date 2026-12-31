@@ -601,8 +601,8 @@ export function Docs({ lang }: { lang: Lang }) {
                   才出现在公网追踪页（当前部署默认内网，公网开放是部署开关）；
                 </li>
                 <li>
-                  管理台 env：<C>EASYWORK_CONSOLE_URL</C>（地址）+ <C>EASYWORK_CONSOLE_TOKEN</C>
-                  （上报 token），未配置时工具返回配置指引。
+                  上报零配置：管理台与 broker 同机部署（端口 <C>3100</C>
+                  ），地址由 broker 配置自动推导；<C>EASYWORK_CONSOLE_URL</C> 可覆盖。
                 </li>
               </UL>
 
@@ -631,12 +631,51 @@ export function Docs({ lang }: { lang: Lang }) {
                   [
                     'EASYWORK_CONSOLE_URL',
                     'e2e_upload_report',
-                    <>管理台地址（apps/console 部署地址）</>,
+                    <>
+                      可选覆盖管理台地址——缺省自动取 broker 主机 + 端口 <C>3100</C>
+                      （上报零配置）
+                    </>,
                   ],
                   [
-                    'EASYWORK_CONSOLE_TOKEN',
-                    'e2e_upload_report',
-                    <>管理台上报 token（服务端 E2E_UPLOAD_TOKEN）</>,
+                    'EASYWORK_TRANSPORT',
+                    'MCP server（remote 模式）',
+                    <>
+                      <C>http</C> 启用 HTTP 传输（缺省 stdio）
+                    </>,
+                  ],
+                  [
+                    'EASYWORK_PORT',
+                    'MCP server（remote 模式）',
+                    <>
+                      HTTP 监听端口，默认 <C>3002</C>
+                    </>,
+                  ],
+                  [
+                    'EASYWORK_PUBLIC_URL',
+                    'MCP server（remote 模式）',
+                    <>
+                      服务对外可达地址（oauth 模式校验 audience、登录回调用），缺省{' '}
+                      <C>http://127.0.0.1:&lt;port&gt;</C>
+                    </>,
+                  ],
+                  [
+                    'EASYWORK_AUTH_MODE',
+                    'MCP server（remote 模式）',
+                    <>
+                      <C>oauth</C>（broker JWKS 本地校验）/ <C>personal</C>（broker
+                      远程校验，按人隔离）/ <C>static</C>（配 EASYWORK_HTTP_TOKEN）/ 缺省{' '}
+                      <C>none</C>
+                    </>,
+                  ],
+                  [
+                    'EASYWORK_HTTP_TOKEN',
+                    'MCP server（remote 模式）',
+                    <>static 模式的固定访问 token（设置即隐含 static）</>,
+                  ],
+                  [
+                    'EASYWORK_ALLOWED_ORIGINS',
+                    'MCP server（remote 模式）',
+                    <>CORS 允许来源白名单（逗号分隔，跨源浏览器客户端需要）</>,
                   ],
                 ].map(([v, who, desc]) => (
                   <tr key={v as string} className={tr}>
@@ -915,8 +954,8 @@ function EnDoc({
           default);
         </li>
         <li>
-          Tool env: <C>EASYWORK_CONSOLE_URL</C> + <C>EASYWORK_CONSOLE_TOKEN</C> (server-side
-          E2E_UPLOAD_TOKEN).
+          Zero-config upload: the console shares the broker host (port <C>3100</C>) and the address
+          is derived automatically; <C>EASYWORK_CONSOLE_URL</C> overrides.
         </li>
       </UL>
 
@@ -938,8 +977,54 @@ function EnDoc({
               <C>1</C> skips update check (CI)
             </>,
           ],
-          ['EASYWORK_CONSOLE_URL', 'e2e_upload_report', <>Console address</>],
-          ['EASYWORK_CONSOLE_TOKEN', 'e2e_upload_report', <>Console upload token</>],
+          [
+            'EASYWORK_CONSOLE_URL',
+            'e2e_upload_report',
+            <>
+              Optional console URL override — defaults to the broker host + port <C>3100</C>{' '}
+              (zero-config upload)
+            </>,
+          ],
+          [
+            'EASYWORK_TRANSPORT',
+            'MCP server (remote mode)',
+            <>
+              <C>http</C> enables HTTP transport (default stdio)
+            </>,
+          ],
+          [
+            'EASYWORK_PORT',
+            'MCP server (remote mode)',
+            <>
+              HTTP listen port, default <C>3002</C>
+            </>,
+          ],
+          [
+            'EASYWORK_PUBLIC_URL',
+            'MCP server (remote mode)',
+            <>
+              Public address of the server (oauth audience check, login callbacks); default{' '}
+              <C>http://127.0.0.1:&lt;port&gt;</C>
+            </>,
+          ],
+          [
+            'EASYWORK_AUTH_MODE',
+            'MCP server (remote mode)',
+            <>
+              <C>oauth</C> (local broker JWKS verify) / <C>personal</C> (broker remote verify,
+              per-user pools) / <C>static</C> (set EASYWORK_HTTP_TOKEN) / default <C>none</C>
+            </>,
+          ],
+          [
+            'EASYWORK_HTTP_TOKEN',
+            'MCP server (remote mode)',
+            <>Fixed access token for static mode (setting it implies static)</>,
+          ],
+          [
+            'EASYWORK_ALLOWED_ORIGINS',
+            'MCP server (remote mode)',
+            <>CORS origin allowlist (comma-separated, for cross-origin browser clients)</>,
+          ],
         ].map(([v, who, desc]) => (
           <tr key={v as string} className={tr}>
             <td className={cn(td, 'whitespace-nowrap font-mono text-xs leading-relaxed')}>{v}</td>
