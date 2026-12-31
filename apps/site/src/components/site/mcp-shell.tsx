@@ -79,7 +79,7 @@ export function McpChapterShell({ lang, slug }: { lang: Lang; slug?: string }) {
       <SiteNav lang={lang} current="mcp" />
       <main className="relative pt-13">
         {/* 章节列表：≥1360px 时挂在正文列左侧留白区（正文整列页面居中，避免左重右空） */}
-        <div className="absolute top-40 hidden w-[220px] left-[calc(50%-648px)] min-[1360px]:block">
+        <div className="absolute top-40 hidden w-[184px] left-[calc(50%-616px)] min-[1360px]:block">
           <ChapterList current={ch.slug} lang={lang} />
         </div>
         <header className="border-b">
