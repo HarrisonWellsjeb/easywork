@@ -1,6 +1,7 @@
 import Link from 'next/link'
 
 import { CodeLight } from '@/components/site/code-light'
+import toolDetailsJson from '@/generated/tool-details.json'
 import { DocsToc } from '@/components/site/docs-toc'
 import { e2eT, type Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -13,6 +14,7 @@ const TOC: Record<Lang, Array<[string, string]>> = {
     ['hosts', '接入宿主'],
     ['login', '平台登录'],
     ['tools', '工具总览'],
+    ['tool-details', '工具详情'],
     ['scenes', '场景编排'],
     ['e2e', 'e2e 证据链上报'],
     ['env', '环境变量参考'],
@@ -25,6 +27,7 @@ const TOC: Record<Lang, Array<[string, string]>> = {
     ['hosts', 'Register with hosts'],
     ['login', 'Platform login'],
     ['tools', 'Tool overview'],
+    ['tool-details', 'Tool reference'],
     ['scenes', 'Scene orchestration'],
     ['e2e', 'e2e evidence upload'],
     ['env', 'Env reference'],
@@ -105,6 +108,72 @@ function Tools({ list, groups, en }: { list: string[]; groups?: ToolGroup[]; en?
         </code>
       ))}
     </span>
+  )
+}
+
+type ToolParam = { name: string; type: string; required: boolean; description?: string }
+type ToolDetail = { name: string; description: string; params: ToolParam[] }
+const TOOL_DETAILS = toolDetailsJson as Record<string, ToolDetail[]>
+
+const DOM_LABEL: Record<string, { zh: string; en: string }> = {
+  teambition: { zh: 'Teambition', en: 'Teambition' },
+  gitlab: { zh: 'GitLab', en: 'GitLab' },
+  review: { zh: '代码评审', en: 'Code review' },
+  figma: { zh: 'Figma', en: 'Figma' },
+  dingtalk: { zh: '钉钉', en: 'DingTalk' },
+  ops: { zh: '运维', en: 'Ops' },
+  e2e: { zh: 'e2e 证据链', en: 'e2e evidence' },
+  guide: { zh: '编排指南', en: 'Orchestration' },
+}
+
+/** 单域工具详情表：工具 / 说明 / 入参（数据由 gen-tool-docs 从 mcp 源码生成）。 */
+function ToolDetailTable({ dom, en }: { dom: string; en?: boolean }) {
+  const tools = TOOL_DETAILS[dom] ?? []
+  if (tools.length === 0) return null
+  return (
+    <div className="my-3">
+      <div className="mb-1.5 flex items-baseline gap-2">
+        <Dot dom={dom} />
+        <span className="text-[13.5px] font-semibold">
+          {en ? DOM_LABEL[dom]?.en : DOM_LABEL[dom]?.zh}
+        </span>
+        <span className="text-[12px] text-muted-foreground">{tools.length}</span>
+      </div>
+      <DataTable head={en ? ['Tool', 'Description', 'Params'] : ['工具', '说明', '入参']}>
+        {tools.map((t) => (
+          <tr key={t.name} className={tr}>
+            <td className={cn(td, 'whitespace-nowrap font-mono text-[12px] font-medium')}>
+              {t.name}
+            </td>
+            <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>
+              {t.description}
+            </td>
+            <td className={cn(td, 'text-[12px] leading-relaxed')}>
+              {t.params.length === 0 ? (
+                <span className="text-muted-foreground">—</span>
+              ) : (
+                <span className="flex flex-col gap-1">
+                  {t.params.map((p) => (
+                    <span key={p.name}>
+                      <C>{p.name}</C>{' '}
+                      <span className="font-mono text-[11px] text-muted-foreground">{p.type}</span>
+                      {!p.required && (
+                        <span className="ml-1 text-[11px] text-muted-foreground">
+                          {en ? 'optional' : '可选'}
+                        </span>
+                      )}
+                      {p.description && (
+                        <span className="text-muted-foreground"> — {p.description}</span>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </DataTable>
+    </div>
   )
 }
 
@@ -508,6 +577,15 @@ export function Docs({ lang }: { lang: Lang }) {
                 ))}
               </DataTable>
 
+              <H2 id="tool-details">工具详情</H2>
+              <P>
+                44 个工具的用途与完整入参——构建时从 easywork-mcp 源码生成（提取 description 与 zod
+                schema），与 agent 实际看到的工具文案同源。
+              </P>
+              {TOOL_ROWS.map((row) => (
+                <ToolDetailTable key={row.dom} dom={row.dom} />
+              ))}
+
               <H2 id="scenes">场景编排</H2>
               <P>
                 跨工具场景流程不写死在工具里，统一维护为 skills 约定（Agent Skills
@@ -903,6 +981,16 @@ function EnDoc({
           </tr>
         ))}
       </DataTable>
+
+      <H2 id="tool-details">Tool reference</H2>
+      <P>
+        Every tool's purpose and full input schema, generated from the easywork-mcp source at build
+        time (descriptions and zod schemas). Descriptions stay in Chinese as authored — they are the
+        exact strings the agent sees.
+      </P>
+      {TOOL_ROWS.map((row) => (
+        <ToolDetailTable key={row.dom} dom={row.dom} en />
+      ))}
 
       <H2 id="scenes">Scene orchestration</H2>
       <P>

@@ -1,0 +1,1271 @@
+{
+  "teambition": [
+    {
+      "name": "tb_login",
+      "description": "登录 Teambition（SSO OAuth）。无 loginId：发起登录，返回 authorizeUrl（请给用户在浏览器打开完成授权），完成后携带同一 loginId 再次调用本工具确认；带 loginId：确认登录并返回 { userId, orgId? }。登录态写入 ~/.easywork/user-token.json（全局共享、自动刷新），登录一次长期有效。任何 tb_* 工具返回鉴权失败时调用本工具。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "loginId",
+          "type": "string",
+          "required": false,
+          "description": "两步式登录会话 id（首次调用不传）"
+        }
+      ]
+    },
+    {
+      "name": "tb_resolve_user_id",
+      "description": "把成员姓名解析为 Teambition userId：按姓名关键字搜索企业成员，返回精简列表（userId/name/title/email），同名多条全返回。需要 userId（如评论 @ 的 mentionUserIds）而只有姓名时调用。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "成员姓名关键字（如「江杰」，支持模糊）"
+        },
+        {
+          "name": "pageSize",
+          "type": "number",
+          "required": false,
+          "description": "每页数量（默认服务端决定）"
+        }
+      ]
+    },
+    {
+      "name": "tb_get_task",
+      "description": "按短编号查询 Teambition 任务详情。返回 content（标题）、note（描述）、sprintId、tfsId（当前状态）、customfields、任务类型 sfcName、执行人 executorId（可作评论 @ 的 userId）与前台链接 link。需要任务内容/字段/状态时调用；taskId 可用于其他 tb_* 工具。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "shortIds",
+          "type": "string",
+          "required": true,
+          "description": "任务短编号（形如 LTNQ-19995），多个用英文逗号分隔"
+        }
+      ]
+    },
+    {
+      "name": "tb_list_my_projects",
+      "description": "列出当前登录用户参与的 Teambition 项目（精简：projectId/name/uniqueIdPrefix，已剔除归档与模板项目）。只知道自然语言信息（如项目名、迭代名）而无任何任务短编号时，从这里拿 projectId 开始后续查询；uniqueIdPrefix 为本项目任务短编号前缀（如 LTNQ）。q 支持项目名模糊过滤；参与多个项目时按名称匹配或让用户选定。后续衔接：tb_search_sprints（迭代名→sprintId）→ tb_query_tasks（TQL 圈选任务）。TB 项目与 git 仓库解耦，同一代码库的历史迭代任务可能在旧 TB 项目——多候选时配合 tb_search_sprints 按迭代名甄别。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "q",
+          "type": "string",
+          "required": false,
+          "description": "项目名模糊过滤关键字（缺省返回全部参与项目）"
+        }
+      ]
+    },
+    {
+      "name": "tb_search_sprints",
+      "description": "搜索项目下的迭代（sprint）列表，返回精简字段（id/name/status/起止时间）。只知道迭代名而需要 sprintId 时调用（如按迭代筛选任务，sprintId 用于 tb_query_tasks 的 TQL 过滤）；用户口头迭代名（如 610 / 6.1.0）直接作 q 模糊匹配；projectId 取自 tb_list_my_projects 或 tb_get_task 返回。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID（tb_list_my_projects 或 tb_get_task 返回的 projectId）"
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "required": false,
+          "description": "迭代名字模糊查关键字（缺省返回全部迭代）"
+        }
+      ]
+    },
+    {
+      "name": "tb_query_tasks",
+      "description": "按 TQL 查询项目任务列表（自动翻页返回全量）。TQL 为「筛选字段+操作符+值」表达式，多个用 AND/OR 连接，可尾缀 ORDER BY <字段> ASC|DESC。常用筛选字段：sprintId、sfcId（任务类型）、tfsId/taskflowstatusId（状态）、executorId、priority、isDone、text（标题与备注）、dueDate、created、exceedDueDate；操作符：= != > >= < <= IN NOT IN ~ !~。示例：'sprintId = <id> AND isDone = false'、'sprintId = <id> AND sfcId = <缺陷类型id> ORDER BY priority DESC'、'text ~ 白屏 AND isDone = false'。返回任务精简列表（taskId/tbId/content/sfcName/isDone/priority 等）与项目任务类型清单 sfcTypes（组 sfcId 过滤时取值）；taskId 可直接用于其他 tb_* 工具。onlyMine=true 自动追加当前登录用户执行人过滤（只查我名下任务）。tbId（短编号，MR 标题关联用）自动按项目前缀组装；查不到前缀时传 shortIdPrefix（如 LTNQ）显式指定。状态口径用 statuses 精确过滤（如 待处理,修复中,重新打开；isDone = false 会混入流转后未关闭任务，返回附 statusFilter 报告）。批量修复多任务：按改动面分组（同根因一组，或同一页面/Modal/Drawer/组件一组——样式与逻辑可混合；勿按功能模块分——粒度太大），一组 = 一个 commit = 一个 MR（首行与标题都写组内全部短编号，gl_create_mr 合并后按标题自动流转），修复后逐任务 tb_add_task_comment 留痕、tb_update_defect_reason 同组共用根因文案。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID（tb_list_my_projects 或 tb_get_task 返回的 projectId）"
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "required": false,
+          "description": "TQL 查询语句，如 'sprintId = <id> AND isDone = false'（缺省返回项目全部任务）"
+        },
+        {
+          "name": "onlyMine",
+          "type": "boolean",
+          "required": false,
+          "description": "为 true 时只查当前登录用户执行的任务（executorId = 我）"
+        },
+        {
+          "name": "shortIdPrefix",
+          "type": "string",
+          "required": false,
+          "description": "任务短编号字母前缀（如 LTNQ）；缺省自动查项目前缀，查不到时显式传入"
+        },
+        {
+          "name": "statuses",
+          "type": "string",
+          "required": false,
+          "description": "逗号分隔流程节点（状态）名精确过滤，如 待处理,修复中,重新打开——圈待修缺陷时传它：isDone = false 会混入「已修复未打包/开发完成」等流转后未关闭任务"
+        }
+      ]
+    },
+    {
+      "name": "tb_create_task",
+      "description": "在 Teambition 项目中创建任务或缺陷。支持传 projectId 或项目短编号前缀（如 PROJ，自动解析），taskType 默认「缺陷」（也可传 任务/需求 等项目已有类型名或 sfcId）；tags 与 customfields 均内置按项目名称自动解析，未命中时报错并列出该项目全部可用候选名，无需额外查表。返回新建任务的 taskId、tbId（短编号）与前台链接 link。迭代 id 可先用 tb_search_sprints 获取，人员 userId 可用 tb_resolve_user_id 获取（executorId 传 \"me\" 直接指派给当前登录人）。若需为新建任务附带截图/附件，可拿到返回的 tbId/taskId 后调用 tb_add_task_comment。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID（tb_list_my_projects 返回）或项目短编号前缀（如 PROJ，自动按参与项目解析）"
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true,
+          "description": "任务/缺陷标题"
+        },
+        {
+          "name": "taskType",
+          "type": "string",
+          "required": false,
+          "description": "任务类型名或 sfcId（默认「缺陷」，如 缺陷 / 任务 / 需求）"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": "任务描述/备注（支持 markdown）"
+        },
+        {
+          "name": "sprintId",
+          "type": "string",
+          "required": false,
+          "description": "所属迭代 ID（tb_search_sprints 获取；部分项目的缺陷类型要求必填）"
+        },
+        {
+          "name": "executorId",
+          "type": "string",
+          "required": false,
+          "description": "执行人 userId（tb_resolve_user_id 获取；传 \"me\" 指派给当前登录用户）"
+        },
+        {
+          "name": "involveMembers",
+          "type": "string[]",
+          "required": false,
+          "description": "参与者 userId 列表"
+        },
+        {
+          "name": "tags",
+          "type": "string[]",
+          "required": false,
+          "description": "标签名或标签 ID 列表（如 [\"自测\", \"后端\"]），按项目自动解析；传错时报错并列出全部可用标签"
+        },
+        {
+          "name": "priority",
+          "type": "string | number",
+          "required": false,
+          "description": "优先级：较低(-10) / 普通(0) / 紧急(1) / 非常紧急(2)，缺省走项目默认"
+        },
+        {
+          "name": "startDate",
+          "type": "string",
+          "required": false,
+          "description": "开始时间（ISO 8601，如 2026-12-22T00:00:00Z）"
+        },
+        {
+          "name": "dueDate",
+          "type": "string",
+          "required": false,
+          "description": "截止时间（ISO 8601）"
+        },
+        {
+          "name": "parentTaskId",
+          "type": "string",
+          "required": false,
+          "description": "父任务长 ID（创建子任务时传入）"
+        },
+        {
+          "name": "customfields",
+          "type": "record",
+          "required": false,
+          "description": "自定义字段键值映射（如 {\"严重程度\": \"严重\", \"缺陷类型\": \"功能\"}），按项目字段名与选项名自动解析；传错时报错并列出可用项"
+        }
+      ]
+    },
+    {
+      "name": "tb_download_task_files",
+      "description": "返回 Teambition 任务富文本字段的正文（markdown，html 已转换省 token）与附件下载直链列表（OSS 签名公网地址，有时效），直链由调用方自行下载落盘。覆盖任务描述（note）与 rtf 类型自定义字段（需求描述/缺陷原因等），contents 按字段返回正文、files 返回内联图片与文件附件直链；默认拉取全部富文本字段，可用 fields 指定；无内容字段以 skipped 返回。需要读任务描述/需求/缺陷原因正文或取附件原件时调用；字段清单可先用 tb_get_task 查 customfields。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": true,
+          "description": "任务短编号（形如 LTNQ-19995）"
+        },
+        {
+          "name": "fields",
+          "type": "string",
+          "required": false,
+          "description": "可选，逗号分隔的富文本字段（note 或 cf:<cfId>，裸 cfId 自动补前缀）；缺省拉取 note + 全部 rtf 自定义字段"
+        }
+      ]
+    },
+    {
+      "name": "tb_get_task_comments",
+      "description": "拉取 Teambition 任务的评论列表：正文（markdown；富文本 html 自动转 markdown，renderMode 区分原始格式）、创建人、时间，附件以 files（fileToken）与 attachments（富文本内联附件）字段返回，不落盘。需要读任务评论区内容时调用；附件原件直链用 tb_download_comment_files 换取；发评论用 tb_add_task_comment。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": true,
+          "description": "任务短编号（形如 LTNQ-19995）"
+        }
+      ]
+    },
+    {
+      "name": "tb_download_comment_files",
+      "description": "返回 Teambition 任务评论区附件的下载直链列表（OSS 签名公网地址，有时效），由调用方自行下载落盘。覆盖两类附件：评论文件附件（files 的 fileToken 换签名直链，需应用开通 tb-core:teambition:work:get 权限）与富文本评论内联附件（attachments 直出）；换不到链接的以 skipped 返回原因，不静默丢失。与 tb_get_task_comments 配合：拉到评论后需要附件原件时调用。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "task",
+          "type": "string",
+          "required": true,
+          "description": "任务短编号（形如 LTNQ-19995）"
+        }
+      ]
+    },
+    {
+      "name": "tb_add_task_comment",
+      "description": "在指定 Teambition 任务下发表评论（markdown）。用于任务留痕、进展同步、缺陷附带截图/日志等场景。可用 files 附带附件，支持两种形态：{ filePath, filename? }（本地文件路径，推荐用于截图/大文件，避免 base64 占用上下文）或 { filename, contentBase64 }，自动上传为评论附件。@ 规则：正文里以 @ 提及任何成员时，必须同步把对方的 Teambition userId 传入 mentionUserIds——正文只写 @文本 不生效，也不会触发钉钉私信；传了 mentionUserIds 默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "任务短编号（形如 LTNQ-19995）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true,
+          "description": "评论正文（支持 markdown）"
+        },
+        {
+          "name": "files",
+          "type": "object | object[]",
+          "required": false,
+          "description": "附件列表（可选，截图/日志），逐个上传为评论附件；需应用开通 tb-core:teambition:file:create 权限"
+        },
+        {
+          "name": "mentionUserIds",
+          "type": "string[]",
+          "required": false,
+          "description": "被 @ 的用户 ID 列表。正文出现 @某成员 时必须在此透传其 userId，否则提及不生效且不触发钉钉私信；传入后默认同时钉钉私聊提醒对方（isDingTalkPM，默认 true）"
+        }
+      ]
+    },
+    {
+      "name": "tb_update_task_status",
+      "description": "流转 Teambition 任务状态（如「待合并」「开发中」「已完成」，需为该任务流程中的可用状态名）。可选附带一条说明评论（note）。状态不确定时可用 list 模式查询可用状态。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "任务短编号（形如 LTNQ-19995）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "description": "目标状态名（Teambition 看板上的状态，如 待合并/开发中/已完成）"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": "流转时附带的说明（可选，会作为评论发表）"
+        },
+        {
+          "name": "list",
+          "type": "boolean",
+          "required": false,
+          "description": "仅查询该任务的可用状态列表（只读，不需要 status）"
+        }
+      ]
+    },
+    {
+      "name": "tb_update_task",
+      "description": "更新 Teambition 任务/缺陷的标题（content）与/或描述备注（note）。支持按需局部更新：至少提供 content 或 note 之一，未传字段保持原值不变；content 不可为空白；note 支持 markdown（非空时自动经富文本 token 渲染以保留 Teambition 前台样式，传 \"\" 可清空备注）；写入后自动回查任务校验生效。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "任务短编号（形如 PROJ-101）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": false,
+          "description": "新任务标题（不可为空白；未传保持原值不变）"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "required": false,
+          "description": "新任务描述/备注（支持 markdown；传 \"\" 清空备注；未传保持原值不变）"
+        }
+      ]
+    },
+    {
+      "name": "tb_update_task_executor",
+      "description": "修改 Teambition 任务/缺陷的执行人（支持指派或清空）。executorId 支持传 \"me\"（指派给当前登录用户）、24 位 userId、成员姓名（自动按企业成员解析，同名多候选时报错列出）或 \"\"（空字符串，清空执行人/未指派）；写入后自动回查任务校验生效。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "任务短编号（形如 PROJ-101）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        },
+        {
+          "name": "executorId",
+          "type": "string",
+          "required": true,
+          "description": "目标执行人：传 \"me\" 指派给自己，传 24 位 userId 直接指派，传成员姓名自动解析，传 \"\" 清空执行人（未指派）"
+        }
+      ]
+    },
+    {
+      "name": "tb_update_defect_reason",
+      "description": "回写缺陷任务的「缺陷原因及修复方案」自定义字段（富文本，markdown 格式：根因分析 + 修复思路/改动点）。字段 id 按任务所属项目自动解析（项目间 id 不同、字段重建后会变，不用手工指定）；匹配到多个候选时报错并列出，可用 fieldId 显式指定。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "缺陷任务短编号（形如 LTNQ-19995）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "description": "缺陷原因和修复方案（markdown 文本：根因分析 + 修复思路/改动点）"
+        },
+        {
+          "name": "fieldId",
+          "type": "string",
+          "required": false,
+          "description": "自定义字段 id（默认按名称自动解析，多候选时显式指定）"
+        }
+      ]
+    },
+    {
+      "name": "tb_list_testplans",
+      "description": "列出 Teambition 项目下的测试计划（testplan）列表，返回 id、name、起止时间与挂起状态。支持传 projectId 或项目短编号前缀（如 OYUZ，自动解析），可用 q 按计划名模糊过滤。拿到 testplanId 后配合 tb_get_testplan_cases 拉取计划内执行用例。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID（tb_list_my_projects 返回）或项目短编号前缀（如 OYUZ、LTNQ）"
+        },
+        {
+          "name": "q",
+          "type": "string",
+          "required": false,
+          "description": "测试计划名称模糊过滤关键字（缺省返回全部）"
+        },
+        {
+          "name": "includeSuspended",
+          "type": "boolean",
+          "required": false,
+          "description": "是否包含已暂停/挂起的测试计划（默认 false）"
+        }
+      ]
+    },
+    {
+      "name": "tb_get_testplan_cases",
+      "description": "查询 Teambition 测试计划下的执行测试用例列表（自动翻页并合并分组路径与工作流状态名）。保留前置条件、测试步骤（desc/expected/actual/resultStatus）、优先级、执行人、自定义字段与 flowstatusId/flowStatusName；支持按 module、statuses（中文状态名或 ID，逗号分隔）、executorId（支持 \"me\"）、caseIds 过滤。includeLinks 默认 false（避免大计划 N+1），设为 true 时并发拉取每条命中用例的关联对象（如已关联缺陷）。配合 tb_list_testplans 获取 testplanId；状态流转用 tb_update_testcase_status，关联缺陷用 tb_link_testcase_defect。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ）"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": true,
+          "description": "测试计划 ID（tb_list_testplans 返回）"
+        },
+        {
+          "name": "module",
+          "type": "string",
+          "required": false,
+          "description": "按模块/分组路径模糊过滤（逗号分隔多关键字，命中任一即保留）"
+        },
+        {
+          "name": "statuses",
+          "type": "string",
+          "required": false,
+          "description": "逗号分隔测试工作流状态名或 ID（如 待评审,执行中,未通过）"
+        },
+        {
+          "name": "executorId",
+          "type": "string",
+          "required": false,
+          "description": "按执行人 userId 过滤（传 \"me\" 匹配当前登录用户）"
+        },
+        {
+          "name": "caseIds",
+          "type": "string[] | string",
+          "required": false,
+          "description": "精确过滤指定执行用例 ID（数组或逗号分隔字符串）"
+        },
+        {
+          "name": "includeLinks",
+          "type": "boolean",
+          "required": false,
+          "description": "是否并发拉取命中用例的关联对象列表（默认 false）"
+        }
+      ]
+    },
+    {
+      "name": "tb_update_testcase_status",
+      "description": "流转 Teambition 测试计划执行用例的工作流状态（如「执行中」「阻塞」「已通过」「未通过」），按项目测试工作流自动解析状态名与 flowStatusId。不确定可用状态时传 list=true 只读查询项目全部测试状态节点。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ）"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": true,
+          "description": "测试计划 ID"
+        },
+        {
+          "name": "testcaseId",
+          "type": "string",
+          "required": false,
+          "description": "执行用例 ID（list=true 仅查状态列表时可省略）"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "description": "目标状态名或 flowStatusId（如 执行中/阻塞/已通过/未通过）"
+        },
+        {
+          "name": "list",
+          "type": "boolean",
+          "required": false,
+          "description": "仅查询项目可用的测试工作流状态列表（只读，不需要 status）"
+        }
+      ]
+    },
+    {
+      "name": "tb_add_testcase_comment",
+      "description": "在 Teambition 测试计划执行用例下发表纯文本评论（最长 10000 字符）。用于记录执行摘要、关联缺陷短编号与链接等留痕信息；注意 Teambition OpenAPI 用例评论不支持附件且无读取评论接口，截图/日志附件请挂在缺陷任务的评论下（tb_add_task_comment）。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ）"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": true,
+          "description": "测试计划 ID"
+        },
+        {
+          "name": "testcaseId",
+          "type": "string",
+          "required": true,
+          "description": "执行用例 ID"
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": true,
+          "description": "纯文本评论内容（1~10000 字符）"
+        }
+      ]
+    },
+    {
+      "name": "tb_link_testcase_defect",
+      "description": "把 Teambition 测试计划执行用例与缺陷/任务建立关联。优先调用执行用例侧原生 objectlink/create；若当前应用未开通 testcase:objectlink:create（403/00005），自动降级走任务侧 POST /v3/task/{taskId}/objectlinks（linkedType=\"testcase\"）并在返回中通过 linkMethod 与 warning 明确提示。tbId 与 taskId 至少提供一个。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ）"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": true,
+          "description": "测试计划 ID"
+        },
+        {
+          "name": "testcaseId",
+          "type": "string",
+          "required": true,
+          "description": "执行用例 ID"
+        },
+        {
+          "name": "tbId",
+          "type": "string",
+          "required": false,
+          "description": "缺陷/任务短编号（如 OYUZ-1728）"
+        },
+        {
+          "name": "taskId",
+          "type": "string",
+          "required": false,
+          "description": "任务长 id（tb_get_task 返回的 taskId，优先于 tbId）"
+        }
+      ]
+    },
+    {
+      "name": "tb_create_testplan_group",
+      "description": "在 Teambition 测试计划下创建用例分组（支持传 parentId 创建多级子分组）。支持传 projectId 或项目短编号前缀（如 OYUZ、LTNQ），默认 reuseExisting=true 在同父级下命中同名分组时直接复用避免重复建组；返回的 group.id 可直接传给 tb_create_testcase 的 commongroupId。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ、LTNQ）"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": true,
+          "description": "测试计划 ID（tb_list_testplans 返回）"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "分组名称"
+        },
+        {
+          "name": "parentId",
+          "type": "string",
+          "required": false,
+          "description": "父分组 ID（省略时创建一级分组）"
+        },
+        {
+          "name": "reuseExisting",
+          "type": "boolean",
+          "required": false,
+          "description": "同父级下已存在同名分组时是否直接复用（默认 true）"
+        }
+      ]
+    },
+    {
+      "name": "tb_create_testcase",
+      "description": "在 Teambition 项目（或指定测试计划）中创建测试用例。传入 testplanId 时直接在对应测试计划下创建执行用例并同步入项目用例库；支持 projectId 短编号前缀、commongroupId（tb_create_testplan_group 返回）、前置条件、结构化测试步骤（desc/expected）、优先级（0~3 或 P0~P3）与执行人（executorId 传 \"me\" 指派给当前登录用户）。若返回鉴权/未登录错误，请调用本工具。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "项目 ID 或项目短编号前缀（如 OYUZ、LTNQ）"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "用例标题"
+        },
+        {
+          "name": "testplanId",
+          "type": "string",
+          "required": false,
+          "description": "目标测试计划 ID（传入时直接在该测试计划下创建执行用例）"
+        },
+        {
+          "name": "commongroupId",
+          "type": "string",
+          "required": false,
+          "description": "所属分组 ID（tb_create_testplan_group 返回）"
+        },
+        {
+          "name": "precondition",
+          "type": "string",
+          "required": false,
+          "description": "前置条件"
+        },
+        {
+          "name": "steps",
+          "type": "object[]",
+          "required": false,
+          "description": "结构化测试步骤列表"
+        },
+        {
+          "name": "priority",
+          "type": "number | string",
+          "required": false,
+          "description": "优先级：0/1/2/3 或 P0/P1/P2/P3"
+        },
+        {
+          "name": "executorId",
+          "type": "string",
+          "required": false,
+          "description": "执行人 userId（传 \"me\" 自动指派给当前登录用户）"
+        },
+        {
+          "name": "caseType",
+          "type": "string | number",
+          "required": false,
+          "description": "用例类型"
+        },
+        {
+          "name": "tagIds",
+          "type": "string[]",
+          "required": false,
+          "description": "标签 ID 列表"
+        }
+      ]
+    }
+  ],
+  "gitlab": [
+    {
+      "name": "gl_login",
+      "description": "登录 GitLab（OAuth）：stdio 下自动打开浏览器完成授权；http 下返回 authorizeUrl（转交用户打开），完成后携带返回的 loginId 再次调用本工具确认。任何 gl_* 工具返回鉴权失败时调用本工具。",
+      "params": [
+        {
+          "name": "loginId",
+          "type": "string",
+          "required": false,
+          "description": "两步式登录：第一步返回的 loginId（第二步确认时携带）"
+        }
+      ]
+    },
+    {
+      "name": "gl_merge_members",
+      "description": "列出指定 GitLab 项目有 MR 合并权限的成员，含 id/name/username。其 id 可传给 gl_create_mr 的 assigneeId。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        }
+      ]
+    },
+    {
+      "name": "gl_list_mrs",
+      "description": "列出 GitLab Merge Request（默认跨全部项目查询我创建的 opened MR，无需身处 git 仓库目录；也可传 currentProjectOnly=true 查当前项目或传 projectId 查指定项目）。每条返回 iid、project_id、project、title、state、分支、评审人、blocking_discussions_resolved、web_url 等；拿到 project_id 与 iid 后可直接传给 gl_get_mr / gl_mr_threads / gl_reply_thread。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "scope",
+          "type": "\"created_by_me\" | \"assigned_to_me\" | \"all\"",
+          "required": false,
+          "description": "查询范围：created_by_me（默认，我创建的）/ assigned_to_me（指派给我的）/ all"
+        },
+        {
+          "name": "state",
+          "type": "\"opened\" | \"merged\" | \"closed\" | \"locked\" | \"all\"",
+          "required": false,
+          "description": "MR 状态过滤：opened（默认）/ merged / closed / locked / all"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": false,
+          "description": "可选：限定单个 GitLab 项目 ID（如 \"54\"）或项目路径（如 \"acme/service-pkg\"）"
+        },
+        {
+          "name": "currentProjectOnly",
+          "type": "boolean",
+          "required": false,
+          "description": "是否仅查当前仓库（按 git origin 定位，默认 false 查跨项目全部）"
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "按标题或描述关键字过滤"
+        },
+        {
+          "name": "sourceBranch",
+          "type": "string",
+          "required": false,
+          "description": "按源分支名过滤"
+        },
+        {
+          "name": "targetBranch",
+          "type": "string",
+          "required": false,
+          "description": "按目标分支名过滤"
+        },
+        {
+          "name": "authorUsername",
+          "type": "string",
+          "required": false,
+          "description": "按作者用户名过滤"
+        },
+        {
+          "name": "assigneeUsername",
+          "type": "string",
+          "required": false,
+          "description": "按指派人用户名过滤"
+        },
+        {
+          "name": "orderBy",
+          "type": "\"updated_at\" | \"created_at\"",
+          "required": false,
+          "description": "排序字段：updated_at（默认）/ created_at"
+        },
+        {
+          "name": "sort",
+          "type": "\"desc\" | \"asc\"",
+          "required": false,
+          "description": "排序方向：desc（默认）/ asc"
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": false,
+          "description": "最多返回条数（默认 50，最大 200，自动翻页）"
+        }
+      ]
+    },
+    {
+      "name": "gl_create_mr",
+      "description": "在指定 GitLab 项目创建 Merge Request（不执行 git push，请自行推送源分支）。返回完整 MR JSON（iid、web_url 等，后续 gl_get_mr / gl_mr_threads / gl_reply_thread 用 iid 锁定）。title 由调用方按 commit 内容组装；评审人 id 用 gl_merge_members 查询。**标题必须包含全部关联 Teambition 任务短编号**（如 'LTNQ-1234 修复登录白屏'；一次修复多个任务时空格分隔，如 'LTNQ-1 LTNQ-2 修复xxx'）——MR 合并后 webhook 按标题短编号自动流转对应任务状态。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        },
+        {
+          "name": "sourceBranch",
+          "type": "string",
+          "required": true,
+          "description": "源分支（需已推送到远程）"
+        },
+        {
+          "name": "targetBranch",
+          "type": "string",
+          "required": true,
+          "description": "目标分支（如 release-x.y.z / master）"
+        },
+        {
+          "name": "assigneeId",
+          "type": "number",
+          "required": true,
+          "description": "评审人用户 id（gl_merge_members 查询）"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "MR 标题：须含全部关联任务短编号（多个空格分隔，如 LTNQ-1 LTNQ-2 修复xxx），合并后按标题自动流转任务"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "MR 描述（可选）"
+        }
+      ]
+    },
+    {
+      "name": "gl_get_mr",
+      "description": "按 iid 查询指定 GitLab 项目的 Merge Request 详情（状态、分支、评审人、web_url 等）。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        },
+        {
+          "name": "mrIid",
+          "type": "number",
+          "required": true,
+          "description": "MR 的 iid（项目内编号，非全局 id）"
+        }
+      ]
+    },
+    {
+      "name": "gl_update_mr",
+      "description": "更新指定 GitLab Merge Request（PUT /api/v4/projects/:id/merge_requests/:iid）：支持修改标题、描述、指派人（assigneeId 传 0 取消指派 / assigneeIds）、评审人（reviewerIds）、目标分支、squash、合并后删源分支、标签或开关状态（close/reopen）。未传字段保持原值不变；至少提供一个待更新字段。projectId 可选，缺省从当前仓库 git origin 解析。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": false,
+          "description": "可选：GitLab 项目 ID 或项目全路径（缺省从当前仓库 git origin 解析）"
+        },
+        {
+          "name": "iid",
+          "type": "number",
+          "required": true,
+          "description": "MR 的 iid（项目内编号，正整数）"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "description": "新 MR 标题"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "description": "新 MR 描述（传空字符串可清空）"
+        },
+        {
+          "name": "assigneeId",
+          "type": "number",
+          "required": false,
+          "description": "指派人用户 id（gl_merge_members 查询；传 0 取消指派）"
+        },
+        {
+          "name": "assigneeIds",
+          "type": "number[]",
+          "required": false,
+          "description": "多指派人用户 id 列表（传 [] 清空；与 assigneeId 互斥）"
+        },
+        {
+          "name": "reviewerIds",
+          "type": "number[]",
+          "required": false,
+          "description": "评审人用户 id 列表（传 [] 清空）"
+        },
+        {
+          "name": "targetBranch",
+          "type": "string",
+          "required": false,
+          "description": "新目标分支"
+        },
+        {
+          "name": "squash",
+          "type": "boolean",
+          "required": false,
+          "description": "合并时是否 squash"
+        },
+        {
+          "name": "removeSourceBranch",
+          "type": "boolean",
+          "required": false,
+          "description": "合并后是否删除源分支"
+        },
+        {
+          "name": "labels",
+          "type": "string[] | string",
+          "required": false,
+          "description": "标签列表（字符串数组或逗号分隔字符串；传 [] 或 \"\" 清空）"
+        },
+        {
+          "name": "stateEvent",
+          "type": "\"close\" | \"reopen\"",
+          "required": false,
+          "description": "MR 状态变更事件：close（关闭）/ reopen（重新打开）"
+        }
+      ]
+    },
+    {
+      "name": "gl_list_commits",
+      "description": "列出指定项目源分支相对目标分支的全部 commit（每条含 subject/body，按时间正序）。生成 MR 标题/描述、或汇总多个 commit 成一份 MR 总纲时调用。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        },
+        {
+          "name": "sourceBranch",
+          "type": "string",
+          "required": true,
+          "description": "源分支"
+        },
+        {
+          "name": "targetBranch",
+          "type": "string",
+          "required": true,
+          "description": "目标分支（如 release-x.y.z）"
+        }
+      ]
+    },
+    {
+      "name": "gl_mr_threads",
+      "description": "拉取指定 MR 的评审讨论 threads（已过滤系统消息，默认只返回未 resolved 的），每条含 discussion_id/author/body/file/line。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        },
+        {
+          "name": "mrIid",
+          "type": "number",
+          "required": true,
+          "description": "MR 的 iid"
+        },
+        {
+          "name": "includeResolved",
+          "type": "boolean",
+          "required": false,
+          "description": "是否包含已 resolved 的讨论（默认 false）"
+        }
+      ]
+    },
+    {
+      "name": "gl_reply_thread",
+      "description": "在指定 MR discussion thread 下回复评论，可选同时 resolve 该讨论。返回 discussion_id/note_id/resolved。若返回鉴权/未登录错误，请先调用 gl_login（登录态全局共享于 ~/.easywork/user-token.json）。",
+      "params": [
+        {
+          "name": "projectId",
+          "type": "string",
+          "required": true,
+          "description": "GitLab 项目 ID（URL 编码的项目全路径）"
+        },
+        {
+          "name": "mrIid",
+          "type": "number",
+          "required": true,
+          "description": "MR 的 iid"
+        },
+        {
+          "name": "discussionId",
+          "type": "string",
+          "required": true,
+          "description": "讨论 id（gl_mr_threads 返回的 discussion id）"
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "required": true,
+          "description": "回复正文（说明如何处理该评审意见）"
+        },
+        {
+          "name": "resolve",
+          "type": "boolean",
+          "required": false,
+          "description": "回复后 resolve 该讨论（默认 true）"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "name": "review_check_report",
+      "description": "对一份 code review 报告做 commit 门禁纯校验：reviewedFiles 覆盖全部 staged 文件、无未解决 P0/P1 问题、前端项目需含 TDD 证据/豁免。返回 ok/staged/isFrontend/reviewGate/tddGate/…。只校验入参报告，不落盘不读磁盘不执行 git：报告文件由调用方写入项目 .yunqudev/reviews/，git 提交由调用方执行。前端项目报告必须带 tdd 字段：走了 TDD 传 { applied: true, evidence }；未走传 { applied: false, exemptReason }（no-test-infra/non-frontend/no-behavior-change/user-optout）。",
+      "params": [
+        {
+          "name": "stagedFiles",
+          "type": "string[]",
+          "required": true,
+          "description": "当前已暂存（staged）文件列表"
+        },
+        {
+          "name": "report",
+          "type": "object",
+          "required": true
+        },
+        {
+          "name": "projectRoot",
+          "type": "string",
+          "required": false,
+          "description": "项目根目录绝对路径（用于推断是否前端项目，决定是否启用 TDD 门禁）"
+        },
+        {
+          "name": "isFrontend",
+          "type": "boolean",
+          "required": false,
+          "description": "显式指定是否前端项目（remote 模式用；缺省按 projectRoot 推断）"
+        }
+      ]
+    }
+  ],
+  "figma": [
+    {
+      "name": "figma_login",
+      "description": "登录 Figma（OAuth）：stdio 模式自动打开浏览器完成授权；HTTP 模式为两步式——首调返回 authorizeUrl 与 loginId，用户授权后携带 loginId 再调确认。登录态全局共享、自动刷新。figma_analyze / figma_to_code / figma_inspect / figma_export_image 返回鉴权失败或权限不足（FigmaScopeError，scope 无法随 token 刷新升级，需重新授权）时调用本工具。",
+      "params": [
+        {
+          "name": "loginId",
+          "type": "string",
+          "required": false,
+          "description": "两步式登录第二步：传首调返回的 loginId"
+        }
+      ]
+    },
+    {
+      "name": "figma_analyze",
+      "description": "分析 Figma 链接（自动识别原型/设计稿，返回 type 字段区分）：原型（文件夹名含「原型」）返回 annotations 数组（Dev Mode 注释原文 + 关联节点 id/坐标/父链）及 summary 需求说明 markdown；设计稿返回 frames 画板结构摘要数组（类型统计与文本预览）。version 为本次数据的缓存快照版本（1 小时信任窗口内不重查，怀疑设计稿已更新可再次调用强制刷新）。原型仅用于需求澄清，不转代码——需要还原 UI 时向用户索要设计稿链接。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Figma 链接（含 fileKey 和 node-id），原型或设计稿均可"
+        }
+      ]
+    },
+    {
+      "name": "figma_to_code",
+      "description": "Figma 设计稿转 React 代码（确定性脚本转换，非 AI 生成）：命中的组件转成黑盒 TSX、散装节点转 Flex/原生元素，返回 { tsx, meta, ir } 内容（tsx 为完整可运行组件源码，meta 含组件名/imports/未解析节点统计，ir 为设计事实中间表示）。传入节点为画布（CANVAS/SECTION）或含多个画板时按画板拆分，返回 frames 画板清单与 outputs 逐画板 { tsx, meta }；非 FRAME 的顶层子节点（如参考截图）跳过并在 skipped 列出。仅用于设计稿，原型用 figma_analyze。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Figma 设计稿链接（含 fileKey 和 node-id）"
+        }
+      ]
+    },
+    {
+      "name": "figma_inspect",
+      "description": "读取 Figma 设计稿节点的视觉规格：返回 frames 画板清单与 specs 逐画板规格文本（相对坐标、尺寸、填充/描边色、圆角、间距、内边距、文字字号/字重/颜色/行高）及 summary 摘要，内容直接返回不落盘。视觉数值核对与设计稿笔误排查用本工具；配合 figma_export_image 看整体效果。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "Figma 设计稿链接（含 fileKey 和 node-id）"
+        },
+        {
+          "name": "frameIds",
+          "type": "string[]",
+          "required": false,
+          "description": "只输出指定画板（nodeId，横线/冒号格式均可）；缺省输出全部画板"
+        },
+        {
+          "name": "skipRegion",
+          "type": "object",
+          "required": false,
+          "description": "跳过壳层区域；缺省不跳过"
+        },
+        {
+          "name": "maxDepth",
+          "type": "number",
+          "required": false,
+          "description": "递归深度上限"
+        },
+        {
+          "name": "textOnly",
+          "type": "boolean",
+          "required": false,
+          "description": "只输出 TEXT 行（快速抓文案）"
+        }
+      ]
+    },
+    {
+      "name": "figma_export_image",
+      "description": "把 Figma 节点（通常是画板）渲染成图片，返回 { images: [{ nodeId, mimeType, dataBase64 }] }，供宿主直接查看整体布局与页面状态；单个节点失败在 error 字段标注不整体失败。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": false,
+          "description": "Figma 设计稿链接（含 fileKey）；与 fileKey 二选一"
+        },
+        {
+          "name": "fileKey",
+          "type": "string",
+          "required": false,
+          "description": "Figma fileKey；与 url 二选一"
+        },
+        {
+          "name": "nodeIds",
+          "type": "string[]",
+          "required": true,
+          "description": "要导出的节点 id 列表（横线/冒号格式均可）"
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "required": false,
+          "description": "缩放倍数，默认 1，最大 4"
+        },
+        {
+          "name": "format",
+          "type": "\"png\" | \"jpg\"",
+          "required": false,
+          "description": "图片格式，默认 png"
+        }
+      ]
+    },
+    {
+      "name": "figma_list_files",
+      "description": "列出 Figma 团队目录下的文件清单（原型/设计稿文件）：按 teamId 枚举团队目录树，返回 files 数组（fileKey、文件名、所在目录路径、lastModified、缩略图）。keyword 过滤文件名与目录路径；快照缓存 6 小时，refresh 强制刷新。teamId 缺省用登录态（broker 的 FIGMA_TEAM_ID 下发），也可直接粘贴文件浏览器 team 页 URL。需要 folders:read 授权（403 Invalid scope 时先 figma_login）。同目录多版本文件共存时按文件名版本号与 lastModified 挑选、按 folderPath 区分原型/设计稿。拿到 fileKey 后用 figma_search_nodes 定位具体画板，或拼链接调 figma_analyze / figma_inspect。",
+      "params": [
+        {
+          "name": "teamId",
+          "type": "string",
+          "required": false,
+          "description": "Figma 团队 ID 或 team 页 URL；缺省用登录态默认团队"
+        },
+        {
+          "name": "keyword",
+          "type": "string",
+          "required": false,
+          "description": "文件名/目录路径关键词（不区分大小写）"
+        },
+        {
+          "name": "refresh",
+          "type": "boolean",
+          "required": false,
+          "description": "强制刷新目录快照（跳过 6 小时缓存）"
+        }
+      ]
+    },
+    {
+      "name": "figma_search_nodes",
+      "description": "在 Figma 文件内按关键词搜索节点：返回命中节点的 id、名称、类型、页面、面包屑路径与直链 url（关键词匹配节点名称与 TEXT 文本，不区分大小写，任一命中即返回）。types 过滤节点类型（如 FRAME/COMPONENT/TEXT）。全树单请求拉取（版本感知缓存，1 小时信任窗口），重复查询零 API 调用。命中节点 url 可直接用于 figma_analyze / figma_inspect / figma_export_image / figma_to_code；配合 figma_list_files 可从文件名一路定位到画板。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": false,
+          "description": "Figma 链接（design/file/proto，无需 node-id）；与 fileKey 二选一"
+        },
+        {
+          "name": "fileKey",
+          "type": "string",
+          "required": false,
+          "description": "Figma fileKey（figma_list_files 返回）；与 url 二选一"
+        },
+        {
+          "name": "keywords",
+          "type": "string[]",
+          "required": true,
+          "description": "关键词列表（节点名称或 TEXT 文本任一命中即返回）"
+        },
+        {
+          "name": "types",
+          "type": "string[]",
+          "required": false,
+          "description": "节点类型白名单（如 FRAME/COMPONENT/TEXT）"
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "required": false,
+          "description": "返回条数上限，默认 50"
+        }
+      ]
+    }
+  ],
+  "dingtalk": [
+    {
+      "name": "dingtalk_login",
+      "description": "登录钉钉（OAuth）：stdio 模式自动打开浏览器完成授权；HTTP 模式为两步式——首调返回 authorizeUrl 与 loginId，用户授权后携带 loginId 再调确认。登录态全局共享、自动刷新。dingtalk_doc 返回鉴权失败时调用本工具。",
+      "params": [
+        {
+          "name": "loginId",
+          "type": "string",
+          "required": false,
+          "description": "两步式登录第二步：传首调返回的 loginId"
+        }
+      ]
+    },
+    {
+      "name": "dingtalk_doc",
+      "description": "导出钉钉文档为 Markdown 内容返回。支持传入任意钉钉文档/钉盘/知识库 URL（含 /nodes/{id}、document/edit?docKey=...、document/preview?dentryKey=... 等或含链接的分享文案）、dentryUuid/docKey/dentryKey 或文档名（按名搜索）；在线文档与钉盘上传文件均可（自动分流：在线文档走 export 转换，钉盘文件走 OSS 原始下载）。需要读钉钉文档内容做需求分析/接入时调用。",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "description": "钉钉文档/钉盘/知识库 URL、dentryUuid / docKey / dentryKey 或文档名"
+        }
+      ]
+    }
+  ],
+  "ops": [
+    {
+      "name": "deploy_queryx",
+      "description": "重建指定服务器上的 queryx 服务：SSH 登录 root@<ip>，进入 /opt/queryx/scripts 执行 queryx.sh rebuild。要求本机已配置对该服务器的 SSH 免密登录。queryx 服务端更新后需要重建生效时调用。",
+      "params": [
+        {
+          "name": "ip",
+          "type": "string",
+          "required": true,
+          "description": "目标服务器 IP"
+        }
+      ]
+    }
+  ],
+  "e2e": [
+    {
+      "name": "e2e_upload_report",
+      "description": "把 e2e run 证据链整体上报到 easywork 管理台：<runDir> 下的 report.json 与 attachments/（截图/视频/日志）一次入库，服务端按 REPORT_SCHEMA v1 校验，重复上报按 runId 覆盖修正。visibility=public 表示该 run 对公网追踪展示开放（缺省 internal 仅内部可见）。已钉钉登录（dingtalk_login）时自动附上报人身份，管理台校验后记为 uploader。管理台与 broker 同机部署：地址自动取 broker 配置的主机 + 钉死的 3100 端口，无需额外配置（EASYWORK_CONSOLE_URL env 可覆盖）。本地人读报告用 npx easywork-e2e-report 渲染；留痕到 Teambition 任务用 tb_add_task_comment 附件上传——两条交付通道互不影响。",
+      "params": [
+        {
+          "name": "runDir",
+          "type": "string",
+          "required": true,
+          "description": "e2e run 目录（含 report.json，如 .yunqudev/e2e/20261228-143025-a1b2）"
+        },
+        {
+          "name": "visibility",
+          "type": "\"internal\" | \"public\"",
+          "required": false,
+          "description": "公开性，缺省 internal"
+        }
+      ]
+    }
+  ],
+  "guide": [
+    {
+      "name": "guide_flow",
+      "description": "返回 skills 约定中指定场景的完整工具编排指南（工具顺序、参数取值、留痕格式、产物路径），省略 name 则返回全部场景清单（name + 适用时机 + 依赖工具）。开始执行 MR 提交、批量缺陷修复、测试计划验证、Figma 还原、commit 门禁、附件落盘等 easywork 场景前，用本工具取对应场景全文再编排。",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": false,
+          "description": "场景名（artifact-download / batch-defect-fix / commit-gate / figma-route / mr-flow / testplan），省略则返回场景清单"
+        }
+      ]
+    }
+  ]
+}

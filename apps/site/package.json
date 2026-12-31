@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4321",
+    "predev": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts",
     "build": "next build",
+    "prebuild": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts",
     "docker": "mkdir -p dist && EASYWORK_CONSOLE_URL=http://localhost:3100 next build && docker build --platform linux/amd64 -t easywork-site:$(node -p \"require('./package.json').version\") . && docker save easywork-site:$(node -p \"require('./package.json').version\") | gzip > dist/easywork-site-image-$(node -p \"require('./package.json').version\").tar.gz",
     "deploy": "bash deploy/deploy.sh",
     "start": "next start -p 4321",
