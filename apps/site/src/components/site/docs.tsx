@@ -563,7 +563,6 @@ export function Docs({ lang }: { lang: Lang }) {
               <DataTable head={['域', '工具', '说明']}>
                 {TOOL_ROWS.map((row) => (
                   <tr key={row.dom} className={tr}>
-                    <td className={td}><Dot dom={row.dom} /> · {row.count}</td>
                     <td className={cn(td, 'whitespace-nowrap')}>
                       <Dot dom={row.dom} /> · {row.count}
                     </td>
@@ -968,7 +967,6 @@ function EnDoc({
       <DataTable head={['Domain', 'Tools', 'Notes']}>
         {TOOL_ROWS.map((row) => (
           <tr key={row.dom} className={tr}>
-            <td className={td}><Dot dom={row.dom} /> · {row.count}</td>
             <td className={cn(td, 'whitespace-nowrap')}>
               <Dot dom={row.dom} /> · {row.count}
             </td>
