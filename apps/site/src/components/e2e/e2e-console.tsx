@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, GitCommitHorizontal, Search } from 'lucide-react'
+import { ChevronRight, ExternalLink, GitCommitHorizontal, Package, Search } from 'lucide-react'
 
 import {
   CONSOLE_BASE,
@@ -70,8 +70,51 @@ function StatusDots({ r, t }: { r: E2eStats['recentRuns'][number]; t: E2eDict })
   )
 }
 
-/** 版本列：分支名 + commit 图标链接（哈希进 tooltip，不占版面）；无 commitUrl 时不渲染跳转。 */
-function VersionCell({ branch, commit, commitUrl, t }: { branch: string; commit: string; commitUrl?: string; t: E2eDict }) {
+/** 环境整包（schema env.package）。 */
+interface RunPackage {
+  name?: string
+  version?: string
+  buildTime?: string
+  jobUrl?: string
+  packageUrl?: Record<string, unknown>
+  verify?: { intact?: boolean; items?: Array<{ component?: string; expected?: string; actual?: string; match?: boolean; note?: string }> }
+}
+
+/** 版本列：有整包时显示包版本 + 构建跳转（整包是产品运行的版本身份）；否则退回分支 + commit 图标。 */
+function VersionCell({
+  branch,
+  commit,
+  commitUrl,
+  packageVersion,
+  packageJobUrl,
+  t,
+}: {
+  branch: string
+  commit: string
+  commitUrl?: string
+  packageVersion?: string
+  packageJobUrl?: string
+  t: E2eDict
+}) {
+  if (packageVersion) {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs whitespace-nowrap">
+        <span className="text-foreground">{packageVersion}</span>
+        {packageJobUrl ? (
+          <a
+            href={packageJobUrl}
+            target="_blank"
+            rel="noreferrer"
+            title={t.viewBuild}
+            aria-label={t.viewBuild}
+            className="inline-flex items-center text-subtle-foreground transition-colors hover:text-foreground"
+          >
+            <Package className="size-3.5" />
+          </a>
+        ) : null}
+      </span>
+    )
+  }
   if (!branch && !commit) return <span className="text-muted-foreground">—</span>
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs whitespace-nowrap">
@@ -110,6 +153,73 @@ function PlanCell({ name, id, url, t }: { name: string; id?: string; url?: strin
   )
 }
 
+/** 整包与环境核对面板：intact 徽标 + 逐组件比对表 + 构建链接与整包下载。 */
+function PackageVerifyPanel({ pkg, t }: { pkg: RunPackage; t: E2eDict }) {
+  const intact = pkg.verify?.intact
+  const downloads = Object.entries(pkg.packageUrl ?? {}).flatMap(([k, v]) =>
+    typeof v === 'string' ? [[k, v] as const] : typeof v === 'object' && v !== null ? Object.entries(v as Record<string, string>).map(([a, u]) => [`${k}/${a}`, u] as const) : [],
+  )
+  return (
+    <div className="mt-4 rounded-lg border border-border/60 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="text-[12.5px] font-medium text-foreground">{t.pkgTitle}</span>
+        {intact !== undefined ? (
+          <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] ${intact ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
+            <span className={`inline-block size-2 rounded-full ${intact ? 'bg-success' : 'bg-danger'}`} />
+            {intact ? t.pkgIntact : t.pkgTampered}
+          </span>
+        ) : null}
+        <span className="font-mono text-xs text-muted-foreground">{[pkg.name, pkg.version].filter(Boolean).join(' ')}</span>
+        {pkg.buildTime ? <span className="font-mono text-xs text-subtle-foreground">{pkg.buildTime}</span> : null}
+        {pkg.jobUrl ? (
+          <a href={pkg.jobUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground">
+            {t.viewBuild}
+            <ExternalLink className="size-3" />
+          </a>
+        ) : null}
+      </div>
+      {pkg.verify?.items?.length ? (
+        <Table className="mt-2">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              {t.thPkg.map((h) => (
+                <TableHead key={h} className="px-2.5 py-1.5 text-[11px]">{h}</TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {pkg.verify.items.map((it) => (
+              <TableRow key={it.component}>
+                <TableCell className="px-2.5 py-1.5 text-[12.5px]">{it.component || '—'}</TableCell>
+                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">{it.expected || '—'}</TableCell>
+                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">{it.actual || '—'}</TableCell>
+                <TableCell className="px-2.5 py-1.5 text-[12.5px]">
+                  {it.match ? (
+                    <span className="text-success">✓</span>
+                  ) : (
+                    <span className="text-danger" title={it.note}>✗{it.note ? ` ${it.note}` : ''}</span>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
+      {downloads.length ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span className="text-[11.5px] text-subtle-foreground">{t.pkgDownload}</span>
+          {downloads.map(([label, url]) => (
+            <a key={label} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] text-muted-foreground transition-colors hover:text-foreground">
+              {label}
+              <ExternalLink className="size-3" />
+            </a>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** run 详情（console /api/e2e/runs/:id）：report.results 为 schema v1 用例明细（classification/defect 为对象）。 */
 interface RunCaseResult {
   caseId: string
@@ -141,6 +251,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   const [history, setHistory] = useState<Record<string, CaseRunRow[] | 'error' | undefined>>({})
   const [expandedRun, setExpandedRun] = useState<string | null>(null)
   const [runResults, setRunResults] = useState<Record<string, RunCaseResult[] | 'error' | undefined>>({})
+  const [runPkgs, setRunPkgs] = useState<Record<string, RunPackage | undefined>>({})
 
   useEffect(() => {
     let alive = true
@@ -187,8 +298,11 @@ export function E2eConsole({ lang }: { lang: Lang }) {
       setExpandedRun((prev) => (prev === runId ? null : runId))
       if (runResults[runId] !== undefined) return
       setRunResults((p) => ({ ...p, [runId]: undefined }))
-      fetchJson<{ run: { report: { results?: RunCaseResult[] } } }>(`/api/e2e/runs/${encodeURIComponent(runId)}`)
-        .then(({ run }) => setRunResults((p) => ({ ...p, [runId]: run.report.results ?? [] })))
+      fetchJson<{ run: { report: { results?: RunCaseResult[]; env?: { package?: RunPackage } } } }>(`/api/e2e/runs/${encodeURIComponent(runId)}`)
+        .then(({ run }) => {
+          setRunResults((p) => ({ ...p, [runId]: run.report.results ?? [] }))
+          setRunPkgs((p) => ({ ...p, [runId]: run.report.env?.package }))
+        })
         .catch(() => setRunResults((p) => ({ ...p, [runId]: 'error' })))
     },
     [runResults],
@@ -348,6 +462,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                     t={t}
                     expanded={expandedRun === r.runId}
                     results={runResults[r.runId]}
+                    pkg={runPkgs[r.runId]}
                     onToggle={() => toggleRun(r.runId)}
                   />
                 ))}
@@ -423,12 +538,14 @@ function RunRowView({
   t,
   expanded,
   results,
+  pkg,
   onToggle,
 }: {
   r: E2eStats['recentRuns'][number]
   t: E2eDict
   expanded: boolean
   results: RunCaseResult[] | 'error' | undefined
+  pkg: RunPackage | undefined
   onToggle: () => void
 }) {
   return (
@@ -442,7 +559,7 @@ function RunRowView({
         <TableCell className="px-3 tabular-nums">{r.total}</TableCell>
         <TableCell className="px-3"><StatusDots r={r} t={t} /></TableCell>
         <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} t={t} /></TableCell>
+        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} packageVersion={r.packageVersion} packageJobUrl={r.packageJobUrl} t={t} /></TableCell>
         <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
         <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
         <TableCell className="px-3">
@@ -515,6 +632,7 @@ function RunRowView({
                 </TableBody>
               </Table>
             )}
+            {pkg ? <PackageVerifyPanel pkg={pkg} t={t} /> : null}
           </TableCell>
         </TableRow>
       )}

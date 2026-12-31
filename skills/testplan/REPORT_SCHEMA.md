@@ -32,10 +32,11 @@
 | `title`                    | string   |      | 本次执行的人类可读标题                                                                                     |
 | `runner`                   | object   | ✓    | `{ kind: 'agent'\|'human'\|'ci', name? }` 谁发起                                                           |
 | `engine`                   | object   | ✓    | `{ type: string, config? }` 实际执行引擎，type 自由字符串（`playwright` / `agent-browser` / `manual` / …） |
-| `env`                      | object   |      | `{ baseUrl?, gitBranch?, gitCommit?, commitUrl?, os?, extra? }`；`commitUrl` = 提交 web 链接（GitLab/GitHub），管理台版本列跳转用 |
+| `env`                      | object   |      | `{ baseUrl?, gitBranch?, gitCommit?, commitUrl?, os?, package?, extra? }`；`commitUrl` = 提交 web 链接（GitLab/GitHub），管理台版本列跳转用；`package` = 环境整包（见下） |
 | `startedAt` / `finishedAt` | ISO 8601 | ✓    | run 起止                                                                                                   |
 | `durationMs`               | number   | ✓    |                                                                                                            |
 | `testplan`                 | object   |      | `{ projectId, testplanId, name?, url? }` 来源 TB 测试计划；`url` = 计划 web 链接（agent 有则回填，管理台计划列跳转用）        |
+| `env.package`              | object   |      | 环境整包核对：`{ name, version, buildTime, jobUrl?, buildNumber?, packageUrl?, md5?, verify? }`。`packageUrl`/`md5` 为 Jenkins 打包记录的按架构/组件分布（原样透传）；`verify` = 开跑前对真实环境核对的结果：`{ intact?, items: [{ component, expected, actual, match, note? }] }`（逐组件比对 md5 / 镜像 digest / 包完整性，`intact=false` 表示环境与整包不一致——镜像被替换、散装拼装等）。整包记录本身由 Jenkins 推送登记（`POST /api/e2e/packages`），agent 在 run 上报 `env.package` 声明本次执行所装包与核对证据 |
 | `summary`                  | object   | ✓    | `{ total, passed, failed, broken, skipped }` 计数；比率类派生值（passRate 等）由消费方计算，不落盘         |
 | `results`                  | Result[] | ✓    | 每执行用例一条                                                                                             |
 | `runErrors`                | string[] |      | run 级故障（如中途失去登录态），**不占用例计数**                                                           |

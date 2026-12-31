@@ -8,7 +8,7 @@ import cors from '@fastify/cors'
 import multipart from '@fastify/multipart'
 import { loadHubConfig, type HubConfig } from './config'
 import { composeDefectUrl, createHubStore, attachmentDir, type HubStore } from './store'
-import { parseVisibility, RUN_ID_RE, validateE2eReport } from './validate'
+import { parseVisibility, RUN_ID_RE, validateE2eReport, validatePackageRecord } from './validate'
 import { createLog, type Logger } from './util/log'
 
 /** 钉钉用户身份（/contact/users/me 校验成功后的结果）。 */
@@ -219,6 +219,29 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
       const r = store.upsertRun(check.doc, vis, uploader)
       log.info('e2e run upserted', { runId: r.runId, created: r.created, results: r.results })
       return r
+    },
+  )
+
+  // ── e2e 域：整包登记（Jenkins 打包后推送，或 agent 在 e2e 开跑时推送）──
+  app.post('/api/e2e/packages', { preHandler: requireToken }, async (req, reply) => {
+    const check = validatePackageRecord(req.body)
+    if (!check.ok)
+      return reply.code(400).send({ error: '整包记录不满足要求', errors: check.errors })
+    const r = store.upsertPackage(check.doc)
+    log.info('package upserted', { name: r.name, version: r.version, created: r.created })
+    return r
+  })
+
+  app.get<{ Querystring: { limit?: string } }>(
+    '/api/e2e/packages',
+    { preHandler: requireReadAuth },
+    async (req) => {
+      const parsed = Number(req.query.limit)
+      return {
+        packages: store.listPackages(
+          Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 100) : 20,
+        ),
+      }
     },
   )
 

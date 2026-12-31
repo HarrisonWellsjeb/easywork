@@ -34,6 +34,26 @@ export interface E2eReportDoc {
     commitUrl?: string
     os?: string
     extra?: unknown
+    /** Jenkins 整包记录 + 环境核对结果（结构见 REPORT_SCHEMA env.package） */
+    package?: {
+      name?: string
+      version?: string
+      buildTime?: string
+      jobUrl?: string
+      buildNumber?: number
+      packageUrl?: Record<string, unknown>
+      md5?: Record<string, unknown>
+      verify?: {
+        intact?: boolean
+        items?: Array<{
+          component?: string
+          expected?: string
+          actual?: string
+          match?: boolean
+          note?: string
+        }>
+      }
+    }
   }
   startedAt: string
   finishedAt: string
@@ -42,6 +62,36 @@ export interface E2eReportDoc {
   summary: { total: number; passed: number; failed: number; broken: number; skipped: number }
   results: E2eResultDoc[]
   runErrors?: string[]
+}
+
+/** 整包登记记录（Jenkins 打包产物快照）：name/version/buildTime 必填，其余透传。 */
+export interface PackageRecordDoc {
+  name: string
+  version: string
+  buildTime: string
+  jobUrl?: string
+  buildNumber?: number
+  packageUrl?: Record<string, unknown>
+  md5?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+/**
+ * 校验整包登记记录：name/version/buildTime 必填且为非空字符串，其余字段透传（registry 原样存 raw）。
+ */
+export const validatePackageRecord = (
+  raw: unknown,
+): { ok: true; doc: PackageRecordDoc } | { ok: false; errors: string[] } => {
+  const errors: string[] = []
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { ok: false, errors: ['记录必须是 JSON 对象'] }
+  }
+  const d = raw as Record<string, unknown>
+  for (const k of ['name', 'version', 'buildTime']) {
+    if (typeof d[k] !== 'string' || !(d[k] as string).trim()) errors.push(`${k} 必须是非空字符串`)
+  }
+  if (errors.length) return { ok: false, errors }
+  return { ok: true, doc: d as PackageRecordDoc }
 }
 
 /** runId 同时用作附件目录名：只允许字母数字、下划线、连字符（无点——防 .. 目录穿越）。 */

@@ -70,7 +70,22 @@ const failBugNoUrl = () => ({
   defect: { tbTaskId: '680f2160ab01', shortId: 'OYUZ-2160' },
 })
 
-const report = (runId, startedAt, summary, results) => ({
+// 真实 Jenkins 5.9.5 整包记录（10.0.0.162 打包），verify 模拟环境核对两种结论
+const pkg = {
+  name: 'QueryX',
+  version: '5.9.5',
+  buildTime: '2026-12-31 09:40:10',
+  jobUrl: 'http://10.0.0.162:8080/job/QueryX/42/',
+  packageUrl: {
+    arm64:
+      'http://10.0.0.162:9000/queryx/Testing/5.9.5/queryx_compose_install_5.9.5_2026-12-31-09-38-10_arm.tgz',
+    amd64:
+      'http://10.0.0.162:9000/queryx/Testing/5.9.5/queryx_compose_install_5.9.5_2026-12-31-09-30-42_x86.tgz',
+  },
+  md5: { arm64: '3fdf127c4558cfcd99981758aea95a8c', amd64: '6cbbbc1b92e653d0803529b736f5d8e9' },
+}
+
+const report = (runId, startedAt, summary, results, verify) => ({
   version: 1,
   runId,
   origin: 'testplan',
@@ -83,6 +98,7 @@ const report = (runId, startedAt, summary, results) => ({
     gitCommit: sha,
     commitUrl,
     os: 'darwin/arm64',
+    package: { ...pkg, verify },
   },
   startedAt,
   finishedAt: '2026-12-29T09:31:30Z',
@@ -96,6 +112,48 @@ const report = (runId, startedAt, summary, results) => ({
   summary,
   results,
 })
+
+const verifyIntact = {
+  intact: true,
+  items: [
+    {
+      component: '整包 md5 (arm64)',
+      expected: '3fdf127c4558cfcd99981758aea95a8c',
+      actual: '3fdf127c4558cfcd99981758aea95a8c',
+      match: true,
+    },
+    {
+      component: 'queryx 镜像 digest',
+      expected: 'sha256:7ac9e01b…',
+      actual: 'sha256:7ac9e01b…',
+      match: true,
+    },
+    {
+      component: 'icarus 镜像 digest',
+      expected: 'sha256:b42d7f0a…',
+      actual: 'sha256:b42d7f0a…',
+      match: true,
+    },
+  ],
+}
+const verifyReplaced = {
+  intact: false,
+  items: [
+    {
+      component: '整包 md5 (arm64)',
+      expected: '3fdf127c4558cfcd99981758aea95a8c',
+      actual: '3fdf127c4558cfcd99981758aea95a8c',
+      match: true,
+    },
+    {
+      component: 'queryx 镜像 digest',
+      expected: 'sha256:7ac9e01b…',
+      actual: 'sha256:0fe3d2c8…',
+      match: false,
+      note: 'queryx 镜像被手动替换，非整包内镜像',
+    },
+  ],
+}
 
 const runs = [
   report(
@@ -113,6 +171,7 @@ const runs = [
       board: mk('case-board', '看板筛选：按迭代过滤任务卡片', ['协作'], 'passed'),
       pay: mk('case-pay', '下单支付：余额支付成功后订单关闭', ['交易'], 'failed', failBugNoUrl()),
     }),
+    verifyIntact,
   ),
   report(
     '20261230-093000-syn4',
@@ -128,6 +187,7 @@ const runs = [
       ),
       board: mk('case-board', '看板筛选：按迭代过滤任务卡片', ['协作'], 'failed', failBug(true)),
     }),
+    verifyReplaced,
   ),
 ]
 

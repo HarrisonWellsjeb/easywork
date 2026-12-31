@@ -1,8 +1,20 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { E2eReportDoc, E2eResultDoc } from './validate'
+import type { E2eReportDoc, E2eResultDoc, PackageRecordDoc } from './validate'
 import type { Visibility } from './config'
+
+/** 整包登记行（packages 表）。 */
+export interface PackageRow {
+  name: string
+  version: string
+  buildTime: string
+  jobUrl: string
+  buildNumber: number | null
+  /** 上报原文（透传 JSON） */
+  raw: string
+  uploadedAt: string
+}
 
 /** runs 表摘要行（不含 report 原文）。 */
 export interface RunSummary {
@@ -21,6 +33,10 @@ export interface RunSummary {
   commitUrl: string
   /** 执行环境入口（report.env.baseUrl）；空 = 未上报 */
   envBaseUrl: string
+  /** 环境整包版本（env.package.version）；空 = 未上报 */
+  packageVersion: string
+  /** 整包构建任务链接（env.package.jobUrl）；空 = 未上报 */
+  packageJobUrl: string
   testplanProjectId: string
   total: number
   passed: number
@@ -107,6 +123,17 @@ CREATE TABLE IF NOT EXISTS attachments (
   uploaded_at TEXT NOT NULL,
   UNIQUE(run_id, path)
 );
+CREATE TABLE IF NOT EXISTS packages (
+  pk INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  version TEXT NOT NULL,
+  build_time TEXT NOT NULL,
+  job_url TEXT,
+  build_number INTEGER,
+  raw TEXT NOT NULL,
+  uploaded_at TEXT NOT NULL,
+  UNIQUE(name, version, build_time)
+);
 `
 
 interface RunUpsertCols {
@@ -155,6 +182,8 @@ const parseUploader = (
 }
 
 const mapRun = (row: Record<string, unknown>): RunRow => ({
+  packageVersion: (row['package_version'] as string) ?? '',
+  packageJobUrl: (row['package_job_url'] as string) ?? '',
   runId: String(row['run_id']),
   origin: (row['origin'] as string) ?? 'testplan',
   title: (row['title'] as string) ?? '',
@@ -272,6 +301,10 @@ export interface HubStore {
   /** 附件账目（幂等，同路径覆盖） */
   recordAttachment: (runId: string, path: string, size: number, contentType?: string) => void
   listAttachments: (runId: string) => AttachmentRow[]
+  /** 整包登记（幂等：name+version+buildTime 唯一，重复上报覆盖 raw） */
+  upsertPackage: (doc: PackageRecordDoc) => { name: string; version: string; created: boolean }
+  /** 整包登记列表（按上报时间倒序） */
+  listPackages: (limit?: number) => PackageRow[]
   close: () => void
 }
 
@@ -337,6 +370,16 @@ export const createHubStore = (
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const pkStmt = db.prepare(`SELECT pk FROM runs WHERE run_id = ?`)
+  const getPackageStmt = db.prepare(
+    `SELECT pk FROM packages WHERE name = ? AND version = ? AND build_time = ?`,
+  )
+  const upsertPackageStmt = db.prepare(
+    `INSERT INTO packages (name, version, build_time, job_url, build_number, raw, uploaded_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(name, version, build_time) DO UPDATE SET
+       job_url=excluded.job_url, build_number=excluded.build_number,
+       raw=excluded.raw, uploaded_at=excluded.uploaded_at`,
+  )
 
   const insertResults = (runPk: number, runId: string, results: E2eResultDoc[]): void => {
     delResultsStmt.run(runPk)
@@ -453,7 +496,9 @@ export const createHubStore = (
         params.push(opts.visibility)
       }
       const limit = opts.limit ?? 50
-      const sql = `SELECT * FROM runs${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC LIMIT ${Number(limit)}`
+      const sql = `SELECT *, json_extract(report, '$.env.package.version') AS package_version,
+         json_extract(report, '$.env.package.jobUrl') AS package_job_url
+       FROM runs${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC LIMIT ${Number(limit)}`
       return (db.prepare(sql).all(...params) as Record<string, unknown>[]).map(mapRun)
     },
 
@@ -606,6 +651,37 @@ export const createHubStore = (
         .prepare(`SELECT * FROM attachments WHERE run_id = ? ORDER BY path`)
         .all(runId) as Record<string, unknown>[]
       return rows.map(mapAttachment)
+    },
+
+    upsertPackage(doc) {
+      const existing = getPackageStmt.get(doc.name, doc.version, doc.buildTime)
+      const now = new Date().toISOString()
+      const raw = JSON.stringify(doc)
+      upsertPackageStmt.run(
+        doc.name,
+        doc.version,
+        doc.buildTime,
+        doc.jobUrl ?? null,
+        doc.buildNumber ?? null,
+        raw,
+        now,
+      )
+      return { name: doc.name, version: doc.version, created: !existing }
+    },
+
+    listPackages(limit = 20) {
+      const rows = db
+        .prepare(`SELECT * FROM packages ORDER BY uploaded_at DESC LIMIT ${Number(limit)}`)
+        .all() as Record<string, unknown>[]
+      return rows.map((row) => ({
+        name: String(row['name']),
+        version: String(row['version']),
+        buildTime: String(row['build_time']),
+        jobUrl: (row['job_url'] as string) ?? '',
+        buildNumber: (row['build_number'] as number) ?? null,
+        raw: String(row['raw']),
+        uploadedAt: String(row['uploaded_at']),
+      }))
     },
 
     close() {

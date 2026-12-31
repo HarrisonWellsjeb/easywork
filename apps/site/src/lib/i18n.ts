@@ -26,6 +26,10 @@ export interface RunSummary {
   gitCommit: string
   /** 提交 web 链接（env.commitUrl），空 = 未上报 */
   commitUrl: string
+  /** 环境整包版本（env.package.version），空 = 未上报 */
+  packageVersion: string
+  /** 整包构建任务链接（env.package.jobUrl），空 = 未上报 */
+  packageJobUrl: string
   total: number
   passed: number
   failed: number
@@ -117,6 +121,12 @@ export const e2eT = {
     viewCommit: '查看提交',
     viewDefect: '查看缺陷',
     viewPlan: '查看测试计划',
+    viewBuild: '查看构建',
+    pkgTitle: '整包与环境核对',
+    pkgIntact: '整包完整',
+    pkgTampered: '环境有改动',
+    pkgDownload: '整包下载',
+    thPkg: ['组件', '期望', '实际', '比对'],
     metricRate: '通过率',
     metricRuns: 'runs',
     metricFlaky: 'flaky',
@@ -168,6 +178,12 @@ export const e2eT = {
     viewCommit: 'View commit',
     viewDefect: 'View defect',
     viewPlan: 'View test plan',
+    viewBuild: 'View build',
+    pkgTitle: 'Package & environment verification',
+    pkgIntact: 'Package intact',
+    pkgTampered: 'Environment modified',
+    pkgDownload: 'Package downloads',
+    thPkg: ['Component', 'Expected', 'Actual', 'Match'],
     metricRate: 'pass rate',
     metricRuns: 'runs',
     metricFlaky: 'flaky',
