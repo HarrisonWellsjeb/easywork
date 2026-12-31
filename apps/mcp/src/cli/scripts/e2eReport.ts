@@ -11,8 +11,8 @@
 import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { uploadRun } from './e2eUpload'
-import { readUserTokenFile } from '@easywork/shared'
+import { resolveConsoleUrl, uploadRun } from './e2eUpload'
+import { readUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
 
 interface StepResult {
   index?: number
@@ -378,15 +378,18 @@ if (isEntry) {
     const runDirArg = argv[1]
     const visRaw = argv.find((a) => a.startsWith('--visibility='))?.split('=')[1]
     const visibility = visRaw === 'public' || visRaw === 'internal' ? visRaw : undefined
-    const baseUrl = process.env.EASYWORK_CONSOLE_URL
-    const token = process.env.EASYWORK_CONSOLE_TOKEN
-    if (!runDirArg || !baseUrl || !token) {
+    if (!runDirArg) {
+      console.error('用法：easywork-e2e-report upload <runDir> [--visibility=internal|public]')
+      process.exit(1)
+    }
+    const broker = resolveBrokerUrl()
+    if (!broker) {
       console.error(
-        '用法：easywork-e2e-report upload <runDir> [--visibility=internal|public]\n' +
-          '需 env：EASYWORK_CONSOLE_URL（管理台地址）、EASYWORK_CONSOLE_TOKEN（上报 token）',
+        '未获取到 broker 地址：设 EASYWORK_BROKER_URL（或 dingtalk_login 一次写入登录态）——管理台与 broker 同机，端口固定 3100',
       )
       process.exit(1)
     }
+    const baseUrl = process.env.EASYWORK_CONSOLE_URL ?? resolveConsoleUrl(broker)
     console.error(`>> 上报 ${resolve(runDirArg)} → ${baseUrl}`)
     const dingtalk = (readUserTokenFile() ?? {})['dingtalk'] as
       { accessToken?: unknown } | undefined
@@ -397,7 +400,6 @@ if (isEntry) {
     if (uploaderToken) console.error('>> 附上报人钉钉身份（登录态）')
     const result = await uploadRun(resolve(runDirArg), {
       baseUrl,
-      token,
       visibility,
       uploaderToken,
     })

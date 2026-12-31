@@ -77,22 +77,12 @@ echo ">> 导入镜像..."
 docker load < "$IMAGE_FILE"
 echo "✓ 镜像导入完成"
 
-# ── 首次部署：提示配置 token ────────────────────────────────
-if [[ ! -f .env ]]; then
-  echo ""
-  echo "════════════════════════════════════════════"
-  echo " ⚠ 首次部署：请先配置上报 token 再启动"
-  echo "   echo 'E2E_UPLOAD_TOKEN=<随机串>' > $DEPLOY_DIR/.env"
-  echo "   # 对公网开放读：追加 E2E_PUBLIC_READ=true（匿名只见 public 数据）"
-  echo ""
-  echo " 配置好重新执行部署："
-  echo "   bash deploy.sh <server>"
-  echo "════════════════════════════════════════════"
-  exit 0
-fi
-
 echo ">> 启动服务..."
-docker compose --env-file .env up -d
+if [[ -f .env ]]; then
+  docker compose --env-file .env up -d
+else
+  docker compose up -d
+fi
 sleep 2
 
 echo ">> 健康检查..."

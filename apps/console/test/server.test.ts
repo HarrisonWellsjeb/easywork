@@ -74,14 +74,15 @@ test('GET /healthz', async () => {
   store.close()
 })
 
-test('未配置 token：上报 503 禁用', async () => {
+test('未配置 token：上报开放（内网模式）', async () => {
   const { app, store } = buildApp()
   const res = await app.inject({
     method: 'POST',
     url: '/api/e2e/runs',
     body: report('20261228-143025-aaaa'),
   })
-  assert.equal(res.statusCode, 503)
+  assert.equal(res.statusCode, 200)
+  assert.deepEqual(res.json(), { runId: '20261228-143025-aaaa', created: true, results: 1 })
   await app.close()
   store.close()
 })

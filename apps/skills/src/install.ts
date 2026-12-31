@@ -134,6 +134,7 @@ export function run(argv: string[]): number {
     console.log(`✓ ${spec.label} → ${written}（${skillNames(payload).length} 个场景）`)
   }
   console.log('完成。配 easywork-mcp 使用：EASYWORK_BROKER_URL 指向 broker 后注册 MCP server。')
+  console.log('安装的 skills 文件未写入 git——按团队约定自行提交或加入 .gitignore。')
   return 0
 }
 

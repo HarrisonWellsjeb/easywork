@@ -76,9 +76,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     },
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
   ) => {
-    if (!config.uploadToken) {
-      return reply.code(503).send({ error: '上传未启用：服务端未配置 E2E_UPLOAD_TOKEN' })
-    }
+    if (!config.uploadToken) return // 内网开放模式：未配置 token，写入端点不鉴权
     const h = req.headers['authorization']
     if (typeof h !== 'string' || !safeEqual(h, `Bearer ${config.uploadToken}`)) {
       return reply.code(401).send({ error: 'invalid token' })
@@ -292,7 +290,9 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
 const start = async (): Promise<void> => {
   const config = loadHubConfig()
   if (!config.uploadToken) {
-    createLog().warn('E2E_UPLOAD_TOKEN 未配置：上报端点禁用（503），读端不受影响')
+    createLog().warn(
+      'E2E_UPLOAD_TOKEN 未配置：写入端点开放（内网可信模式）；配置后写入需 Bearer token',
+    )
   }
   const app = buildServer(config)
   await app.listen({ port: config.port, host: '0.0.0.0' })

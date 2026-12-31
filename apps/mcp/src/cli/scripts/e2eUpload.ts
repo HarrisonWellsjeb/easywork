@@ -12,11 +12,24 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+/** 管理台端口：与 broker 同主机部署，端口钉死（broker 自身端口也是钉死的约定） */
+export const CONSOLE_PORT = 3100
+
+/**
+ * 由 broker 地址推导管理台上报地址：复用 broker 配置的主机，端口替换为钉死的 3100（丢弃 broker 路径前缀）。
+ * @param brokerUrl broker 地址（resolveBrokerUrl() 的结果，带或不带端口/路径）
+ */
+export function resolveConsoleUrl(brokerUrl: string): string {
+  const u = new URL(brokerUrl)
+  u.port = String(CONSOLE_PORT)
+  return u.origin
+}
+
 export interface UploadOptions {
   /** 管理台地址（部署 apps/console 的服务，如 http://10.x.x.x:3100） */
   baseUrl: string
-  /** 上报 token（管理台 E2E_UPLOAD_TOKEN） */
-  token: string
+  /** 上报 token（管理台配置了 E2E_UPLOAD_TOKEN 时必传；内网开放模式省略） */
+  token?: string
   /** 公开性：public = 该 run 对公网追踪展示开放；缺省 internal */
   visibility?: 'internal' | 'public'
   /** 上报人钉钉 accessToken（登录态 dingtalk 段）：管理台调钉钉 /contact/users/me 校验后记为 uploader；缺省匿名 */
@@ -57,12 +70,14 @@ const throwHttpError = async (label: string, res: Response): Promise<never> => {
 /**
  * 上传 run 证据链到管理台。
  * @param runDir run 目录（含 report.json，可选 attachments/）
- * @param opts 管理台地址、token、公开性
+ * @param opts 管理台地址、公开性（token 仅在管理台配置了 E2E_UPLOAD_TOKEN 时传入）
  */
 export async function uploadRun(runDir: string, opts: UploadOptions): Promise<UploadResult> {
   const reportPath = join(runDir, 'report.json')
   if (!existsSync(reportPath)) throw new Error(`未找到 ${reportPath}（run 目录需含 report.json）`)
-  const headers = { authorization: `Bearer ${opts.token}` }
+  const headers: Record<string, string> = opts.token
+    ? { authorization: `Bearer ${opts.token}` }
+    : {}
   const base = opts.baseUrl.replace(/\/+$/, '')
 
   const runRes = await fetch(
