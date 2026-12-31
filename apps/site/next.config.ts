@@ -5,6 +5,7 @@ import type { NextConfig } from 'next'
 const consoleTarget = process.env.EASYWORK_CONSOLE_URL || 'http://localhost:3100'
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   async rewrites() {
     return [
       {

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "next dev -p 4321",
     "build": "next build",
+    "docker": "mkdir -p dist && EASYWORK_CONSOLE_URL=http://localhost:3100 next build && docker build --platform linux/amd64 -t easywork-site:$(node -p \"require('./package.json').version\") . && docker save easywork-site:$(node -p \"require('./package.json').version\") | gzip > dist/easywork-site-image-$(node -p \"require('./package.json').version\").tar.gz",
+    "deploy": "bash deploy/deploy.sh",
     "start": "next start -p 4321",
     "typecheck": "tsc --noEmit",
     "verify": "pnpm typecheck && pnpm build"

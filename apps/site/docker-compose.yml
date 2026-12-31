@@ -1,0 +1,9 @@
+services:
+  easywork-site:
+    image: easywork-site:0.2.0
+    container_name: easywork-site
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - PORT=80
+      - EASYWORK_CONSOLE_URL=http://localhost:3100
