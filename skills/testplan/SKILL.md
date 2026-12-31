@@ -30,6 +30,6 @@ metadata:
 
 目标环境跑在 Jenkins 打包的 QueryX 整包上时，开跑前核对「装的是哪个整包、组件镜像有没有被换过、是不是整包」，结论写 report.json 的 `env.package`（schema 见同目录 REPORT_SCHEMA.md）：
 
-- 期望值自取（零 Jenkins 配置）：整包仓库（MinIO S3）匿名可读可列——`curl "$E2E_PACKAGE_REGISTRY?list-type=2&prefix=Testing/<version>/"` 列出该版本全部构建文件与时间戳（E2E_PACKAGE_REGISTRY 为 bucket 地址如 `http://10.0.0.162:9000/queryx`，未注入时向用户要）→ 按文件名时间戳取各架构最新一套（arm 与 x86 构建时间相差几分钟属正常）→ 只下载 `config-<version>-<ts>.tgz`（约 18KB）解包：`build_info` 给出 `Package: <分支>-<commit>` 与各组件镜像 ID（即期望值），`queryx.env` 给出各组件 repo:tag；GB 级主包不下载，且 S3 ETag 是分片哈希、不能当整包 md5 用。
+- 期望值自取（零 Jenkins 配置）：整包仓库固定 `http://10.0.0.162:9000/queryx`（MinIO S3，匿名可读可列）——`curl "http://10.0.0.162:9000/queryx?list-type=2&prefix=Testing/<version>/"` 列出该版本全部构建文件与时间戳 → 按文件名时间戳取各架构最新一套（arm 与 x86 构建时间相差几分钟属正常）→ 只下载 `config-<version>-<ts>.tgz`（约 18KB）解包：`build_info` 给出 `Package: <分支>-<commit>` 与各组件镜像 ID（即期望值），`queryx.env` 给出各组件 repo:tag；GB 级主包不下载，且 S3 ETag 是分片哈希、不能当整包 md5 用。
 - 环境实测：登目标环境（ssh/docker）取实际安装——`docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}'` 的 IMAGE ID 与 build_info 期望逐组件比对；组件别名对照：build_info 的 `query_ob_mysql` 对应 queryx.env 的 `OCEANBASE_IMAGE/TAG`，其余去 `query_` 前缀大写（如 `query_icarus`→`ICARUS_IMAGE/TAG`）。
 - 比对与上报：逐组件把 expected/actual/match 写进 `env.package.verify`（被换的组件 note 写明「镜像被手动替换，非整包内镜像」）；整包记录（name/version/buildTime/packageUrl/md5）原样 `POST /api/e2e/packages` 登记管理台（token 同 `e2e_upload_report`，幂等可覆盖）；从 Package 行解出分支与 commit 回填 `env.gitBranch`/`env.gitCommit`（GitLab 项目路径已知时拼 commitUrl）；核对不一致时失败归因倾向 environment 并在报告显著标注，避免把环境问题错提成产品缺陷。
