@@ -26,6 +26,10 @@ test('env 覆盖与规整', () => {
   assert.equal(c.publicRead, true)
   assert.deepEqual(c.corsOrigins, ['https://a.com', 'https://b.com'])
   assert.equal(c.maxAttachmentMb, 50)
+
+  const all = loadHubConfig({ E2E_PUBLIC_READ: 'ALL' })
+  assert.equal(all.publicRead, true)
+  assert.equal(all.readAll, true)
 })
 
 test('配置非法 fail-fast', () => {

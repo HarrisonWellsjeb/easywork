@@ -11,7 +11,7 @@ import type { E2eReportDoc } from '../src/validate'
 
 /** 独立临时数据目录 + 可调配置，构建被测 app（store 真实现，落盘隔离）。 */
 const buildApp = (
-  opts: { uploadToken?: string; maxAttachmentMb?: number } = {},
+  opts: { uploadToken?: string; maxAttachmentMb?: number; readAll?: boolean } = {},
   dingtalkMe?: (token: string) => Promise<DingtalkMe | null>,
 ) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'console-app-'))
@@ -20,6 +20,7 @@ const buildApp = (
     dataDir,
     uploadToken: opts.uploadToken,
     publicRead: false,
+    readAll: opts.readAll ?? false,
     maxAttachmentMb: opts.maxAttachmentMb ?? 200,
   }
   const store = createHubStore(join(dataDir, 'console.db'))
@@ -139,6 +140,32 @@ test('非法报告 400 带逐条 errors；非法 visibility 400', async () => {
   assert.equal(badVis.statusCode, 400)
   await app.close()
   store.close()
+})
+
+test('readAll：匿名读全量（含 internal）；默认模式匿名 401', async () => {
+  const { app, store } = buildApp({ uploadToken: 'sec1', readAll: true })
+  const headers = { authorization: 'Bearer sec1' }
+  await app.inject({
+    method: 'POST',
+    url: '/api/e2e/runs?visibility=internal',
+    headers,
+    body: report('20261228-143025-dddd'),
+  })
+
+  const anon = await app.inject({ method: 'GET', url: '/api/e2e/runs' })
+  assert.equal(anon.statusCode, 200)
+  assert.ok(anon.json().runs.some((r: { runId: string }) => r.runId === '20261228-143025-dddd'))
+
+  const detail = await app.inject({ method: 'GET', url: '/api/e2e/runs/20261228-143025-dddd' })
+  assert.equal(detail.statusCode, 200)
+  await app.close()
+  store.close()
+
+  const strict = buildApp({ uploadToken: 'sec1' })
+  const denied = await strict.app.inject({ method: 'GET', url: '/api/e2e/runs' })
+  assert.equal(denied.statusCode, 401)
+  await strict.app.close()
+  strict.store.close()
 })
 
 test('上报人身份：钉钉 token 校验入库 / 无效 403 / 不带匿名', async () => {

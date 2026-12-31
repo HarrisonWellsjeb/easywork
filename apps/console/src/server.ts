@@ -90,16 +90,21 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
   // ── e2e 域：读侧门禁 ───────────────────────────────────────
   // publicRead=false（默认）：数据读端点一律要 token（纯内网模式）
   // publicRead=true：匿名放行，但只见 visibility=public；带 token 全量
+  // readAll（E2E_PUBLIC_READ=all）：匿名放行且全量可见，不做 visibility 过滤（内网可信环境）
   const readTokenOk = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
     !!config.uploadToken &&
     typeof req.headers['authorization'] === 'string' &&
     safeEqual(req.headers['authorization'], `Bearer ${config.uploadToken}`)
 
+  /** 匿名全量读或携带合法 token：两种情况都按「全量可见」处理（readAll 模式下匿名等同 token） */
+  const isReader = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
+    config.readAll || readTokenOk(req)
+
   const requireReadAuth = async (
     req: { headers: Record<string, string | string[] | undefined> },
     reply: { code: (n: number) => { send: (b: unknown) => unknown } },
   ) => {
-    if (config.publicRead || readTokenOk(req)) return
+    if (config.publicRead || config.readAll || readTokenOk(req)) return
     return reply.code(401).send({
       error:
         '读接口未开放：设 E2E_PUBLIC_READ=true 开放匿名（仅 public 数据），或携带 Bearer token',
@@ -111,7 +116,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     '/api/e2e/runs',
     { preHandler: requireReadAuth },
     async (req) => {
-      const authed = readTokenOk(req)
+      const authed = isReader(req)
       const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200)
       return {
         runs: store.listRuns({
@@ -127,7 +132,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     '/api/e2e/runs/:runId',
     { preHandler: requireReadAuth },
     async (req, reply) => {
-      const authed = readTokenOk(req)
+      const authed = isReader(req)
       const run = store.getRun(req.params.runId)
       if (!run || (!authed && run.visibility !== 'public')) {
         return reply.code(404).send({ error: 'run 不存在或不可见' })
@@ -150,7 +155,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     '/api/e2e/cases/:caseId',
     { preHandler: requireReadAuth },
     async (req, reply) => {
-      const authed = readTokenOk(req)
+      const authed = isReader(req)
       const runs = store
         .listCaseRuns(req.params.caseId)
         .filter((r) => authed || r.visibility === 'public')
@@ -160,7 +165,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
   )
 
   app.get('/api/e2e/stats', { preHandler: requireReadAuth }, async (req) => {
-    const visibility = readTokenOk(req) ? undefined : 'public'
+    const visibility = isReader(req) ? undefined : 'public'
     return {
       recentRuns: store.listRuns({ limit: 20, visibility }),
       flakyCases: store.flakyCases(visibility),
@@ -170,7 +175,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
 
   // 用例聚合列表（用例为主视图的主数据源：每 case 附最近执行的 run 上下文）
   app.get('/api/e2e/cases', { preHandler: requireReadAuth }, async (req) => {
-    const visibility = readTokenOk(req) ? undefined : 'public'
+    const visibility = isReader(req) ? undefined : 'public'
     return { cases: store.listCases(visibility) }
   })
 
@@ -179,7 +184,7 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
     { preHandler: requireReadAuth },
     async (req, reply) => {
       const { runId, '*': rel } = req.params
-      const authed = readTokenOk(req)
+      const authed = isReader(req)
       const run = store.getRun(runId)
       if (!RUN_ID_RE.test(runId) || !rel || !run || (!authed && run.visibility !== 'public')) {
         return reply.code(404).send({ error: '文件不存在或不可见' })
