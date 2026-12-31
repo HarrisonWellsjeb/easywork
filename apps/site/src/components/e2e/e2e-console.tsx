@@ -282,6 +282,83 @@ interface RunCaseResult {
     classification?: { category?: string } | string
     defect?: { shortId?: string; url?: string } | string
   }
+  /** schema v1：用例级证据（name/path/type）；path 为 run 内相对路径（attachments/...） */
+  attachments?: Array<{ name?: string; path: string; type?: string }>
+  /** schema v1：步骤级证据相对路径 */
+  steps?: Array<{ evidence?: string[] }>
+}
+
+/** run 详情响应的附件账目（console attachments 表） */
+interface RunAttachment {
+  path: string
+  contentType?: string
+  size?: number
+}
+
+/** 汇总一个用例结果的证据路径（用例级 attachments 去重 + 步骤级 evidence） */
+function evidenceOf(c: RunCaseResult): Array<{ path: string; name?: string; type?: string }> {
+  const out: Array<{ path: string; name?: string; type?: string }> = []
+  const seen = new Set<string>()
+  for (const a of c.attachments ?? []) {
+    if (!a.path || seen.has(a.path)) continue
+    seen.add(a.path)
+    out.push(a)
+  }
+  for (const s of c.steps ?? []) {
+    for (const p of s.evidence ?? []) {
+      if (!p || seen.has(p)) continue
+      seen.add(p)
+      out.push({ path: p })
+    }
+  }
+  return out
+}
+
+/** 证据文件 URL：同源 /console 代理 → console /files/:runId/<path> */
+const fileUrl = (runId: string, path: string): string =>
+  `${CONSOLE_BASE}/files/${encodeURIComponent(runId)}/${path.split('/').map(encodeURIComponent).join('/')}`
+
+const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp|svg)$/i
+
+/** 证据条：图片缩略图（懒加载、点击看原图）/ 其他附件为文件名链接 */
+function EvidenceStrip({
+  runId,
+  items,
+}: {
+  runId: string
+  items: Array<{ path: string; name?: string; type?: string }>
+}) {
+  if (items.length === 0) return <span className="text-muted-foreground">—</span>
+  return (
+    <span className="flex flex-wrap items-center gap-1.5">
+      {items.map((it) => {
+        const url = fileUrl(runId, it.path)
+        const label = it.name || it.path.split('/').pop() || it.path
+        const isImage =
+          (it.type && it.type.startsWith('image/')) || (!it.type && IMAGE_RE.test(it.path))
+        return isImage ? (
+          <a key={it.path} href={url} target="_blank" rel="noreferrer" title={label}>
+            <img
+              src={url}
+              alt={label}
+              loading="lazy"
+              className="h-14 w-20 rounded-md border bg-muted object-cover transition-transform hover:scale-[1.04]"
+            />
+          </a>
+        ) : (
+          <a
+            key={it.path}
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {label}
+          </a>
+        )
+      })}
+    </span>
+  )
 }
 
 const fetchJson = async <T,>(path: string): Promise<T> => {
@@ -305,6 +382,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
     Record<string, RunCaseResult[] | 'error' | undefined>
   >({})
   const [runPkgs, setRunPkgs] = useState<Record<string, RunPackage | undefined>>({})
+  const [runAtts, setRunAtts] = useState<Record<string, RunAttachment[] | undefined>>({})
 
   useEffect(() => {
     let alive = true
@@ -352,12 +430,14 @@ export function E2eConsole({ lang }: { lang: Lang }) {
       setExpandedRun((prev) => (prev === runId ? null : runId))
       if (runResults[runId] !== undefined) return
       setRunResults((p) => ({ ...p, [runId]: undefined }))
-      fetchJson<{ run: { report: { results?: RunCaseResult[]; env?: { package?: RunPackage } } } }>(
-        `/api/e2e/runs/${encodeURIComponent(runId)}`,
-      )
-        .then(({ run }) => {
+      fetchJson<{
+        run: { report: { results?: RunCaseResult[]; env?: { package?: RunPackage } } }
+        attachments?: RunAttachment[]
+      }>(`/api/e2e/runs/${encodeURIComponent(runId)}`)
+        .then(({ run, attachments }) => {
           setRunResults((p) => ({ ...p, [runId]: run.report.results ?? [] }))
           setRunPkgs((p) => ({ ...p, [runId]: run.report.env?.package }))
+          setRunAtts((p) => ({ ...p, [runId]: attachments ?? [] }))
         })
         .catch(() => setRunResults((p) => ({ ...p, [runId]: 'error' })))
     },
@@ -540,6 +620,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                     expanded={expandedRun === r.runId}
                     results={runResults[r.runId]}
                     pkg={runPkgs[r.runId]}
+                    atts={runAtts[r.runId]}
                     onToggle={() => toggleRun(r.runId)}
                   />
                 ))}
@@ -624,6 +705,7 @@ function RunRowView({
   expanded,
   results,
   pkg,
+  atts,
   onToggle,
 }: {
   r: E2eStats['recentRuns'][number]
@@ -631,6 +713,7 @@ function RunRowView({
   expanded: boolean
   results: RunCaseResult[] | 'error' | undefined
   pkg: RunPackage | undefined
+  atts: RunAttachment[] | undefined
   onToggle: () => void
 }) {
   return (
@@ -741,11 +824,30 @@ function RunRowView({
                           )
                         })()}
                       </TableCell>
+                      <TableCell className="px-2.5 py-1.5">
+                        <EvidenceStrip runId={r.runId} items={evidenceOf(c)} />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
+            {(() => {
+              // 未挂到任何用例的 run 级附件（如整段视频/日志）：补充列出
+              const used = new Set(
+                results === 'error' || results === undefined
+                  ? []
+                  : results.flatMap((c) => evidenceOf(c).map((e) => e.path)),
+              )
+              const orphans = (atts ?? []).filter((a) => !used.has(a.path))
+              if (orphans.length === 0) return null
+              return (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+                  <span className="font-medium">{t.runLevelEvidence}</span>
+                  <EvidenceStrip runId={r.runId} items={orphans} />
+                </div>
+              )
+            })()}
             {pkg ? <PackageVerifyPanel pkg={pkg} t={t} /> : null}
           </TableCell>
         </TableRow>
