@@ -9,7 +9,9 @@ export function DocsToc({ items, label }: { items: Array<[string, string]>; labe
   const [active, setActive] = useState(items[0]?.[0] ?? '')
 
   useEffect(() => {
-    const heads = items.map(([id]) => document.getElementById(id)).filter((el): el is HTMLElement => !!el)
+    const heads = items
+      .map(([id]) => document.getElementById(id))
+      .filter((el): el is HTMLElement => !!el)
     if (!heads.length) return
     const obs = new IntersectionObserver(
       (entries) => {
@@ -34,8 +36,10 @@ export function DocsToc({ items, label }: { items: Array<[string, string]>; labe
           href={`#${id}`}
           aria-current={active === id ? 'true' : undefined}
           className={cn(
-            'rounded-md px-2.5 py-1 text-[13px] transition-colors hover:bg-muted hover:text-foreground',
-            active === id ? 'font-medium text-foreground' : 'text-muted-foreground',
+            'rounded-md px-2.5 py-1 text-[13px] transition-colors',
+            active === id
+              ? 'bg-muted font-medium text-foreground'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
           )}
         >
           {text}

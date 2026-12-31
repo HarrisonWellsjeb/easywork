@@ -4,6 +4,7 @@ description: 安静的指挥台——Apple 式留白的壳，里面是一间 Lin
 colors:
   primary: "#0071e3"
   secondary: "#5e6ad2"
+  link-dark: "#4da3ff"
   status-done: "#4cb782"
   status-progress: "#f2994a"
   danger: "#e5484d"
@@ -34,6 +35,31 @@ typography:
     fontFamily: "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace"
     fontSize: "12.5px"
     fontWeight: 400
+  docs-h2:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "21px"
+    fontWeight: 700
+  docs-h3:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "15.5px"
+    fontWeight: 600
+  docs-body:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "14.5px"
+    fontWeight: 400
+    lineHeight: 1.8
+  docs-table:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "12.5px"
+  docs-toc:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "13px"
+  docs-chip:
+    fontFamily: "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace"
+    fontSize: "11.5px"
+  docs-action:
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', sans-serif"
+    fontSize: "11px"
 rounded:
   sm: "8px"
   md: "12px"
@@ -98,6 +124,7 @@ components:
 一层 Apple 亮底、一层 Linear 暗板、一点 Notion 白卡——彩色极少，蓝色只属于动作。
 ### Primary
 - **Action Blue** (#0071e3): 主按钮、链接、焦点环、强调词。hover 亮一档 (#0077ed)，从不作装饰底色。
+- **Link on Dark** (#4da3ff, `--link`): 暗色地面上的文本链接色（对比度 ≥4.5:1）；按钮底色仍为 Action Blue。
 ### Secondary
 - **Ops Indigo** (#5e6ad2): 品牌圆点与渐变伴色，只与 Action Blue 搭配出现。
 ### Semantic
@@ -120,6 +147,7 @@ components:
 - **Title** (600, 19px): 面板内任务标题、步骤名。
 - **Body** (400, 17px/1.6): 正文与副文；面板内正文降至 13px/1.65。
 - **Label-Mono** (400, 10.5–13.5px): 任务号、时间戳、命令、锚点、统计数。
+- **Docs Ramp**（文档页）: docs-h2 21px / docs-h3 15.5px / docs-body 14.5px/1.8 / docs-toc 13px / docs-table 12.5px / docs-chip mono 11.5px / docs-action 11px——文档密度刻意低于营销壳。
 
 ## Layout
 单列居中容器 1120px，两侧 24px gutter；节与节之间 88px 垂直节奏（标题上距 > 下距）；双栏区 (面板/表格、看板/工具库) 1024px 以下堆叠；768px 以下看板单列、流程竖排。分节交替使用 Paper 与 Paper Alt。

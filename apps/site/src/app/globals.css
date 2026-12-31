@@ -30,6 +30,8 @@
   --warning: #b8661d;
   --danger: #d92d20;
   --indigo: #5e6ad2;
+  /* 文本链接色：暗色地面提亮保 4.5:1（Action Blue 暗色变体）；按钮底色仍用 primary */
+  --link: #0071e3;
 }
 
 .dark {
@@ -56,6 +58,7 @@
   --warning: #f2994a;
   --danger: #e5484d;
   --indigo: #828fff;
+  --link: #4da3ff;
 }
 
 @theme inline {
@@ -82,6 +85,7 @@
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-indigo: var(--indigo);
+  --color-link: var(--link);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

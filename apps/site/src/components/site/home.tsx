@@ -10,15 +10,7 @@ import type { Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 /** 节容器：88px 节奏 + 地面切换（bg / bg-alt），标题居中。 */
-function Section({
-  id,
-  alt,
-  children,
-}: {
-  id: string
-  alt?: boolean
-  children: React.ReactNode
-}) {
+function Section({ id, alt, children }: { id: string; alt?: boolean; children: React.ReactNode }) {
   return (
     <section id={id} className={cn('py-[88px]', alt && 'bg-muted')}>
       <div className="mx-auto max-w-5xl px-6">{children}</div>
@@ -29,7 +21,9 @@ function Section({
 function SecHead({ h2, p }: { h2: string; p: string }) {
   return (
     <div className="mx-auto mb-14 max-w-2xl text-center">
-      <h2 className="mb-3.5 text-[clamp(28px,3.4vw,42px)] font-bold leading-[1.12] tracking-tight">{h2}</h2>
+      <h2 className="mb-3.5 text-[clamp(28px,3.4vw,42px)] font-bold leading-[1.12] tracking-tight">
+        {h2}
+      </h2>
       <p className="m-0 text-[17px] leading-relaxed text-muted-foreground">{p}</p>
     </div>
   )
@@ -63,7 +57,7 @@ export function Home({ lang }: { lang: Lang }) {
         <div className="mx-auto max-w-3xl">
           <h1 className="text-[clamp(40px,5.6vw,68px)] font-bold leading-[1.08] tracking-[-0.025em]">
             {d.hero.h1[0]}
-            <em className="not-italic text-primary">{d.hero.h1[1]}</em>
+            <em className="not-italic text-link">{d.hero.h1[1]}</em>
           </h1>
           <p className="mx-auto mt-5 max-w-[640px] text-[17px] leading-relaxed text-muted-foreground">
             {d.hero.sub}
@@ -144,7 +138,10 @@ export function Home({ lang }: { lang: Lang }) {
                                 <thead>
                                   <tr className="bg-white/[0.03]">
                                     {item.table.head.map((h) => (
-                                      <th key={h} className="px-3 py-1.5 text-left font-medium text-[#8a8f98]">
+                                      <th
+                                        key={h}
+                                        className="px-3 py-1.5 text-left font-medium text-[#8a8f98]"
+                                      >
                                         {h}
                                       </th>
                                     ))}
@@ -152,10 +149,17 @@ export function Home({ lang }: { lang: Lang }) {
                                 </thead>
                                 <tbody>
                                   {item.table.rows.map((row) => (
-                                    <tr key={row[0]} className="border-t border-white/[0.06] text-[#c9ccd1]">
+                                    <tr
+                                      key={row[0]}
+                                      className="border-t border-white/[0.06] text-[#c9ccd1]"
+                                    >
                                       <td className="px-3 py-1.5">{row[0]}</td>
-                                      <td className="px-3 py-1.5 font-mono tabular-nums">{row[1]}</td>
-                                      <td className="px-3 py-1.5 font-mono tabular-nums text-success">{row[2]}</td>
+                                      <td className="px-3 py-1.5 font-mono tabular-nums">
+                                        {row[1]}
+                                      </td>
+                                      <td className="px-3 py-1.5 font-mono tabular-nums text-success">
+                                        {row[2]}
+                                      </td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -166,8 +170,20 @@ export function Home({ lang }: { lang: Lang }) {
                           {item.attach ? (
                             <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-1 font-mono text-[11px] text-[#a0a5ad]">
                               <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
-                                <path d="M2.5 1.5h5l2 2v7h-7z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
-                                <path d="M7.5 1.5v2h2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+                                <path
+                                  d="M2.5 1.5h5l2 2v7h-7z"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.1"
+                                  strokeLinejoin="round"
+                                />
+                                <path
+                                  d="M7.5 1.5v2h2"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.1"
+                                  strokeLinejoin="round"
+                                />
                               </svg>
                               {item.attach}
                             </span>
@@ -181,7 +197,10 @@ export function Home({ lang }: { lang: Lang }) {
             </div>
             <div className="px-5 py-6">
               {d.proof.fields.map(([k, v]) => (
-                <div key={k} className="flex items-center justify-between border-b border-white/[0.06] py-2.5 text-xs last:border-b-0">
+                <div
+                  key={k}
+                  className="flex items-center justify-between border-b border-white/[0.06] py-2.5 text-xs last:border-b-0"
+                >
                   <span className="text-[#8a8f98]">{k}</span>
                   <b className="font-medium text-[#e8e8ea]">{v}</b>
                 </div>
@@ -189,9 +208,7 @@ export function Home({ lang }: { lang: Lang }) {
             </div>
           </div>
         </MacWindow>
-        <Caption>
-          {renderCaption(d.proof.caption, [d.proof.issueId])}
-        </Caption>
+        <Caption>{renderCaption(d.proof.caption, [d.proof.issueId])}</Caption>
       </Section>
 
       {/* 三步接入 */}
@@ -203,10 +220,15 @@ export function Home({ lang }: { lang: Lang }) {
               <h3 className="m-0 text-[15px] font-semibold">{s.h3}</h3>
               <p className="m-0 text-[13px] text-muted-foreground">{s.p}</p>
               <div className="mt-1">
-                <CodeBlock title={s.title} code={s.code} copyLabel={d.copyLabel} copiedText={d.copied} />
+                <CodeBlock
+                  title={s.title}
+                  code={s.code}
+                  copyLabel={d.copyLabel}
+                  copiedText={d.copied}
+                />
               </div>
               <p className="m-0 mt-2 text-[12.5px]">
-                <Link href={s.moreHref} className="text-primary hover:underline">
+                <Link href={s.moreHref} className="text-link hover:underline">
                   {s.more}
                 </Link>
               </p>
@@ -229,14 +251,19 @@ export function Home({ lang }: { lang: Lang }) {
                 </div>
                 <div className="flex flex-col gap-2">
                   {col.cards.map((card) => (
-                    <div key={card.id} className="rounded-lg border bg-background p-2.5 transition-colors hover:border-foreground/20">
+                    <div
+                      key={card.id}
+                      className="rounded-lg border bg-background p-2.5 transition-colors hover:border-foreground/20"
+                    >
                       <div className="text-xs leading-snug text-foreground">{card.t}</div>
                       <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[10.5px] text-muted-foreground">
                         <span>{card.id}</span>
                         <span
                           className={cn(
                             'rounded border px-1 py-px font-sans text-[10px]',
-                            card.tagOk ? 'border-success/40 text-success' : 'border-border text-muted-foreground',
+                            card.tagOk
+                              ? 'border-success/40 text-success'
+                              : 'border-border text-muted-foreground',
                           )}
                         >
                           {card.tag}
@@ -252,14 +279,16 @@ export function Home({ lang }: { lang: Lang }) {
           <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
             <div className="flex items-baseline justify-between border-b px-4 py-3">
               <span className="text-[13px] font-semibold">{d.scenes.db.name}</span>
-              <span className="font-mono text-[11px] text-muted-foreground">{d.scenes.db.count}</span>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {d.scenes.db.count}
+              </span>
             </div>
             <Table rows={d.scenes.db.rows} head={d.scenes.db.head} />
           </div>
         </div>
         <Caption>
           {d.scenes.caption}{' '}
-          <Link href={d.scenes.toolsHref} className="text-primary hover:underline">
+          <Link href={d.scenes.toolsHref} className="text-link hover:underline">
             {d.scenes.toolsLabel}
           </Link>
         </Caption>
@@ -278,11 +307,16 @@ export function Home({ lang }: { lang: Lang }) {
               <div key={i} className="text-[#c9ccd1]">
                 {line.parts.map((part, j) =>
                   part.tool ? (
-                    <span key={j} className="mr-0.5 rounded bg-indigo/20 px-1.5 py-px text-[#e8e8ea] dark:bg-indigo/25">
+                    <span
+                      key={j}
+                      className="mr-0.5 rounded bg-indigo/20 px-1.5 py-px text-[#e8e8ea] dark:bg-indigo/25"
+                    >
                       {part.tool}
                     </span>
                   ) : part.ok ? (
-                    <span key={j} className="text-success">{part.ok}</span>
+                    <span key={j} className="text-success">
+                      {part.ok}
+                    </span>
                   ) : (
                     <span key={j}>{part.text}</span>
                   ),
@@ -295,7 +329,7 @@ export function Home({ lang }: { lang: Lang }) {
         </MacWindow>
         <Caption>
           {d.orchestration.captionPre}
-          <Link href={d.orchestration.scenesHref} className="text-primary hover:underline">
+          <Link href={d.orchestration.scenesHref} className="text-link hover:underline">
             {d.orchestration.scenesLabel}
           </Link>
           {d.orchestration.captionPost}
@@ -304,7 +338,9 @@ export function Home({ lang }: { lang: Lang }) {
 
       {/* closing */}
       <section className="px-6 py-[88px] text-center">
-        <h2 className="m-0 text-[clamp(28px,4vw,44px)] font-bold tracking-[-0.02em]">{d.closing.h2}</h2>
+        <h2 className="m-0 text-[clamp(28px,4vw,44px)] font-bold tracking-[-0.02em]">
+          {d.closing.h2}
+        </h2>
         <p className="mt-3 text-[17px] text-muted-foreground">{d.closing.p}</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
           <span className="inline-flex items-center gap-2 rounded-lg border bg-card py-1.5 pl-3 pr-1.5 font-mono text-[12.5px]">
@@ -373,7 +409,7 @@ function Table({
               {r.href ? (
                 <>
                   {' '}
-                  <Link href={r.href} className="text-primary hover:underline">
+                  <Link href={r.href} className="text-link hover:underline">
                     {r.hrefLabel}
                   </Link>
                 </>
@@ -410,8 +446,13 @@ function CopyCmdButton({ text, label, copied }: { text: string; label: string; c
 /** 正文中的 `codes` 高亮：正则由 codes 集合转义生成，split 后逐段命中即包 code chip。 */
 function renderWithCodes(body: string, codes: string[]) {
   if (!codes.length) return [body]
-  const re = new RegExp(`(${codes.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g')
-  return body.split(re).map((p, i) => (codes.includes(p) ? <Code key={i}>{p}</Code> : <span key={i}>{p}</span>))
+  const re = new RegExp(
+    `(${codes.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
+    'g',
+  )
+  return body
+    .split(re)
+    .map((p, i) => (codes.includes(p) ? <Code key={i}>{p}</Code> : <span key={i}>{p}</span>))
 }
 
 function renderCaption(text: string, codes: string[]) {

@@ -8,13 +8,15 @@ import { cn } from '@/lib/utils'
 export function CodeLight({
   code,
   copyLabel = '复制',
-  copiedText = '已复制 ✓',
+  copiedText = '已复制',
+  failedText = '复制失败，请手动选择',
 }: {
   code: string
   copyLabel?: string
   copiedText?: string
+  failedText?: string
 }) {
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
   return (
     <div className="group relative my-3 overflow-hidden rounded-lg border bg-muted/60">
       <button
@@ -22,15 +24,38 @@ export function CodeLight({
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(code)
+            setState('done')
           } catch {
-            /* ignore */
+            setState('failed')
           }
-          setDone(true)
-          setTimeout(() => setDone(false), 1500)
+          setTimeout(() => setState('idle'), 1800)
         }}
-        className="absolute right-2.5 top-2.5 rounded-md border bg-background px-2 py-0.5 text-[11px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+        className={cn(
+          'absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] transition-opacity',
+          'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          state === 'done'
+            ? 'text-success'
+            : state === 'failed'
+              ? 'text-danger'
+              : 'text-muted-foreground hover:text-foreground',
+        )}
       >
-        {done ? copiedText : copyLabel}
+        {state === 'done' && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-3"
+          >
+            <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+          </svg>
+        )}
+        {state === 'done' ? copiedText : state === 'failed' ? failedText : copyLabel}
       </button>
       <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-foreground">
         {code.split('\n').map((line, i) => (
