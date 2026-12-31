@@ -20,6 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { MotionConfig, motion } from 'motion/react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Table,
@@ -34,12 +35,15 @@ type ConnState = 'init' | 'ok' | 'down'
 
 /** 上报人：头像 + 名称（缺失降级首字符圆底）。 */
 function UploaderCell({ uploader }: { uploader: CaseRow['uploader'] }) {
-  if (!uploader || (!uploader.nick && !uploader.unionId)) return <span className="text-muted-foreground">—</span>
+  if (!uploader || (!uploader.nick && !uploader.unionId))
+    return <span className="text-muted-foreground">—</span>
   const name = uploader.nick || uploader.unionId
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <Avatar className="size-[18px]">
-        {uploader.avatarUrl ? <AvatarImage src={uploader.avatarUrl} alt="" referrerPolicy="no-referrer" /> : null}
+        {uploader.avatarUrl ? (
+          <AvatarImage src={uploader.avatarUrl} alt="" referrerPolicy="no-referrer" />
+        ) : null}
         <AvatarFallback>{Array.from(name)[0] ?? '?'}</AvatarFallback>
       </Avatar>
       <span>{name}</span>
@@ -50,7 +54,9 @@ function UploaderCell({ uploader }: { uploader: CaseRow['uploader'] }) {
 function StatusDot({ status, t }: { status: string; t: E2eDict }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={`inline-block size-2 rounded-full ${STATUS_COLOR[status] ?? 'bg-subtle-foreground'}`} />
+      <span
+        className={`inline-block size-2 rounded-full ${STATUS_COLOR[status] ?? 'bg-subtle-foreground'}`}
+      />
       {t.status[status] ?? status}
     </span>
   )
@@ -77,7 +83,16 @@ interface RunPackage {
   buildTime?: string
   jobUrl?: string
   packageUrl?: Record<string, unknown>
-  verify?: { intact?: boolean; items?: Array<{ component?: string; expected?: string; actual?: string; match?: boolean; note?: string }> }
+  verify?: {
+    intact?: boolean
+    items?: Array<{
+      component?: string
+      expected?: string
+      actual?: string
+      match?: boolean
+      note?: string
+    }>
+  }
 }
 
 /** 版本列：有整包时显示包版本 + 构建跳转（整包是产品运行的版本身份）；否则退回分支 + commit 图标。 */
@@ -118,7 +133,11 @@ function VersionCell({
   if (!branch && !commit) return <span className="text-muted-foreground">—</span>
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs whitespace-nowrap">
-      {branch ? <span className="text-foreground">{branch.length > 24 ? `${branch.slice(0, 24)}…` : branch}</span> : null}
+      {branch ? (
+        <span className="text-foreground">
+          {branch.length > 24 ? `${branch.slice(0, 24)}…` : branch}
+        </span>
+      ) : null}
       {commit && commitUrl ? (
         <a
           href={commitUrl}
@@ -139,7 +158,8 @@ function VersionCell({
 function PlanCell({ name, id, url, t }: { name: string; id?: string; url?: string; t: E2eDict }) {
   if (!name && !id) return <Badge variant="secondary">{t.planAdhoc}</Badge>
   const text = name || id?.slice(0, 8)
-  if (!url) return <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{text}</span>
+  if (!url)
+    return <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{text}</span>
   return (
     <a
       href={url}
@@ -157,22 +177,39 @@ function PlanCell({ name, id, url, t }: { name: string; id?: string; url?: strin
 function PackageVerifyPanel({ pkg, t }: { pkg: RunPackage; t: E2eDict }) {
   const intact = pkg.verify?.intact
   const downloads = Object.entries(pkg.packageUrl ?? {}).flatMap(([k, v]) =>
-    typeof v === 'string' ? [[k, v] as const] : typeof v === 'object' && v !== null ? Object.entries(v as Record<string, string>).map(([a, u]) => [`${k}/${a}`, u] as const) : [],
+    typeof v === 'string'
+      ? [[k, v] as const]
+      : typeof v === 'object' && v !== null
+        ? Object.entries(v as Record<string, string>).map(([a, u]) => [`${k}/${a}`, u] as const)
+        : [],
   )
   return (
     <div className="mt-4 rounded-lg border border-border/60 px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="text-[12.5px] font-medium text-foreground">{t.pkgTitle}</span>
         {intact !== undefined ? (
-          <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] ${intact ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
-            <span className={`inline-block size-2 rounded-full ${intact ? 'bg-success' : 'bg-danger'}`} />
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] ${intact ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}
+          >
+            <span
+              className={`inline-block size-2 rounded-full ${intact ? 'bg-success' : 'bg-danger'}`}
+            />
             {intact ? t.pkgIntact : t.pkgTampered}
           </span>
         ) : null}
-        <span className="font-mono text-xs text-muted-foreground">{[pkg.name, pkg.version].filter(Boolean).join(' ')}</span>
-        {pkg.buildTime ? <span className="font-mono text-xs text-subtle-foreground">{pkg.buildTime}</span> : null}
+        <span className="font-mono text-xs text-muted-foreground">
+          {[pkg.name, pkg.version].filter(Boolean).join(' ')}
+        </span>
+        {pkg.buildTime ? (
+          <span className="font-mono text-xs text-subtle-foreground">{pkg.buildTime}</span>
+        ) : null}
         {pkg.jobUrl ? (
-          <a href={pkg.jobUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground">
+          <a
+            href={pkg.jobUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          >
             {t.viewBuild}
             <ExternalLink className="size-3" />
           </a>
@@ -183,7 +220,9 @@ function PackageVerifyPanel({ pkg, t }: { pkg: RunPackage; t: E2eDict }) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {t.thPkg.map((h) => (
-                <TableHead key={h} className="px-2.5 py-1.5 text-[11px]">{h}</TableHead>
+                <TableHead key={h} className="px-2.5 py-1.5 text-[11px]">
+                  {h}
+                </TableHead>
               ))}
             </TableRow>
           </TableHeader>
@@ -191,13 +230,19 @@ function PackageVerifyPanel({ pkg, t }: { pkg: RunPackage; t: E2eDict }) {
             {pkg.verify.items.map((it) => (
               <TableRow key={it.component}>
                 <TableCell className="px-2.5 py-1.5 text-[12.5px]">{it.component || '—'}</TableCell>
-                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">{it.expected || '—'}</TableCell>
-                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">{it.actual || '—'}</TableCell>
+                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+                  {it.expected || '—'}
+                </TableCell>
+                <TableCell className="px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+                  {it.actual || '—'}
+                </TableCell>
                 <TableCell className="px-2.5 py-1.5 text-[12.5px]">
                   {it.match ? (
                     <span className="text-success">✓</span>
                   ) : (
-                    <span className="text-danger" title={it.note}>✗{it.note ? ` ${it.note}` : ''}</span>
+                    <span className="text-danger" title={it.note}>
+                      ✗{it.note ? ` ${it.note}` : ''}
+                    </span>
                   )}
                 </TableCell>
               </TableRow>
@@ -209,7 +254,13 @@ function PackageVerifyPanel({ pkg, t }: { pkg: RunPackage; t: E2eDict }) {
         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-[11.5px] text-subtle-foreground">{t.pkgDownload}</span>
           {downloads.map(([label, url]) => (
-            <a key={label} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-[11.5px] text-muted-foreground transition-colors hover:text-foreground">
+            <a
+              key={label}
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
+            >
               {label}
               <ExternalLink className="size-3" />
             </a>
@@ -250,7 +301,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   const [expandedCase, setExpandedCase] = useState<string | null>(null)
   const [history, setHistory] = useState<Record<string, CaseRunRow[] | 'error' | undefined>>({})
   const [expandedRun, setExpandedRun] = useState<string | null>(null)
-  const [runResults, setRunResults] = useState<Record<string, RunCaseResult[] | 'error' | undefined>>({})
+  const [runResults, setRunResults] = useState<
+    Record<string, RunCaseResult[] | 'error' | undefined>
+  >({})
   const [runPkgs, setRunPkgs] = useState<Record<string, RunPackage | undefined>>({})
 
   useEffect(() => {
@@ -285,7 +338,8 @@ export function E2eConsole({ lang }: { lang: Lang }) {
         if (tab === 'flaky' && !flakySet.has(c.caseId)) return false
         const q = query.trim().toLowerCase()
         if (q) {
-          const hay = `${c.caseId} ${c.title} ${c.testplanName} ${c.envBaseUrl} ${c.gitBranch}`.toLowerCase()
+          const hay =
+            `${c.caseId} ${c.title} ${c.testplanName} ${c.envBaseUrl} ${c.gitBranch}`.toLowerCase()
           if (!hay.includes(q)) return false
         }
         return true
@@ -298,7 +352,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
       setExpandedRun((prev) => (prev === runId ? null : runId))
       if (runResults[runId] !== undefined) return
       setRunResults((p) => ({ ...p, [runId]: undefined }))
-      fetchJson<{ run: { report: { results?: RunCaseResult[]; env?: { package?: RunPackage } } } }>(`/api/e2e/runs/${encodeURIComponent(runId)}`)
+      fetchJson<{ run: { report: { results?: RunCaseResult[]; env?: { package?: RunPackage } } } }>(
+        `/api/e2e/runs/${encodeURIComponent(runId)}`,
+      )
         .then(({ run }) => {
           setRunResults((p) => ({ ...p, [runId]: run.report.results ?? [] }))
           setRunPkgs((p) => ({ ...p, [runId]: run.report.env?.package }))
@@ -321,17 +377,23 @@ export function E2eConsole({ lang }: { lang: Lang }) {
   )
 
   const runs = stats?.recentRuns ?? []
-  const totals = runs.reduce((a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }), {
-    passed: 0,
-    total: 0,
-  })
+  const totals = runs.reduce(
+    (a, r) => ({ passed: a.passed + r.passed, total: a.total + r.total }),
+    {
+      passed: 0,
+      total: 0,
+    },
+  )
   const rate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0
   const cats = stats?.failureCategories ?? []
   const catMax = Math.max(1, ...cats.map((c) => c.count))
   const connBadge = {
     init: { label: t.connInit, cls: 'bg-muted text-muted-foreground' },
     ok: { label: t.connOk, cls: 'bg-success/12 text-success' },
-    down: { label: conn === 'down' ? t.connDown : t.connNone, cls: 'bg-muted text-muted-foreground' },
+    down: {
+      label: conn === 'down' ? t.connDown : t.connNone,
+      cls: 'bg-muted text-muted-foreground',
+    },
   }
   const badge = conn === 'init' ? connBadge.init : conn === 'ok' ? connBadge.ok : connBadge.down
 
@@ -350,10 +412,12 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                 <b className="font-semibold tabular-nums text-foreground">{rate}%</b> {t.metricRate}
               </span>
               <span>
-                <b className="font-semibold tabular-nums text-foreground">{runs.length}</b> {t.metricRuns}
+                <b className="font-semibold tabular-nums text-foreground">{runs.length}</b>{' '}
+                {t.metricRuns}
               </span>
               <span>
-                <b className="font-semibold tabular-nums text-foreground">{flakySet.size}</b> {t.metricFlaky}
+                <b className="font-semibold tabular-nums text-foreground">{flakySet.size}</b>{' '}
+                {t.metricFlaky}
               </span>
               {cats.map((c) => (
                 <span key={c.category}>
@@ -364,7 +428,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
             </div>
           )}
           <Badge className={`ml-auto gap-1.5 font-normal ${badge.cls}`} variant="outline">
-            <span className={`inline-block size-1.5 rounded-full ${conn === 'ok' ? 'bg-success' : 'bg-muted-foreground'}`} />
+            <span
+              className={`inline-block size-1.5 rounded-full ${conn === 'ok' ? 'bg-success' : 'bg-muted-foreground'}`}
+            />
             {badge.label}
           </Badge>
         </div>
@@ -398,39 +464,52 @@ export function E2eConsole({ lang }: { lang: Lang }) {
             </span>
           </div>
 
-          {conn !== 'ok' ? (
-            <div className="px-5 py-6 text-center text-sm text-muted-foreground">
-              {conn === 'init' ? t.loading : conn === 'down' ? `${t.unreachA}${t.unreachB}` : t.noCases}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="px-5 py-6 text-center text-sm text-muted-foreground">
-              {cases.length ? t.noMatch : t.noCases}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  {t.thCases.map((h) => (
-                    <TableHead key={h} className="px-3 text-xs">
-                      {h}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((c) => (
-                  <CaseRowView
-                    key={c.caseId}
-                    c={c}
-                    t={t}
-                    expanded={expandedCase === c.caseId}
-                    history={history[c.caseId]}
-                    onToggle={() => toggleCase(c.caseId)}
-                  />
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <MotionConfig reducedMotion="user">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+            >
+              {conn !== 'ok' ? (
+                <div className="px-5 py-6 text-center text-sm text-muted-foreground">
+                  {conn === 'init'
+                    ? t.loading
+                    : conn === 'down'
+                      ? `${t.unreachA}${t.unreachB}`
+                      : t.noCases}
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="px-5 py-6 text-center text-sm text-muted-foreground">
+                  {cases.length ? t.noMatch : t.noCases}
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      {t.thCases.map((h) => (
+                        <TableHead key={h} className="px-3 text-xs">
+                          {h}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((c) => (
+                      <CaseRowView
+                        key={c.caseId}
+                        c={c}
+                        t={t}
+                        expanded={expandedCase === c.caseId}
+                        history={history[c.caseId]}
+                        onToggle={() => toggleCase(c.caseId)}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </motion.div>
+          </MotionConfig>
         </Card>
 
         {/* Runs 流水 */}
@@ -498,7 +577,12 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="px-3 py-4 text-center text-sm text-muted-foreground">{t.noFlaky}</TableCell>
+                    <TableCell
+                      colSpan={4}
+                      className="px-3 py-4 text-center text-sm text-muted-foreground"
+                    >
+                      {t.noFlaky}
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -506,7 +590,10 @@ export function E2eConsole({ lang }: { lang: Lang }) {
             <div className="mt-4 grid gap-2">
               {cats.length ? (
                 cats.map((c) => (
-                  <div key={c.category} className="grid grid-cols-[120px_1fr_48px] items-center gap-3 text-[13px]">
+                  <div
+                    key={c.category}
+                    className="grid grid-cols-[120px_1fr_48px] items-center gap-3 text-[13px]"
+                  >
                     <span>{t.reason[c.category] ?? c.category}</span>
                     <span className="h-2 overflow-hidden rounded-full bg-muted">
                       <i
@@ -551,22 +638,42 @@ function RunRowView({
       <TableRow className="cursor-pointer" onClick={onToggle}>
         <TableCell className="px-3">
           <div className="flex items-center gap-1.5 font-mono text-xs">
-            <ChevronRight className={`size-3.5 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            <ChevronRight
+              className={`size-3.5 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`}
+            />
             {r.runId}
           </div>
         </TableCell>
         <TableCell className="px-3 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
         <TableCell className="px-3">
-          <Badge variant="secondary" className="font-normal">{r.origin}</Badge>
+          <Badge variant="secondary" className="font-normal">
+            {r.origin}
+          </Badge>
         </TableCell>
         <TableCell className="px-3 tabular-nums">{r.total}</TableCell>
-        <TableCell className="px-3"><StatusDots r={r} t={t} /></TableCell>
-        <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} packageVersion={r.packageVersion} packageJobUrl={r.packageJobUrl} t={t} /></TableCell>
-        <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
-        <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
         <TableCell className="px-3">
-          <Badge variant={r.visibility === 'public' ? 'success' : 'secondary'} className="font-normal">
+          <StatusDots r={r} t={t} />
+        </TableCell>
+        <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
+        <TableCell className="px-3">
+          <VersionCell
+            branch={r.gitBranch}
+            commit={r.gitCommit}
+            commitUrl={r.commitUrl}
+            packageVersion={r.packageVersion}
+            packageJobUrl={r.packageJobUrl}
+            t={t}
+          />
+        </TableCell>
+        <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
+        <TableCell className="px-3">
+          <UploaderCell uploader={r.uploader} />
+        </TableCell>
+        <TableCell className="px-3">
+          <Badge
+            variant={r.visibility === 'public' ? 'success' : 'secondary'}
+            className="font-normal"
+          >
             {r.visibility}
           </Badge>
         </TableCell>
@@ -595,14 +702,21 @@ function RunRowView({
                   {results.map((c) => (
                     <TableRow key={c.caseId}>
                       <TableCell className="px-2.5 py-1.5 font-mono text-xs">{c.caseId}</TableCell>
-                      <TableCell className="px-2.5 py-1.5 text-[12.5px]">{c.title || '—'}</TableCell>
-                      <TableCell className={`px-2.5 py-1.5 text-[12.5px] ${c.status === 'passed' ? 'text-success' : c.status === 'failed' || c.status === 'broken' ? 'text-danger' : ''}`}>
+                      <TableCell className="px-2.5 py-1.5 text-[12.5px]">
+                        {c.title || '—'}
+                      </TableCell>
+                      <TableCell
+                        className={`px-2.5 py-1.5 text-[12.5px] ${c.status === 'passed' ? 'text-success' : c.status === 'failed' || c.status === 'broken' ? 'text-danger' : ''}`}
+                      >
                         {t.status[c.status] ?? c.status}
                         {c.attempts && c.attempts > 1 ? ` ×${c.attempts}` : ''}
                       </TableCell>
                       <TableCell className="px-2.5 py-1.5 text-[12.5px]">
                         {(() => {
-                          const cat = typeof c.failure?.classification === 'string' ? c.failure.classification : c.failure?.classification?.category
+                          const cat =
+                            typeof c.failure?.classification === 'string'
+                              ? c.failure.classification
+                              : c.failure?.classification?.category
                           return cat ? (t.reason[cat] ?? cat) : '—'
                         })()}
                       </TableCell>
@@ -659,22 +773,34 @@ function CaseRowView({
       <TableRow className="cursor-pointer" onClick={onToggle}>
         <TableCell className="px-3">
           <div className="flex items-center gap-1.5">
-            <ChevronRight className={`size-4 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            <ChevronRight
+              className={`size-4 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`}
+            />
             <div className="leading-snug">
               <div className="font-mono text-[11px] text-subtle-foreground">{c.caseId}</div>
               <div className="text-[13px]">{c.title}</div>
             </div>
           </div>
         </TableCell>
-        <TableCell className="px-3"><PlanCell name={c.testplanName} id={c.testplanId} url={c.testplanUrl} t={t} /></TableCell>
+        <TableCell className="px-3">
+          <PlanCell name={c.testplanName} id={c.testplanId} url={c.testplanUrl} t={t} />
+        </TableCell>
         <TableCell className="px-3 font-mono text-xs">{hostOf(c.envBaseUrl)}</TableCell>
-        <TableCell className="px-3"><VersionCell branch={c.gitBranch} commit={c.gitCommit} commitUrl={c.commitUrl} t={t} /></TableCell>
-        <TableCell className="px-3 text-[12.5px]"><StatusDot status={c.lastStatus} t={t} /></TableCell>
+        <TableCell className="px-3">
+          <VersionCell branch={c.gitBranch} commit={c.gitCommit} commitUrl={c.commitUrl} t={t} />
+        </TableCell>
+        <TableCell className="px-3 text-[12.5px]">
+          <StatusDot status={c.lastStatus} t={t} />
+        </TableCell>
         <TableCell className="px-3 tabular-nums">
           {c.runs}
-          {c.failedRuns ? <span className="text-danger">{` · ${c.failedRuns} ${t.status.failed}`}</span> : null}
+          {c.failedRuns ? (
+            <span className="text-danger">{` · ${c.failedRuns} ${t.status.failed}`}</span>
+          ) : null}
         </TableCell>
-        <TableCell className="px-3"><UploaderCell uploader={c.uploader} /></TableCell>
+        <TableCell className="px-3">
+          <UploaderCell uploader={c.uploader} />
+        </TableCell>
         <TableCell className="px-3 whitespace-nowrap text-[12.5px] text-muted-foreground">
           {fmtRel(c.lastStartedAt, t)}
         </TableCell>
@@ -689,7 +815,10 @@ function CaseRowView({
             ) : (
               <div className="pt-1">
                 <div className="mb-2.5 text-xs text-subtle-foreground">
-                  {t.thCases[6]} <b className="font-medium text-muted-foreground">{history[0]?.uploader?.nick || history[0]?.uploader?.unionId || '—'}</b>
+                  {t.thCases[6]}{' '}
+                  <b className="font-medium text-muted-foreground">
+                    {history[0]?.uploader?.nick || history[0]?.uploader?.unionId || '—'}
+                  </b>
                   {' · '}
                   {history.length} {t.metricRuns}
                 </div>
@@ -707,33 +836,60 @@ function CaseRowView({
                     {history.map((r) => (
                       <TableRow key={`${r.runId}`}>
                         <TableCell className="px-2.5 py-1.5 font-mono text-xs">{r.runId}</TableCell>
-                        <TableCell className="px-2.5 py-1.5 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
-                        <TableCell className="px-2.5 py-1.5"><PlanCell name={r.testplanName} id={r.testplanId} url={r.testplanUrl} t={t} /></TableCell>
-                        <TableCell className="px-2.5 py-1.5 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-                        <TableCell className="px-2.5 py-1.5"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} t={t} /></TableCell>
-                        <TableCell className={`px-2.5 py-1.5 text-[12.5px] ${r.status === 'passed' ? 'text-success' : r.status === 'failed' || r.status === 'broken' ? 'text-danger' : ''}`}>
+                        <TableCell className="px-2.5 py-1.5 tabular-nums">
+                          {fmtTime(r.startedAt)}
+                        </TableCell>
+                        <TableCell className="px-2.5 py-1.5">
+                          <PlanCell
+                            name={r.testplanName}
+                            id={r.testplanId}
+                            url={r.testplanUrl}
+                            t={t}
+                          />
+                        </TableCell>
+                        <TableCell className="px-2.5 py-1.5 font-mono text-xs">
+                          {hostOf(r.envBaseUrl)}
+                        </TableCell>
+                        <TableCell className="px-2.5 py-1.5">
+                          <VersionCell
+                            branch={r.gitBranch}
+                            commit={r.gitCommit}
+                            commitUrl={r.commitUrl}
+                            t={t}
+                          />
+                        </TableCell>
+                        <TableCell
+                          className={`px-2.5 py-1.5 text-[12.5px] ${r.status === 'passed' ? 'text-success' : r.status === 'failed' || r.status === 'broken' ? 'text-danger' : ''}`}
+                        >
                           {t.status[r.status] ?? r.status}
                           {r.attempts > 1 ? ` ×${r.attempts}` : ''}
                         </TableCell>
                         <TableCell className="px-2.5 py-1.5 text-[12.5px]">
-                          {r.failureCategory ? (t.reason[r.failureCategory] ?? r.failureCategory) : '—'}
+                          {r.failureCategory
+                            ? (t.reason[r.failureCategory] ?? r.failureCategory)
+                            : '—'}
                           {r.defectShortId ? (
-                            <span className={`font-mono text-xs${r.failureCategory ? ' ·' : ''}`}> {r.defectUrl ? (
-                              <a
-                                href={r.defectUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                title={t.viewDefect}
-                                className="text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
-                              >
-                                {r.defectShortId}
-                              </a>
-                            ) : (
-                              r.defectShortId
-                            )}</span>
+                            <span className={`font-mono text-xs${r.failureCategory ? ' ·' : ''}`}>
+                              {' '}
+                              {r.defectUrl ? (
+                                <a
+                                  href={r.defectUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title={t.viewDefect}
+                                  className="text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
+                                >
+                                  {r.defectShortId}
+                                </a>
+                              ) : (
+                                r.defectShortId
+                              )}
+                            </span>
                           ) : null}
                         </TableCell>
-                        <TableCell className="px-2.5 py-1.5 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
+                        <TableCell className="px-2.5 py-1.5 tabular-nums">
+                          {Math.round(r.durationMs / 1000)}s
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
