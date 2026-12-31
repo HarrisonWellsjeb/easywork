@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -17,8 +17,9 @@ export function CodeLight({
   failedText?: string
 }) {
   const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
+  const timer = useRef<number | undefined>(undefined)
   return (
-    <div className="group relative my-3 overflow-hidden rounded-lg border bg-muted/60">
+    <div className="group relative my-3 overflow-hidden rounded-lg border bg-muted">
       <button
         type="button"
         onClick={async () => {
@@ -28,7 +29,8 @@ export function CodeLight({
           } catch {
             setState('failed')
           }
-          setTimeout(() => setState('idle'), 1800)
+          clearTimeout(timer.current)
+          timer.current = window.setTimeout(() => setState('idle'), 1800)
         }}
         className={cn(
           'absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border bg-background px-2 py-0.5 text-[11px] transition-opacity',
@@ -57,6 +59,9 @@ export function CodeLight({
         )}
         {state === 'done' ? copiedText : state === 'failed' ? failedText : copyLabel}
       </button>
+      <span aria-live="polite" className="sr-only">
+        {state === 'done' ? copiedText : state === 'failed' ? failedText : ''}
+      </span>
       <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-foreground">
         {code.split('\n').map((line, i) => (
           <div key={i}>{line || '\u00a0'}</div>

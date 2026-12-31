@@ -67,20 +67,34 @@ type ToolGroup = { zh: string; en: string; tools: string[] }
 function Tools({ list, groups, en }: { list: string[]; groups?: ToolGroup[]; en?: boolean }) {
   if (groups) {
     return (
-      <span className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1">
         {groups.map((g) => (
-          <span key={g.en} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="text-[10.5px] font-medium text-subtle-foreground">
-              {en ? g.en : g.zh}
-            </span>
-            {g.tools.map((t) => (
-              <code key={t} className="rounded bg-muted px-1.5 py-px font-mono text-[11.5px]">
-                {t}
-              </code>
-            ))}
-          </span>
+          <details key={g.en} className="group/g">
+            <summary className="flex cursor-pointer list-none select-none items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="size-3 shrink-0 transition-transform group-open/g:rotate-90"
+              >
+                <path d="M6 4l4 4-4 4" />
+              </svg>
+              {en ? g.en : g.zh} · {g.tools.length}
+            </summary>
+            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+              {g.tools.map((t) => (
+                <code key={t} className="rounded bg-muted px-1.5 py-px font-mono text-[11.5px]">
+                  {t}
+                </code>
+              ))}
+            </div>
+          </details>
         ))}
-      </span>
+      </div>
     )
   }
   return (
@@ -109,6 +123,7 @@ function DataTable({
             {head.map((h) => (
               <th
                 key={h}
+                scope="col"
                 className="px-3.5 py-2.5 text-left text-xs font-medium text-muted-foreground"
               >
                 {h}
@@ -316,8 +331,16 @@ export function Docs({ lang }: { lang: Lang }) {
   const docHome = isZh ? '/docs' : '/en/docs'
 
   const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => (
-    <h2 id={id} className="mt-10 mb-3 scroll-mt-20 text-[21px] font-bold tracking-tight first:mt-0">
-      {children}
+    <h2
+      id={id}
+      className="group/h2 mt-10 mb-3 scroll-mt-20 text-[21px] font-bold tracking-tight first:mt-0"
+    >
+      <a
+        href={`#${id}`}
+        className="text-inherit no-underline after:ml-1.5 after:font-mono after:text-[15px] after:font-normal after:text-muted-foreground after:content-['#'] after:opacity-0 after:transition-opacity group-hover/h2:after:opacity-100 hover:after:opacity-100 focus-visible:after:opacity-100"
+      >
+        {children}
+      </a>
     </h2>
   )
   const H3 = ({ children }: { children: React.ReactNode }) => (
@@ -412,6 +435,10 @@ export function Docs({ lang }: { lang: Lang }) {
                 优先用各宿主的标准 CLI 注册（<C>&quot;$(which easywork-mcp)&quot;</C> 把 bin
                 绝对路径写进宿主配置， 规避 nvm 等版本管理器的 bin 目录不在 GUI 宿主进程 PATH
                 里的问题）。
+              </P>
+              <P>
+                命令中的 <C>http://10.0.0.119:3001</C> 是当前部署的 broker
+                地址，内网直接可用；外部部署替换为自己的 broker 地址即可。
               </P>
               <HostH3 name="Claude Code" zh />
               <CodeLight
@@ -561,7 +588,7 @@ export function Docs({ lang }: { lang: Lang }) {
               </P>
               <CodeLight
                 code={
-                  '$ agent 调用 e2e_upload_report\n  runDir: .yunqudev/e2e/20261229-100000-a1b2\n  visibility: public        # 缺省 internal\n✓ 已入库 · 追踪页可见'
+                  'e2e_upload_report（示意）\n  runDir: .yunqudev/e2e/20261229-100000-a1b2\n  visibility: public        # 缺省 internal\n→ 已入库 · 追踪页可见（示意输出）'
                 }
               />
               <UL>
@@ -659,7 +686,7 @@ export function Docs({ lang }: { lang: Lang }) {
             <EnDoc H2={H2} H3={H3} P={P} UL={UL} A={A} C={C} />
           )}
 
-          <p className="mt-7 text-[13px] text-subtle-foreground">
+          <p className="mt-7 text-[13px] text-muted-foreground">
             {isZh ? '更多实现细节见 GitHub 仓库：' : 'Implementation details in the GitHub repo: '}
             <A external href="https://github.com/yunqutech/easywork">
               yunqutech/easywork
@@ -754,6 +781,10 @@ function EnDoc({
         Prefer each host's standard CLI (<C>&quot;$(which easywork-mcp)&quot;</C> writes the
         absolute bin path into the host config, avoiding version-manager bin dirs missing from GUI
         host PATH).
+      </P>
+      <P>
+        The broker URL in the commands (<C>http://10.0.0.119:3001</C>) is the current deployment —
+        reachable on the intranet; external deployments substitute their own broker URL.
       </P>
       <HostH3 name="Claude Code" zh={false} />
       <CodeLight
@@ -865,7 +896,7 @@ function EnDoc({
       </P>
       <CodeLight
         code={
-          '$ agent calls e2e_upload_report\n  runDir: .yunqudev/e2e/20261229-100000-a1b2\n  visibility: public        # default internal\n✓ stored · visible on the console'
+          'e2e_upload_report (illustrative)\n  runDir: .yunqudev/e2e/20261229-100000-a1b2\n  visibility: public        # default internal\n→ stored · visible on the console (illustrative output)'
         }
         copyLabel="Copy"
         copiedText="Copied"
@@ -931,7 +962,10 @@ function EnDoc({
         <C>npm i -g easywork-mcp</C> + absolute bin path registration).
       </P>
       <H3>Tools return auth errors?</H3>
-      <P>Have the agent call the matching login tool — tokens refresh automatically and persist.</P>
+      <P>
+        Have the agent call the matching login tool — tokens refresh automatically and persist
+        across sessions.
+      </P>
       <H3>Sharing tokens across machines / CI?</H3>
       <P>
         Point <C>EASYWORK_HOME</C> at the same directory (or inject the same user-token.json in CI).

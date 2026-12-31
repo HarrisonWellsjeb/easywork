@@ -14,13 +14,13 @@ export function DocsToc({ items, label }: { items: Array<[string, string]>; labe
       .filter((el): el is HTMLElement => !!el)
     if (!heads.length) return
     const obs = new IntersectionObserver(
-      (entries) => {
-        // 取视口上缘之上最后一个标题；都在下方时取第一个
+      () => {
+        // 每次回调都按滚动位置取「视口上缘之上最后一个标题」，哈希跳转/页尾都不会失灵
         let cur = heads[0].id
         for (const h of heads) {
           if (h.getBoundingClientRect().top <= 96) cur = h.id
         }
-        if (entries.some((e) => e.isIntersecting)) setActive(cur)
+        setActive(cur)
       },
       { rootMargin: '-80px 0px -70% 0px', threshold: 0 },
     )
