@@ -2,38 +2,8 @@ import Link from 'next/link'
 
 import { CodeLight } from '@/components/site/code-light'
 import toolDetailsJson from '@/generated/tool-details.json'
-import { DocsToc } from '@/components/site/docs-toc'
-import { e2eT, type Lang } from '@/lib/i18n'
+import { type Lang } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-
-const TOC: Record<Lang, Array<[string, string]>> = {
-  zh: [
-    ['intro', '它是什么'],
-    ['install', '安装'],
-    ['broker', '配置 broker'],
-    ['hosts', '接入宿主'],
-    ['login', '平台登录'],
-    ['tools', '工具总览'],
-    ['tool-details', '工具详情'],
-    ['scenes', '场景编排'],
-    ['e2e', 'e2e 证据链上报'],
-    ['env', '环境变量参考'],
-    ['faq', '常见问题'],
-  ],
-  en: [
-    ['intro', 'What it is'],
-    ['install', 'Install'],
-    ['broker', 'Configure broker'],
-    ['hosts', 'Register with hosts'],
-    ['login', 'Platform login'],
-    ['tools', 'Tool overview'],
-    ['tool-details', 'Tool reference'],
-    ['scenes', 'Scene orchestration'],
-    ['e2e', 'e2e evidence upload'],
-    ['env', 'Env reference'],
-    ['faq', 'FAQ'],
-  ],
-}
 
 const DOM_DOT: Record<string, string> = {
   teambition: '#5e6ad2',
@@ -393,13 +363,7 @@ function HostH3({ name, zh }: { name: string; zh: boolean }) {
   )
 }
 
-export function Docs({ lang }: { lang: Lang }) {
-  const t = e2eT[lang]
-  const isZh = lang === 'zh'
-  const en = lang === 'en'
-  const docHome = isZh ? '/docs' : '/en/docs'
-
-  const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => (
+const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => (
     <h2
       id={id}
       className="group/h2 mt-10 mb-3 scroll-mt-20 text-[21px] font-bold tracking-tight first:mt-0"
@@ -442,14 +406,8 @@ export function Docs({ lang }: { lang: Lang }) {
     </ul>
   )
 
-  return (
-    <div className="mx-auto max-w-5xl px-6 pb-24 pt-8">
-      <div className="grid grid-cols-[172px_1fr] items-start gap-11 max-md:grid-cols-1">
-        <DocsToc items={TOC[lang]} label={isZh ? '章节' : 'Sections'} />
-
-        <div className="docs-main min-w-0 max-w-[720px]">
-          {isZh ? (
-            <>
+const zhChapters: Record<string, React.ReactNode> = {
+  overview: (<>
               <H2 id="intro">它是什么</H2>
               <P>
                 <C>easywork-mcp</C> 是一个 stdio MCP server：把 Teambition / GitLab / Figma / 钉钉 /
@@ -464,6 +422,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 门禁等）由 <C>guide_flow</C> 下发编排全文，agent 读一次后自主决策执行。
               </P>
 
+              </>),
+  install: (<>
               <H2 id="install">安装</H2>
               <H3>本地安装（推荐）</H3>
               <CodeLight
@@ -492,6 +452,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 / sandbox 宿主一律用本地安装。
               </P>
 
+              </>),
+  broker: (<>
               <H2 id="broker">配置 broker</H2>
               <P>
                 唯一必配项：<C>EASYWORK_BROKER_URL</C>——指向 oauth broker 服务（各平台 OAuth 应用 ID
@@ -505,6 +467,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 多环境隔离）。
               </P>
 
+              </>),
+  hosts: (<>
               <H2 id="hosts">接入宿主</H2>
               <P>
                 优先用各宿主的标准 CLI 注册（<C>&quot;$(which easywork-mcp)&quot;</C> 把 bin
@@ -549,6 +513,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 绝对路径， env 注入 <C>EASYWORK_BROKER_URL</C>。
               </P>
 
+              </>),
+  login: (<>
               <H2 id="login">平台登录</H2>
               <P>
                 对应工具返回鉴权失败时，让 agent 调对应 login 工具：会自动向 broker
@@ -560,6 +526,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 }
               />
 
+              </>),
+  tools: (<>
               <H2 id="tools">工具总览</H2>
               <P>
                 44 个原子工具（43 个域工具 + <C>guide_flow</C>
@@ -576,7 +544,7 @@ export function Docs({ lang }: { lang: Lang }) {
                       <Tools list={row.tools} groups={row.groups} />
                     </td>
                     <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>
-                      {isZh ? row.zh : row.en}
+                      {row.zh}
                     </td>
                   </tr>
                 ))}
@@ -591,6 +559,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 <ToolDetailTable key={row.dom} dom={row.dom} />
               ))}
 
+              </>),
+  scenes: (<>
               <H2 id="scenes">场景编排</H2>
               <P>
                 跨工具场景流程不写死在工具里，统一维护为 skills 约定（Agent Skills
@@ -669,6 +639,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 场景全文按文件浏览见顶部 <A href="/skills">Skills</A> 菜单（与仓库 skills/ 目录同源）。
               </P>
 
+              </>),
+  e2e: (<>
               <H2 id="e2e">e2e 证据链上报</H2>
               <P>
                 e2e 执行产物（<C>.yunqudev/e2e/&lt;runId&gt;/</C>：report.json + summary.md +
@@ -695,6 +667,8 @@ export function Docs({ lang }: { lang: Lang }) {
                 </li>
               </UL>
 
+              </>),
+  reference: (<>
               <H2 id="env">环境变量参考</H2>
               <DataTable head={['变量', '谁用', '说明']}>
                 {[
@@ -809,45 +783,12 @@ export function Docs({ lang }: { lang: Lang }) {
                 实时下发，永远与仓库约定同源；契约测试兜底工具改名（改名走别名期）。 宿主装了
                 easywork-skills 的，重跑 <C>npx easywork-skills install</C> 更新本地副本。
               </P>
-            </>
-          ) : (
-            <EnDoc H2={H2} H3={H3} P={P} UL={UL} A={A} C={C} />
-          )}
-
-          <p className="mt-7 text-[13px] text-muted-foreground">
-            {isZh ? '更多实现细节见 GitHub 仓库：' : 'Implementation details in the GitHub repo: '}
-            <A external href="https://github.com/HarrisonWellsjeb/easywork">
-              HarrisonWellsjeb/easywork
-            </A>
-            {' · npm: '}
-            <A external href="https://www.npmjs.com/package/easywork-mcp">
-              easywork-mcp
-            </A>
-          </p>
-        </div>
-      </div>
-    </div>
-  )
+              </>),
 }
 
-/** en 文档正文（与 zh 同构）。 */
-function EnDoc({
-  H2,
-  H3,
-  P,
-  UL,
-  A,
-  C,
-}: {
-  H2: (p: { id: string; children: React.ReactNode }) => React.ReactElement
-  H3: (p: { children: React.ReactNode }) => React.ReactElement
-  P: (p: { children: React.ReactNode }) => React.ReactElement
-  UL: (p: { children: React.ReactNode }) => React.ReactElement
-  A: (p: { href: string; children: React.ReactNode; external?: boolean }) => React.ReactElement
-  C: (p: { children: React.ReactNode }) => React.ReactElement
-}) {
-  return (
-    <>
+/** en 章节内容（与 zh 同构）。 */
+const enChapters: Record<string, React.ReactNode> = {
+  overview: (<>
       <H2 id="intro">What it is</H2>
       <P>
         <C>easywork-mcp</C> is a stdio MCP server that wraps Teambition / GitLab / Figma / DingTalk
@@ -861,6 +802,8 @@ function EnDoc({
         <C>guide_flow</C> as a playbook the agent reads once and then executes on its own.
       </P>
 
+      </>),
+  install: (<>
       <H2 id="install">Install</H2>
       <H3>Local install (recommended)</H3>
       <CodeLight
@@ -897,6 +840,8 @@ function EnDoc({
         On corporate networks / sandboxed hosts always use a local install.
       </P>
 
+      </>),
+  broker: (<>
       <H2 id="broker">Configure broker</H2>
       <P>
         The only required setting: <C>EASYWORK_BROKER_URL</C> — points at the oauth broker
@@ -911,6 +856,8 @@ function EnDoc({
         multi-env isolation).
       </P>
 
+      </>),
+  hosts: (<>
       <H2 id="hosts">Register with hosts</H2>
       <P>
         Prefer each host's standard CLI (<C>&quot;$(which easywork-mcp)&quot;</C> writes the
@@ -962,6 +909,8 @@ function EnDoc({
         failedText="Copy failed"
       />
 
+      </>),
+  login: (<>
       <H2 id="login">Platform login</H2>
       <P>
         When a tool returns an auth error, have the agent call the matching login tool: it fetches
@@ -977,6 +926,8 @@ function EnDoc({
         failedText="Copy failed"
       />
 
+      </>),
+  tools: (<>
       <H2 id="tools">Tool overview</H2>
       <P>
         44 atomic tools (43 domain tools + <C>guide_flow</C>), grouped by domain. A reference index
@@ -1009,6 +960,8 @@ function EnDoc({
         <ToolDetailTable key={row.dom} dom={row.dom} en />
       ))}
 
+      </>),
+  scenes: (<>
       <H2 id="scenes">Scene orchestration</H2>
       <P>
         Cross-tool scene flows live as skills conventions (Agent Skills open standard), not
@@ -1037,6 +990,8 @@ function EnDoc({
         (same-source with the repo skills/ directory).
       </P>
 
+      </>),
+  e2e: (<>
       <H2 id="e2e">e2e evidence upload</H2>
       <P>
         e2e run artifacts (<C>.yunqudev/e2e/&lt;runId&gt;/</C>: report.json + summary.md +
@@ -1068,6 +1023,8 @@ function EnDoc({
         </li>
       </UL>
 
+      </>),
+  reference: (<>
       <H2 id="env">Env reference</H2>
       <DataTable head={['Variable', 'Used by', 'Notes']}>
         {[
@@ -1172,6 +1129,28 @@ function EnDoc({
         installed, re-run
         <C> npx easywork-skills install</C>.
       </P>
-    </>
-  )
+    </>),
+}
+
+/** MCP 文档章节元数据（顺序即阅读顺序；tools=总览+详情合并，reference=环境变量+FAQ 合并）。 */
+export interface McpChapterMeta {
+  slug: string
+  zh: string
+  en: string
+}
+export const MCP_CHAPTERS: McpChapterMeta[] = [
+  { slug: 'overview', zh: '概述', en: 'What it is' },
+  { slug: 'install', zh: '安装', en: 'Install' },
+  { slug: 'broker', zh: '配置 broker', en: 'Configure broker' },
+  { slug: 'hosts', zh: '接入宿主', en: 'Register with hosts' },
+  { slug: 'login', zh: '平台登录', en: 'Platform login' },
+  { slug: 'tools', zh: '工具', en: 'Tools' },
+  { slug: 'scenes', zh: '场景编排', en: 'Scene orchestration' },
+  { slug: 'e2e', zh: 'e2e 证据链上报', en: 'e2e evidence upload' },
+  { slug: 'reference', zh: '参考 & FAQ', en: 'Reference & FAQ' },
+]
+
+/** 章节正文（含章内 H2 标题与锚点）。 */
+export function McpChapterContent({ slug, lang }: { slug: string; lang: Lang }) {
+  return (lang === 'zh' ? zhChapters : enChapters)[slug] ?? null
 }

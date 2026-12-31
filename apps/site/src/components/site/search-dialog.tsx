@@ -26,7 +26,7 @@ interface Idx {
 const cache: Partial<Record<Lang, Idx>> = {}
 
 const GROUP_LABEL: Record<Group, { zh: string; en: string }> = {
-  docs: { zh: '文档', en: 'Docs' },
+  docs: { zh: 'MCP', en: 'MCP' },
   tools: { zh: '工具', en: 'Tools' },
   skills: { zh: '场景 Skills', en: 'Skills' },
   pages: { zh: '页面', en: 'Pages' },
@@ -35,15 +35,15 @@ const GROUP_LABEL: Record<Group, { zh: string; en: string }> = {
 /** 空查询时的快速跳转建议（本地常量，不依赖索引加载）。 */
 const SUGGESTIONS: Record<Lang, Array<{ title: string; href: string }>> = {
   zh: [
-    { title: '文档 · 安装 / 工具 / 场景 / FAQ', href: '/docs' },
-    { title: '工具详情 · 44 个工具全量入参', href: '/docs#tool-details' },
+    { title: 'MCP 文档 · 从安装到全链路', href: '/mcp' },
+    { title: '工具详情 · 44 个工具全量入参', href: '/mcp/tools#tool-details' },
     { title: '场景 Skills · 编排全文', href: '/skills' },
     { title: 'E2E 证据链上报', href: '/e2e' },
     { title: '首页', href: '/' },
   ],
   en: [
-    { title: 'Docs · install / tools / scenes / FAQ', href: '/en/docs' },
-    { title: 'Tool reference · all 44 tools', href: '/en/docs#tool-details' },
+    { title: 'MCP docs · install to full chain', href: '/en/mcp' },
+    { title: 'Tool reference · all 44 tools', href: '/en/mcp/tools#tool-details' },
     { title: 'Skills · scene playbooks', href: '/en/skills' },
     { title: 'E2E evidence upload', href: '/en/e2e' },
     { title: 'Home', href: '/en/' },

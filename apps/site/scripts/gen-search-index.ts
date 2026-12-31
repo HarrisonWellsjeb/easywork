@@ -6,7 +6,7 @@
  * tools/skills 直接吃构建期生成的 generated/*.json（与页面渲染同一份数据）。
  * 产物 public/search/index-{zh,en}.json（gitignore，不入库）。
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -67,33 +67,28 @@ function firstProse(fragment: string): string {
   return sentence.slice(0, 90)
 }
 
-/** 从预渲染 HTML 按 H2 锚点切节：H3 无 id，其标题与内容折叠进所属 H2（否则紧跟 H3 的节正文为空）。 */
-function docSections(html: string, base: string, lang: 'zh' | 'en'): Rec[] {
-  const main = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html
-  const clean = main.replace(/<script[\s\S]*?<\/script>/g, '')
-  const h2s = [...clean.matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)].map((m) => ({
-    id: /id="([^"]+)"/.exec(m[1])?.[1],
-    title: stripHtml(m[2]),
-    start: m.index ?? 0,
-    end: (m.index ?? 0) + m[0].length,
-  }))
-  const recs: Rec[] = []
-  for (let i = 0; i < h2s.length; i++) {
-    const h = h2s[i]
-    if (!h.id) continue
-    const section = clean.slice(h.end, h2s[i + 1]?.start ?? clean.length)
-    const body = stripHtml(section).slice(0, 1600)
-    recs.push({
-      id: `doc:${h.id}`,
-      group: 'docs',
-      title: h.title,
-      meta: lang === 'zh' ? '文档' : 'Docs',
-      desc: firstProse(section),
-      text: `${h.title} ${body}`,
-      href: `${base}#${h.id}`,
-    })
-  }
-  return recs
+/** MCP 文档：分章预渲染（每章一页），1 记录/章（h1 标题 + 章内全文，H2 锚点深链仍在章节页内）。 */
+function mcpChapterRecs(lang: 'zh' | 'en'): Rec[] {
+  const dir = join(SITE, lang === 'zh' ? '.next/server/app/mcp' : '.next/server/app/en/mcp')
+  const hrefBase = lang === 'zh' ? '/mcp' : '/en/mcp'
+  const slugs = readdirSync(dir)
+    .filter((f) => f.endsWith('.html'))
+    .map((f) => f.replace(/\.html$/, ''))
+  return slugs.map((slug) => {
+    const html = readFileSync(join(dir, `${slug}.html`), 'utf8')
+    const main = /<article[\s\S]*?<\/article>/.exec(html)?.[0] ?? /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html
+    const clean = main.replace(/<script[\s\S]*?<\/script>/g, '')
+    const title = stripHtml(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(clean)?.[1] ?? slug)
+    return {
+      id: `doc:${slug}`,
+      group: 'docs' as const,
+      title,
+      meta: 'MCP',
+      desc: firstProse(clean),
+      text: `${title} ${stripHtml(clean).slice(0, 1800)}`,
+      href: `${hrefBase}/${slug}`,
+    }
+  })
 }
 
 const DOM_LABEL: Record<string, { zh: string; en: string }> = {
@@ -191,11 +186,8 @@ function pageRecs(lang: 'zh' | 'en'): Rec[] {
 }
 
 function main(): void {
-  const zhHtml = readFileSync(join(SITE, '.next/server/app/docs.html'), 'utf8')
-  const enHtml = readFileSync(join(SITE, '.next/server/app/en/docs.html'), 'utf8')
-  const out = { zh: [...docSections(zhHtml, '/docs', 'zh')], en: [...docSections(enHtml, '/en/docs', 'en')] }
   for (const lang of ['zh', 'en'] as const) {
-    const records = [...out[lang], ...toolRecs(lang), ...skillRecs(lang), ...pageRecs(lang)]
+    const records = [...mcpChapterRecs(lang), ...toolRecs(lang), ...skillRecs(lang), ...pageRecs(lang)]
     const file = join(OUT, `index-${lang}.json`)
     mkdirSync(OUT, { recursive: true })
     writeFileSync(file, JSON.stringify({ lang, records }))

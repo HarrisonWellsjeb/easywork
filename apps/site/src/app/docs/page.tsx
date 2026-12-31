@@ -1,29 +1,37 @@
-import { Docs } from '@/components/site/docs'
-import { SiteFooter } from '@/components/site/site-footer'
-import { SiteNav } from '@/components/site/site-nav'
+'use client'
 
-export const metadata = {
-  title: 'easywork · 文档教程',
-  description:
-    'easywork-mcp 完整接入教程：安装、四宿主注册、平台登录、44 个原子工具总览、场景编排、e2e 证据链上报、环境变量参考。',
+/* /docs 已分章迁移至 /mcp：按旧 hash 锚点映射章节后跳转（全部 H2 id 在章节页中原样保留）。 */
+import { useRouter } from 'next/navigation'
+import { useEffect } from 'react'
+
+const CHAPTER: Record<string, string> = {
+  intro: 'overview',
+  install: 'install',
+  broker: 'broker',
+  hosts: 'hosts',
+  login: 'login',
+  tools: 'tools',
+  'tool-details': 'tools',
+  scenes: 'scenes',
+  e2e: 'e2e',
+  env: 'reference',
+  faq: 'reference',
 }
 
-export default function DocsPage() {
+export default function DocsRedirect() {
+  const router = useRouter()
+  useEffect(() => {
+    const hash = location.hash.slice(1)
+    const chapter = CHAPTER[hash] ?? 'overview'
+    router.replace(`/mcp/${chapter}${hash ? `#${hash}` : ''}`)
+  }, [router])
   return (
-    <>
-      <SiteNav lang="zh" current="docs" />
-      <main className="pt-13">
-        <header className="border-b">
-          <div className="page-wrap pb-5 pt-12">
-            <h1 className="mb-2.5 text-[30px] font-bold tracking-tight">文档教程</h1>
-            <p className="m-0 text-[14.5px] leading-[1.7] text-muted-foreground">
-              从安装到全链路跑通：唯一必配一个 broker 地址，OAuth 免登，登录态全局共享自动刷新。
-            </p>
-          </div>
-        </header>
-        <Docs lang="zh" />
-      </main>
-      <SiteFooter lang="zh" />
-    </>
+    <p className="page-wrap pt-24 text-sm text-muted-foreground">
+      文档已迁移至{' '}
+      <a href="/mcp" className="text-link">
+        /mcp
+      </a>
+      ，正在跳转…
+    </p>
   )
 }

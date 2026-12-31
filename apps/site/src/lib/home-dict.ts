@@ -244,7 +244,7 @@ const zh: HomeDict = {
     scenesHref: '/docs/#scenes',
     scenesLabel: '场景库还有：测试计划联动 / Figma 设计稿转码 / commit 门禁',
   },
-  closing: { h2: '今晚，让它跑完一件研发的事。', p: '一次安装，四个平台，agent 全链路。', docsCta: '看文档教程', docsHref: '/docs' },
+  closing: { h2: '今晚，让它跑完一件研发的事。', p: '一次安装，四个平台，agent 全链路。', docsCta: '看 MCP 文档', docsHref: '/mcp' },
   footer: {
     cols: [
       {
@@ -253,7 +253,7 @@ const zh: HomeDict = {
           ['接入指南', '/#setup'],
           ['场景编排', '/#orchestration'],
           ['e2e 管理台', '/e2e'],
-          ['文档教程', '/docs'],
+          ['MCP 文档', '/mcp'],
           ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
         ],
       },
@@ -434,7 +434,7 @@ const en: HomeDict = {
     scenesHref: '/en/docs/#scenes',
     scenesLabel: 'scene library also has test-plan sync / Figma-to-code / commit gate',
   },
-  closing: { h2: 'Tonight, let it finish one R&D chore.', p: 'One install, four platforms, your agent runs the loop.', docsCta: 'Read the docs', docsHref: '/en/docs' },
+  closing: { h2: 'Tonight, let it finish one R&D chore.', p: 'One install, four platforms, your agent runs the loop.', docsCta: 'Read the MCP docs', docsHref: '/en/mcp' },
   footer: {
     cols: [
       {
@@ -443,7 +443,7 @@ const en: HomeDict = {
           ['Setup guide', '/en/#setup'],
           ['Orchestrated scenes', '/en/#orchestration'],
           ['e2e console', '/en/e2e'],
-          ['Docs & tutorial', '/en/docs'],
+          ['MCP docs', '/en/mcp'],
           ['easywork-mcp · npm', 'https://www.npmjs.com/package/easywork-mcp'],
         ],
       },

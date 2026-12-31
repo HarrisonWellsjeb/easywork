@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import type { Lang } from '@/lib/i18n'
 
 /** 站点顶栏（营销/管理台共用）：品牌 + 导航 + 语言 + 主题切换（跟随系统，点击固定）。 */
-export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e' | 'docs' | 'skills' }) {
+export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e' | 'mcp' | 'skills' }) {
   const { resolvedTheme, setTheme } = useTheme()
 
   // en 页面对读屏器/翻译工具声明 lang（root layout 固定 zh-CN，这里按语言覆盖）
@@ -20,13 +20,13 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
   }, [lang])
   const t = {
     e2e: 'e2e',
-    docs: lang === 'zh' ? '文档' : 'Docs',
+    mcp: 'MCP',
     skills: 'Skills',
     toggleTheme: lang === 'zh' ? '切换深浅主题' : 'Toggle theme',
   }
   const home = lang === 'zh' ? '/' : '/en/'
   const e2e = lang === 'zh' ? '/e2e' : '/en/e2e'
-  const docs = lang === 'zh' ? '/docs' : '/en/docs'
+  const mcp = lang === 'zh' ? '/mcp' : '/en/mcp'
   const skills = lang === 'zh' ? '/skills' : '/en/skills'
 
   // 语言切换保持当前页上下文（首页锚点回到对方首页顶部）
@@ -35,10 +35,10 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
       ? lang === 'zh'
         ? '/en/e2e'
         : '/e2e'
-      : current === 'docs'
+      : current === 'mcp'
         ? lang === 'zh'
-          ? '/en/docs'
-          : '/docs'
+          ? '/en/mcp'
+          : '/mcp'
         : current === 'skills'
           ? lang === 'zh'
             ? '/en/skills'
@@ -46,9 +46,9 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
           : lang === 'zh'
             ? '/en/'
             : '/'
-  const links: Array<{ href: string; label: string; key: 'home' | 'e2e' | 'docs' | 'skills' | null }> = [
+  const links: Array<{ href: string; label: string; key: 'home' | 'e2e' | 'mcp' | 'skills' | null }> = [
     { href: e2e, label: t.e2e, key: 'e2e' },
-    { href: docs, label: t.docs, key: 'docs' },
+    { href: mcp, label: t.mcp, key: 'mcp' },
     { href: skills, label: t.skills, key: 'skills' },
   ]
 
