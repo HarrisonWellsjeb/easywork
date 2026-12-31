@@ -27,11 +27,18 @@ export interface E2eReportDoc {
   title?: string
   runner: { kind: 'agent' | 'human' | 'ci'; name?: string }
   engine: { type: string; config?: unknown }
-  env?: { baseUrl?: string; gitBranch?: string; gitCommit?: string; os?: string; extra?: unknown }
+  env?: {
+    baseUrl?: string
+    gitBranch?: string
+    gitCommit?: string
+    commitUrl?: string
+    os?: string
+    extra?: unknown
+  }
   startedAt: string
   finishedAt: string
   durationMs: number
-  testplan?: { projectId?: string; testplanId?: string; name?: string }
+  testplan?: { projectId?: string; testplanId?: string; name?: string; url?: string }
   summary: { total: number; passed: number; failed: number; broken: number; skipped: number }
   results: E2eResultDoc[]
   runErrors?: string[]

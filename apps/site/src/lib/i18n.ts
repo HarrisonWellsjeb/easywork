@@ -24,6 +24,8 @@ export interface RunSummary {
   durationMs: number
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl），空 = 未上报 */
+  commitUrl: string
   total: number
   passed: number
   failed: number
@@ -48,8 +50,12 @@ export interface CaseRow {
   envBaseUrl: string
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl），空 = 未上报 */
+  commitUrl: string
   testplanId: string
   testplanName: string
+  /** 测试计划 web 链接（testplan.url），空 = 未上报 */
+  testplanUrl: string
   uploader: Uploader | null
 }
 
@@ -66,11 +72,17 @@ export interface CaseRunRow {
   attempts: number
   failureCategory: string
   defectShortId: string
+  /** 归因缺陷的 TB 链接（failure.defect.url），空 = 未回填 */
+  defectUrl: string
   envBaseUrl: string
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl），空 = 未上报 */
+  commitUrl: string
   testplanId: string
   testplanName: string
+  /** 测试计划 web 链接（testplan.url），空 = 未上报 */
+  testplanUrl: string
   uploader: Uploader | null
 }
 
@@ -102,6 +114,9 @@ export const e2eT = {
     connOk: '已连接',
     connDown: '未连接',
     connNone: '未配置',
+    viewCommit: '查看提交',
+    viewDefect: '查看缺陷',
+    viewPlan: '查看测试计划',
     metricRate: '通过率',
     metricRuns: 'runs',
     metricFlaky: 'flaky',
@@ -150,6 +165,9 @@ export const e2eT = {
     connOk: 'Connected',
     connDown: 'Not connected',
     connNone: 'Not configured',
+    viewCommit: 'View commit',
+    viewDefect: 'View defect',
+    viewPlan: 'View test plan',
     metricRate: 'pass rate',
     metricRuns: 'runs',
     metricFlaky: 'flaky',

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, GitCommitHorizontal, Search } from 'lucide-react'
 
 import {
   CONSOLE_BASE,
@@ -70,21 +70,44 @@ function StatusDots({ r, t }: { r: E2eStats['recentRuns'][number]; t: E2eDict })
   )
 }
 
-function VersionCell({ branch, commit }: { branch: string; commit: string }) {
+/** 版本列：分支名 + commit 图标链接（哈希进 tooltip，不占版面）；无 commitUrl 时不渲染跳转。 */
+function VersionCell({ branch, commit, commitUrl, t }: { branch: string; commit: string; commitUrl?: string; t: E2eDict }) {
   if (!branch && !commit) return <span className="text-muted-foreground">—</span>
   return (
-    <span className="font-mono text-xs whitespace-nowrap">
+    <span className="inline-flex items-center gap-1 font-mono text-xs whitespace-nowrap">
       {branch ? <span className="text-foreground">{branch.length > 24 ? `${branch.slice(0, 24)}…` : branch}</span> : null}
-      {commit ? (
-        <span className={branch ? 'text-subtle-foreground' : 'text-foreground'}>{` ${commit.slice(0, 7)}`}</span>
+      {commit && commitUrl ? (
+        <a
+          href={commitUrl}
+          target="_blank"
+          rel="noreferrer"
+          title={`${t.viewCommit} ${commit.slice(0, 7)}`}
+          aria-label={`${t.viewCommit} ${commit.slice(0, 7)}`}
+          className="inline-flex items-center text-subtle-foreground transition-colors hover:text-foreground"
+        >
+          <GitCommitHorizontal className="size-3.5" />
+        </a>
       ) : null}
     </span>
   )
 }
 
-function PlanCell({ name, id, t }: { name: string; id?: string; t: E2eDict }) {
+/** 测试计划列：名称本身即链接（testplan.url），无链接退纯文本。 */
+function PlanCell({ name, id, url, t }: { name: string; id?: string; url?: string; t: E2eDict }) {
   if (!name && !id) return <Badge variant="secondary">{t.planAdhoc}</Badge>
-  return <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{name || id?.slice(0, 8)}</span>
+  const text = name || id?.slice(0, 8)
+  if (!url) return <span className="whitespace-nowrap text-[12.5px] text-muted-foreground">{text}</span>
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={text}
+      className="whitespace-nowrap text-[12.5px] text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
+    >
+      {text}
+    </a>
+  )
 }
 
 /** run 详情（console /api/e2e/runs/:id）：report.results 为 schema v1 用例明细（classification/defect 为对象）。 */
@@ -96,7 +119,7 @@ interface RunCaseResult {
   attempts?: number
   failure?: {
     classification?: { category?: string } | string
-    defect?: { shortId?: string } | string
+    defect?: { shortId?: string; url?: string } | string
   }
 }
 
@@ -419,7 +442,7 @@ function RunRowView({
         <TableCell className="px-3 tabular-nums">{r.total}</TableCell>
         <TableCell className="px-3"><StatusDots r={r} t={t} /></TableCell>
         <TableCell className="px-3 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} /></TableCell>
+        <TableCell className="px-3"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} t={t} /></TableCell>
         <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
         <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
         <TableCell className="px-3">
@@ -467,7 +490,25 @@ function RunRowView({
                         })()}
                       </TableCell>
                       <TableCell className="px-2.5 py-1.5 font-mono text-xs">
-                        {typeof c.failure?.defect === 'string' ? c.failure.defect : c.failure?.defect?.shortId || '—'}
+                        {(() => {
+                          const d = c.failure?.defect
+                          const shortId = typeof d === 'string' ? d : d?.shortId
+                          const url = typeof d === 'string' ? undefined : d?.url
+                          if (!shortId) return '—'
+                          return url ? (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={t.viewDefect}
+                              className="text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
+                            >
+                              {shortId}
+                            </a>
+                          ) : (
+                            shortId
+                          )
+                        })()}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -504,9 +545,9 @@ function CaseRowView({
             <div className="text-[13px]">{c.title}</div>
           </div>
         </TableCell>
-        <TableCell className="px-3"><PlanCell name={c.testplanName} id={c.testplanId} t={t} /></TableCell>
+        <TableCell className="px-3"><PlanCell name={c.testplanName} id={c.testplanId} url={c.testplanUrl} t={t} /></TableCell>
         <TableCell className="px-3 font-mono text-xs">{hostOf(c.envBaseUrl)}</TableCell>
-        <TableCell className="px-3"><VersionCell branch={c.gitBranch} commit={c.gitCommit} /></TableCell>
+        <TableCell className="px-3"><VersionCell branch={c.gitBranch} commit={c.gitCommit} commitUrl={c.commitUrl} t={t} /></TableCell>
         <TableCell className="px-3 text-[12.5px]"><StatusDot status={c.lastStatus} t={t} /></TableCell>
         <TableCell className="px-3 tabular-nums">
           {c.runs}
@@ -549,16 +590,30 @@ function CaseRowView({
                       <TableRow key={`${r.runId}`}>
                         <TableCell className="px-2.5 py-1.5 font-mono text-xs">{r.runId}</TableCell>
                         <TableCell className="px-2.5 py-1.5 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
-                        <TableCell className="px-2.5 py-1.5"><PlanCell name={r.testplanName} id={r.testplanId} t={t} /></TableCell>
+                        <TableCell className="px-2.5 py-1.5"><PlanCell name={r.testplanName} id={r.testplanId} url={r.testplanUrl} t={t} /></TableCell>
                         <TableCell className="px-2.5 py-1.5 font-mono text-xs">{hostOf(r.envBaseUrl)}</TableCell>
-                        <TableCell className="px-2.5 py-1.5"><VersionCell branch={r.gitBranch} commit={r.gitCommit} /></TableCell>
+                        <TableCell className="px-2.5 py-1.5"><VersionCell branch={r.gitBranch} commit={r.gitCommit} commitUrl={r.commitUrl} t={t} /></TableCell>
                         <TableCell className={`px-2.5 py-1.5 text-[12.5px] ${r.status === 'passed' ? 'text-success' : r.status === 'failed' || r.status === 'broken' ? 'text-danger' : ''}`}>
                           {t.status[r.status] ?? r.status}
                           {r.attempts > 1 ? ` ×${r.attempts}` : ''}
                         </TableCell>
                         <TableCell className="px-2.5 py-1.5 text-[12.5px]">
                           {r.failureCategory ? (t.reason[r.failureCategory] ?? r.failureCategory) : '—'}
-                          {r.defectShortId ? <span className={`font-mono text-xs${r.failureCategory ? ' ·' : ''}`}> {r.defectShortId}</span> : null}
+                          {r.defectShortId ? (
+                            <span className={`font-mono text-xs${r.failureCategory ? ' ·' : ''}`}> {r.defectUrl ? (
+                              <a
+                                href={r.defectUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={t.viewDefect}
+                                className="text-muted-foreground transition-colors hover:text-foreground hover:underline underline-offset-2"
+                              >
+                                {r.defectShortId}
+                              </a>
+                            ) : (
+                              r.defectShortId
+                            )}</span>
+                          ) : null}
                         </TableCell>
                         <TableCell className="px-2.5 py-1.5 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
                       </TableRow>

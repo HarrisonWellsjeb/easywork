@@ -32,10 +32,10 @@
 | `title`                    | string   |      | 本次执行的人类可读标题                                                                                     |
 | `runner`                   | object   | ✓    | `{ kind: 'agent'\|'human'\|'ci', name? }` 谁发起                                                           |
 | `engine`                   | object   | ✓    | `{ type: string, config? }` 实际执行引擎，type 自由字符串（`playwright` / `agent-browser` / `manual` / …） |
-| `env`                      | object   |      | `{ baseUrl?, gitBranch?, gitCommit?, os?, extra? }`                                                        |
+| `env`                      | object   |      | `{ baseUrl?, gitBranch?, gitCommit?, commitUrl?, os?, extra? }`；`commitUrl` = 提交 web 链接（GitLab/GitHub），管理台版本列跳转用 |
 | `startedAt` / `finishedAt` | ISO 8601 | ✓    | run 起止                                                                                                   |
 | `durationMs`               | number   | ✓    |                                                                                                            |
-| `testplan`                 | object   |      | `{ projectId, testplanId, name? }` 来源 TB 测试计划                                                        |
+| `testplan`                 | object   |      | `{ projectId, testplanId, name?, url? }` 来源 TB 测试计划；`url` = 计划 web 链接（agent 有则回填，管理台计划列跳转用）        |
 | `summary`                  | object   | ✓    | `{ total, passed, failed, broken, skipped }` 计数；比率类派生值（passRate 等）由消费方计算，不落盘         |
 | `results`                  | Result[] | ✓    | 每执行用例一条                                                                                             |
 | `runErrors`                | string[] |      | run 级故障（如中途失去登录态），**不占用例计数**                                                           |

@@ -17,6 +17,8 @@ export interface RunSummary {
   durationMs: number
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl）；空 = 未上报 */
+  commitUrl: string
   /** 执行环境入口（report.env.baseUrl）；空 = 未上报 */
   envBaseUrl: string
   testplanProjectId: string
@@ -59,6 +61,7 @@ CREATE TABLE IF NOT EXISTS runs (
   env_base_url TEXT,
   git_branch TEXT,
   git_commit TEXT,
+  commit_url TEXT,
   started_at TEXT NOT NULL,
   finished_at TEXT NOT NULL,
   duration_ms INTEGER NOT NULL,
@@ -117,6 +120,7 @@ interface RunUpsertCols {
   envBaseUrl: string | null
   gitBranch: string | null
   gitCommit: string | null
+  commitUrl: string | null
   startedAt: string
   finishedAt: string
   durationMs: number
@@ -128,7 +132,7 @@ interface RunUpsertCols {
 }
 
 const RUN_COLS = `run_id, origin, title, runner_kind, runner_name, engine, testplan_id,
-  testplan_project_id, env_base_url, git_branch, git_commit, started_at, finished_at,
+  testplan_project_id, env_base_url, git_branch, git_commit, commit_url, started_at, finished_at,
   duration_ms, total, passed, failed, broken, skipped, visibility, uploader, report, uploaded_at, updated_at`
 
 /** 行对象 → RunSummary/RunRow（snake_case 列 → camelCase 字段）。 */
@@ -161,6 +165,7 @@ const mapRun = (row: Record<string, unknown>): RunRow => ({
   durationMs: Number(row['duration_ms']),
   gitBranch: (row['git_branch'] as string) ?? '',
   gitCommit: (row['git_commit'] as string) ?? '',
+  commitUrl: (row['commit_url'] as string) ?? '',
   envBaseUrl: (row['env_base_url'] as string) ?? '',
   testplanProjectId: (row['testplan_project_id'] as string) ?? '',
   total: Number(row['total']),
@@ -195,13 +200,19 @@ export interface CaseRunRow {
   attempts: number
   failureCategory: string
   defectShortId: string
+  /** 失败归因缺陷的 TB 链接（failure.defect.url），空 = 未回填 */
+  defectUrl: string
   /** 该次执行所在 run 的环境入口（report.env.baseUrl） */
   envBaseUrl: string
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl），空 = 未上报 */
+  commitUrl: string
   testplanId: string
   /** report.testplan.name 快照（json_extract），空 = 未上报或 ad-hoc */
   testplanName: string
+  /** 测试计划 web 链接（testplan.url），空 = 未上报 */
+  testplanUrl: string
   uploader: { unionId: string; nick: string; avatarUrl: string } | null
 }
 
@@ -222,8 +233,12 @@ export interface CaseRow {
   envBaseUrl: string
   gitBranch: string
   gitCommit: string
+  /** 提交 web 链接（env.commitUrl），空 = 未上报 */
+  commitUrl: string
   testplanId: string
   testplanName: string
+  /** 测试计划 web 链接（testplan.url），空 = 未上报 */
+  testplanUrl: string
   uploader: { unionId: string; nick: string; avatarUrl: string } | null
 }
 
@@ -268,15 +283,21 @@ export const createHubStore = (dbFile: string): HubStore => {
   const db = new DatabaseSync(dbFile)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
+  // 旧库迁移：commit_url 为 v1 schema 增量字段（env.commitUrl）
+  try {
+    db.exec('ALTER TABLE runs ADD COLUMN commit_url TEXT')
+  } catch {
+    /* 列已存在 */
+  }
 
   const upsertRunStmt = db.prepare(
     `INSERT INTO runs (${RUN_COLS}) VALUES
-     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(run_id) DO UPDATE SET
        origin=excluded.origin, title=excluded.title, runner_kind=excluded.runner_kind,
        runner_name=excluded.runner_name, engine=excluded.engine, testplan_id=excluded.testplan_id,
        testplan_project_id=excluded.testplan_project_id, env_base_url=excluded.env_base_url,
-       git_branch=excluded.git_branch, git_commit=excluded.git_commit,
+       git_branch=excluded.git_branch, git_commit=excluded.git_commit, commit_url=excluded.commit_url,
        started_at=excluded.started_at, finished_at=excluded.finished_at,
        duration_ms=excluded.duration_ms, total=excluded.total, passed=excluded.passed,
        failed=excluded.failed, broken=excluded.broken, skipped=excluded.skipped,
@@ -336,6 +357,7 @@ export const createHubStore = (dbFile: string): HubStore => {
         envBaseUrl: doc.env?.baseUrl ?? null,
         gitBranch: doc.env?.gitBranch ?? null,
         gitCommit: doc.env?.gitCommit ?? null,
+        commitUrl: doc.env?.commitUrl ?? null,
         startedAt: doc.startedAt,
         finishedAt: doc.finishedAt,
         durationMs: doc.durationMs,
@@ -361,6 +383,7 @@ export const createHubStore = (dbFile: string): HubStore => {
         c.envBaseUrl,
         c.gitBranch,
         c.gitCommit,
+        c.commitUrl,
         c.startedAt,
         c.finishedAt,
         c.durationMs,
@@ -412,9 +435,11 @@ export const createHubStore = (dbFile: string): HubStore => {
       const rows = db
         .prepare(
           `SELECT r.case_id, r.status, r.duration_ms, r.attempts, r.failure_category, r.defect_short_id,
+                  r.defect_url,
                   ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at,
-                  ru.env_base_url, ru.git_branch, ru.git_commit, ru.testplan_id, ru.uploader,
-                  json_extract(ru.report, '$.testplan.name') AS testplan_name
+                  ru.env_base_url, ru.git_branch, ru.git_commit, ru.commit_url, ru.testplan_id, ru.uploader,
+                  json_extract(ru.report, '$.testplan.name') AS testplan_name,
+                  json_extract(ru.report, '$.testplan.url') AS testplan_url
            FROM results r JOIN runs ru ON ru.pk = r.run_pk
            WHERE r.case_id = ? ORDER BY ru.started_at DESC`,
         )
@@ -431,11 +456,14 @@ export const createHubStore = (dbFile: string): HubStore => {
         attempts: Number(row['attempts'] ?? 1),
         failureCategory: (row['failure_category'] as string) ?? '',
         defectShortId: (row['defect_short_id'] as string) ?? '',
+        defectUrl: (row['defect_url'] as string) ?? '',
         envBaseUrl: (row['env_base_url'] as string) ?? '',
         gitBranch: (row['git_branch'] as string) ?? '',
         gitCommit: (row['git_commit'] as string) ?? '',
+        commitUrl: (row['commit_url'] as string) ?? '',
         testplanId: (row['testplan_id'] as string) ?? '',
         testplanName: (row['testplan_name'] as string) ?? '',
+        testplanUrl: (row['testplan_url'] as string) ?? '',
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -456,14 +484,15 @@ export const createHubStore = (dbFile: string): HubStore => {
            ), ranked AS (
              SELECT r.case_id AS cid, r.title, r.status, r.duration_ms,
                     ru.run_id, ru.started_at, ru.origin, ru.env_base_url, ru.git_branch, ru.git_commit,
-                    ru.testplan_id, ru.uploader,
+                    ru.commit_url, ru.testplan_id, ru.uploader,
                     json_extract(ru.report, '$.testplan.name') AS plan_name,
+                    json_extract(ru.report, '$.testplan.url') AS plan_url,
                     ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY ru.started_at DESC, r.pk DESC) AS rn
              FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
            )
            SELECT a.cid AS case_id, a.runs, a.failed_runs, a.last_at,
                   k.title, k.status, k.duration_ms, k.run_id, k.origin, k.env_base_url,
-                  k.git_branch, k.git_commit, k.testplan_id, k.plan_name, k.uploader
+                  k.git_branch, k.git_commit, k.commit_url, k.testplan_id, k.plan_name, k.plan_url, k.uploader
            FROM agg a JOIN ranked k ON k.cid = a.cid AND k.rn = 1
            ORDER BY a.last_at DESC LIMIT 200`,
         )
@@ -482,8 +511,10 @@ export const createHubStore = (dbFile: string): HubStore => {
         envBaseUrl: (row['env_base_url'] as string) ?? '',
         gitBranch: (row['git_branch'] as string) ?? '',
         gitCommit: (row['git_commit'] as string) ?? '',
+        commitUrl: (row['commit_url'] as string) ?? '',
         testplanId: (row['testplan_id'] as string) ?? '',
         testplanName: (row['plan_name'] as string) ?? '',
+        testplanUrl: (row['plan_url'] as string) ?? '',
         uploader: parseUploader(row['uploader']),
       }))
     },

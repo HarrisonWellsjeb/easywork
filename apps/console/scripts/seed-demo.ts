@@ -1,0 +1,133 @@
+// synthetic 带 URL 重灌：env.commitUrl + testplan.url + defect.url 全链路演示数据
+const BASE = 'http://localhost:3100'
+const TOKEN = 'dev-upload-token'
+
+const sha = 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'
+const commitUrl = `https://yunqutech.gitlab.com/execution-platform/backend/queryx/-/commit/${sha}`
+const planUrl = 'https://tocs.teambition.net/testplan/67f0abc123def456'
+const defectUrl = 'https://tocs.teambition.net/task/680f2155def'
+
+const mk = (caseId, title, group, status, failure) => ({
+  caseId,
+  title,
+  groupPath: group,
+  status,
+  startedAt: '2026-12-29T09:30:00Z',
+  durationMs: 8000 + Math.floor(Math.random() * 12000),
+  attempts: failure?.retry ? 2 : 1,
+  steps: [
+    {
+      index: 1,
+      desc: '打开工作台',
+      expected: '页面可访问',
+      actual: '页面正常加载',
+      status: 'passed',
+      evidence: ['shots/ws.png'],
+    },
+    {
+      index: 2,
+      desc: title,
+      expected: '符合预期',
+      actual: status === 'passed' ? '符合预期' : failure?.reason || '未达预期',
+      status: 'passed',
+      evidence: [status === 'passed' ? 'shots/ok.png' : 'shots/fail.png'],
+    },
+  ],
+  ...(status === 'passed'
+    ? { verification: { method: 'DOM 断言 + 截图比对', passed: true } }
+    : {
+        failure: {
+          classification: { category: failure.category },
+          reason: failure.reason,
+          defect: failure.defect,
+        },
+      }),
+})
+
+const cases4 = (over) => [
+  mk('case-login', '登录流程：账号密码登录工作台', ['工作台'], 'passed'),
+  mk('case-pay', '下单支付：余额支付成功后订单关闭', ['交易'], 'passed'),
+  over.search,
+  over.board,
+]
+
+const failEnv = (retry) => ({
+  retry,
+  category: 'environment',
+  reason: 'stg 环境联想服务超时（500），重试仍失败',
+})
+const failBug = (retry) => ({
+  retry,
+  category: 'bug',
+  reason: '按迭代过滤后任务卡片未刷新，出现已删除任务',
+  defect: { tbTaskId: '680f2155def01', shortId: 'OYUZ-2155', url: defectUrl },
+})
+
+const report = (runId, startedAt, summary, results) => ({
+  version: 1,
+  runId,
+  origin: 'testplan',
+  title: `SYNTHETIC · 610 迭代回归 ${runId.endsWith('4') ? 'round 4' : 'round 3'}`,
+  runner: { kind: 'agent', name: 'claude-code' },
+  engine: { type: 'agent-browser' },
+  env: {
+    baseUrl: 'https://stg.example.com',
+    gitBranch: 'release-6.1.0',
+    gitCommit: sha,
+    commitUrl,
+    os: 'darwin/arm64',
+  },
+  startedAt,
+  finishedAt: '2026-12-29T09:31:30Z',
+  durationMs: 90000,
+  testplan: {
+    projectId: '6a4dc311389ccdef3cc7baac',
+    testplanId: '67f0abc123def456',
+    name: '610 迭代回归',
+    url: planUrl,
+  },
+  summary,
+  results,
+})
+
+const runs = [
+  report(
+    '20261230-090000-syn3',
+    '2026-12-29T09:00:00Z',
+    { total: 4, passed: 3, failed: 1, broken: 0, skipped: 0 },
+    cases4({
+      search: mk(
+        'case-search',
+        '搜索联想：输入关键词出现联想词',
+        ['工作台'],
+        'failed',
+        failEnv(false),
+      ),
+      board: mk('case-board', '看板筛选：按迭代过滤任务卡片', ['协作'], 'passed'),
+    }),
+  ),
+  report(
+    '20261230-093000-syn4',
+    '2026-12-29T09:30:00Z',
+    { total: 4, passed: 2, failed: 2, broken: 0, skipped: 0 },
+    cases4({
+      search: mk(
+        'case-search',
+        '搜索联想：输入关键词出现联想词',
+        ['工作台'],
+        'failed',
+        failEnv(true),
+      ),
+      board: mk('case-board', '看板筛选：按迭代过滤任务卡片', ['协作'], 'failed', failBug(true)),
+    }),
+  ),
+]
+
+for (const r of runs) {
+  const res = await fetch(`${BASE}/api/e2e/runs?visibility=public`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify(r),
+  })
+  console.log(r.runId, res.status, await res.text())
+}
