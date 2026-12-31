@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 4321",
-    "predev": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts",
+    "predev": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts && pnpm -w exec tsx apps/site/scripts/gen-skills-docs.ts",
     "build": "next build",
-    "prebuild": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts",
+    "prebuild": "pnpm -w exec tsx apps/mcp/scripts/gen-tool-docs.ts && pnpm -w exec tsx apps/site/scripts/gen-skills-docs.ts",
     "docker": "mkdir -p dist && EASYWORK_CONSOLE_URL=http://localhost:3100 next build && docker build --platform linux/amd64 -t easywork-site:$(node -p \"require('./package.json').version\") . && docker save easywork-site:$(node -p \"require('./package.json').version\") | gzip > dist/easywork-site-image-$(node -p \"require('./package.json').version\").tar.gz",
     "deploy": "bash deploy/deploy.sh",
     "start": "next start -p 4321",
@@ -29,6 +29,9 @@
     "next-themes": "^0.4.6",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "shiki": "^4.8.3",
     "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {

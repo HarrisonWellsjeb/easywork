@@ -7,11 +7,14 @@ import { cn } from '@/lib/utils'
 /** 文档页浅色代码块（非终端窗）：复制按钮 + mono 正文。 */
 export function CodeLight({
   code,
+  html,
   copyLabel = '复制',
   copiedText = '已复制',
   failedText = '复制失败，请手动选择',
 }: {
   code: string
+  /** 构建期高亮 HTML（shiki）；提供时替代纯文本行渲染，复制按钮仍用 code 原文。 */
+  html?: string
   copyLabel?: string
   copiedText?: string
   failedText?: string
@@ -62,11 +65,18 @@ export function CodeLight({
       <span aria-live="polite" className="sr-only">
         {state === 'done' ? copiedText : state === 'failed' ? failedText : ''}
       </span>
-      <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-foreground">
-        {code.split('\n').map((line, i) => (
-          <div key={i}>{line || '\u00a0'}</div>
-        ))}
-      </pre>
+      {html ? (
+        <div
+          className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      ) : (
+        <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-foreground">
+          {code.split('\n').map((line, i) => (
+            <div key={i}>{line || '\u00a0'}</div>
+          ))}
+        </pre>
+      )}
     </div>
   )
 }

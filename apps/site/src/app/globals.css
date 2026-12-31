@@ -111,3 +111,65 @@
   max-width: 1280px;
   padding-inline: 24px;
 }
+/* 文档 md 代码块：shiki 双主题（defaultColor:false，颜色走 CSS 变量，.dark 切换） */
+.shiki,
+.shiki span {
+  color: var(--shiki-light);
+  font-style: var(--shiki-light-font-style);
+  font-weight: var(--shiki-light-font-weight);
+}
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark);
+  font-style: var(--shiki-dark-font-style);
+  font-weight: var(--shiki-dark-font-weight);
+}
+.shiki {
+  margin: 0;
+  background-color: transparent;
+}
+/* Star 按钮迸星彩蛋：小星星上浮消散；reduced-motion 全关 */
+@keyframes star-rise {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% - 48px)) scale(1.1) rotate(24deg);
+  }
+}
+.star-rise {
+  animation: star-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .star-rise {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* 源文件视图行号：shiki 逐行 span.line + CSS counter，纯 CSS 零 JS */
+.shiki-lines code {
+  counter-reset: line;
+  display: block;
+  /* 长句软换行：续行对齐首行文本（padding + 负 margin 悬挂行号），无需横向滚动 */
+  padding-left: 3.4em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Apple/Linear 文本排版：CJK 长段行高 1.9，限宽后不成坨 */
+  font-size: 13px;
+  line-height: 1.9;
+}
+.shiki-lines code .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2em;
+  margin-left: -3.4em;
+  margin-right: 1.4em;
+  text-align: right;
+  color: var(--subtle-foreground);
+  opacity: 0.55;
+  user-select: none;
+}

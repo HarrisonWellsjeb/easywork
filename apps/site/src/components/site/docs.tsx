@@ -645,7 +645,9 @@ export function Docs({ lang }: { lang: Lang }) {
                 ].map(([scene, desc, tools]) => (
                   <tr key={scene as string} className={tr}>
                     <td className={cn(td, 'whitespace-nowrap font-mono text-xs leading-relaxed')}>
-                      {scene}
+                      <Link href={`/skills/${scene}/SKILL.md`} className="text-link hover:underline">
+                        {scene}
+                      </Link>
                     </td>
                     <td className={cn(td, 'text-[12.5px] leading-relaxed text-muted-foreground')}>
                       {desc}
@@ -656,6 +658,10 @@ export function Docs({ lang }: { lang: Lang }) {
                   </tr>
                 ))}
               </DataTable>
+
+              <P>
+                场景全文按文件浏览见顶部 <A href="/skills">Skills</A> 菜单（与仓库 skills/ 目录同源）。
+              </P>
 
               <H2 id="e2e">e2e 证据链上报</H2>
               <P>
@@ -1012,6 +1018,10 @@ function EnDoc({
         Also <C>easywork-skills</C> npm package (<C>npx easywork-skills install</C>) installs scenes
         into host skill directories for native progressive disclosure; hosts with skills installed
         no longer need <C>guide_flow</C>.
+      </P>
+      <P>
+        Browse the full playbooks file-by-file under the <A href="/en/skills">Skills</A> menu
+        (same-source with the repo skills/ directory).
       </P>
 
       <H2 id="e2e">e2e evidence upload</H2>
