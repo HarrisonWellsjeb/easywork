@@ -260,9 +260,9 @@ const zh: HomeDict = {
       {
         h: '资源',
         links: [
-          ['GitHub', 'https://github.com/yunqutech/easywork'],
+          ['GitHub', 'https://github.com/HarrisonWellsjeb/easywork'],
           ['easywork-skills · npm', 'https://www.npmjs.com/package/easywork-skills'],
-          ['仓库根 README', 'https://github.com/yunqutech/easywork#readme'],
+          ['仓库根 README', 'https://github.com/HarrisonWellsjeb/easywork#readme'],
         ],
       },
     ],
@@ -450,9 +450,9 @@ const en: HomeDict = {
       {
         h: 'Resources',
         links: [
-          ['GitHub', 'https://github.com/yunqutech/easywork'],
+          ['GitHub', 'https://github.com/HarrisonWellsjeb/easywork'],
           ['easywork-skills · npm', 'https://www.npmjs.com/package/easywork-skills'],
-          ['Repo README', 'https://github.com/yunqutech/easywork#readme'],
+          ['Repo README', 'https://github.com/HarrisonWellsjeb/easywork#readme'],
         ],
       },
     ],

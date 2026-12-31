@@ -87,7 +87,7 @@ export function SiteNav({ lang, current }: { lang: Lang; current: 'home' | 'e2e'
             <Moon className="hidden size-3.5 dark:block" />
           </Button>
           <a
-            href="https://github.com/yunqutech/easywork"
+            href="https://github.com/HarrisonWellsjeb/easywork"
             target="_blank"
             rel="noopener"
             className="inline-flex items-center gap-0.5 hover:text-foreground"

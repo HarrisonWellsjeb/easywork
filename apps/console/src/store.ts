@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { buildTbPlanUrl } from '@easywork/shared'
 import type { E2eReportDoc, E2eResultDoc, PackageRecordDoc } from './validate'
 import type { Visibility } from './config'
 
@@ -24,6 +25,8 @@ export interface RunSummary {
   runnerName: string
   engine: string
   testplanId: string
+  /** 测试计划 web 链接（testplan.url）；空 = 未上报 */
+  testplanUrl: string
   startedAt: string
   finishedAt: string
   durationMs: number
@@ -190,6 +193,8 @@ const mapRun = (row: Record<string, unknown>): RunRow => ({
   runnerName: (row['runner_name'] as string) ?? '',
   engine: (row['engine'] as string) ?? '',
   testplanId: (row['testplan_id'] as string) ?? '',
+  testplanUrl:
+    (row['testplan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
   startedAt: String(row['started_at']),
   finishedAt: String(row['finished_at']),
   durationMs: Number(row['duration_ms']),
@@ -274,6 +279,10 @@ export interface CaseRow {
 
 export interface FlakyRow {
   caseId: string
+  /** 最近一次执行的用例标题 */
+  title: string
+  /** 最近一次执行的测试计划 web 链接（testplan.url，用例 TB 跳转落点）；空 = 未上报 */
+  testplanUrl: string
   runs: number
   failedRuns: number
   statuses: number
@@ -292,7 +301,7 @@ export interface HubStore {
   listCaseRuns: (caseId: string) => CaseRunRow[]
   /** 用例聚合列表（每 caseId 一行，附最近执行的 run 上下文），按最近执行倒序 */
   listCases: (visibility?: Visibility) => CaseRow[]
-  /** flaky 候选：跨 run 状态不一致或 attempts>1 的 caseId（visibility 过滤可选） */
+  /** flaky 候选：跨 run 状态不一致或 attempts>1 的 caseId（附最近执行标题与计划链接，visibility 过滤可选） */
   flakyCases: (visibility?: Visibility) => FlakyRow[]
   /** 失败归因分布（failed/broken 的 classification.category 计数） */
   failureCategories: (visibility?: Visibility) => Array<{ category: string; count: number }>
@@ -497,7 +506,8 @@ export const createHubStore = (
       }
       const limit = opts.limit ?? 50
       const sql = `SELECT *, json_extract(report, '$.env.package.version') AS package_version,
-         json_extract(report, '$.env.package.jobUrl') AS package_job_url
+         json_extract(report, '$.env.package.jobUrl') AS package_job_url,
+         json_extract(report, '$.testplan.url') AS testplan_url
        FROM runs${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC LIMIT ${Number(limit)}`
       return (db.prepare(sql).all(...params) as Record<string, unknown>[]).map(mapRun)
     },
@@ -539,7 +549,8 @@ export const createHubStore = (
         commitUrl: (row['commit_url'] as string) ?? '',
         testplanId: (row['testplan_id'] as string) ?? '',
         testplanName: (row['testplan_name'] as string) ?? '',
-        testplanUrl: (row['testplan_url'] as string) ?? '',
+        testplanUrl:
+          (row['testplan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
         uploader: parseUploader(row['uploader']),
       }))
     },
@@ -596,22 +607,37 @@ export const createHubStore = (
     },
 
     flakyCases(visibility) {
+      // 与 listCases 同款两段 CTE：agg 过滤 flaky 信号，ranked 取每用例最近执行的标题与计划 ID/链接
       const visFilter = visibility ? 'WHERE ru.visibility = ?' : ''
       const params = visibility ? [visibility] : []
       const rows = db
         .prepare(
-          `SELECT r.case_id AS caseId,
-                  COUNT(*) AS runs,
-                  SUM(r.status = 'failed') AS failedRuns,
-                  COUNT(DISTINCT r.status) AS statuses
-           FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
-           GROUP BY r.case_id
-           HAVING COUNT(DISTINCT r.status) > 1 OR MAX(r.attempts) > 1
-           ORDER BY runs DESC LIMIT 50`,
+          `WITH agg AS (
+             SELECT r.case_id AS cid,
+                    COUNT(*) AS runs,
+                    SUM(r.status = 'failed') AS failed_runs,
+                    COUNT(DISTINCT r.status) AS statuses
+             FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
+             GROUP BY r.case_id
+             HAVING COUNT(DISTINCT r.status) > 1 OR MAX(r.attempts) > 1
+           ), ranked AS (
+             SELECT r.case_id AS cid, r.title, ru.testplan_id AS testplan_id,
+                    json_extract(ru.report, '$.testplan.url') AS plan_url,
+                    ROW_NUMBER() OVER (PARTITION BY r.case_id ORDER BY ru.started_at DESC, r.pk DESC) AS rn
+             FROM results r JOIN runs ru ON ru.pk = r.run_pk ${visFilter}
+           )
+           SELECT a.cid AS caseId, a.runs AS runs, a.failed_runs AS failedRuns, a.statuses AS statuses,
+                  COALESCE(k.title, '') AS title, k.testplan_id, k.plan_url
+           FROM agg a JOIN ranked k ON k.cid = a.cid AND k.rn = 1
+           ORDER BY a.runs DESC LIMIT 50`,
         )
-        .all(...params) as Record<string, unknown>[]
+        // visFilter 在 agg 与 ranked 两个 CTE 各出现一次：参数需绑定两份（node:sqlite 缺参不报错、静默空结果）
+        .all(...params, ...params) as Record<string, unknown>[]
       return rows.map((row) => ({
         caseId: String(row['caseId']),
+        title: String(row['title'] ?? ''),
+        testplanUrl:
+          (row['plan_url'] as string) || buildTbPlanUrl(row['testplan_id'] as string | null),
         runs: Number(row['runs']),
         failedRuns: Number(row['failedRuns']),
         statuses: Number(row['statuses']),

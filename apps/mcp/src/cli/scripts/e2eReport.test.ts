@@ -83,7 +83,15 @@ function makeRunDir(): string {
             },
           },
           video: { path: 'attachments/replay.webm' },
-          attachments: [{ name: '录屏', path: 'attachments/replay.webm', type: 'video/webm' }],
+          attachments: [
+            {
+              name: '超卖截图',
+              path: 'attachments/shot.png',
+              type: 'image/png',
+              annotations: [{ x: 0.58, y: 0.32, w: 0.34, h: 0.1, label: '库存显示 -1' }],
+            },
+            { name: '录屏', path: 'attachments/replay.webm', type: 'video/webm' },
+          ],
         },
       ],
       runErrors: [],
@@ -108,6 +116,21 @@ test('渲染 HTML：数据内嵌、附件一律相对路径（无 base64，AI �
     html.split('id="report-data" type="application/json">')[1]?.split('</script>')[0] ?? ''
   assert.ok(!payload.includes('<'), 'payload 未转义 <')
   assert.ok(html.includes('easywork e2e report'), 'footer 存在')
+})
+
+test('截图标注：annotations 渲染为叠框，lightbox 克隆含标注', () => {
+  const html = renderE2eReport(makeRunDir())
+  // 叠框由内嵌前端脚本按百分比绘制（静态 HTML 只有生成器接线 + payload 数据）
+  assert.ok(html.includes('class="ann"'), '圈选框生成器接线存在')
+  assert.ok(html.includes('Math.round(v * 10000) / 100'), '归一化 0~1 → 百分比取整')
+  assert.ok(html.includes('库存显示 -1'), '标注 label 进 payload')
+  assert.ok(html.includes('lb-shot'), 'lightbox 克隆 .shot（叠框随大图缩放）')
+})
+
+test('TB 跳转：PLAN_URL 由 testplanId 服务端构造注入，caseId 链到计划页', () => {
+  const html = renderE2eReport(makeRunDir())
+  assert.ok(html.includes('https://tocs.teambition.net/testplan/tp1'), 'testplanId → tocs 计划链接')
+  assert.ok(html.includes('在 Teambition 打开测试计划'), 'caseId 链 title')
 })
 
 test('renderE2eReportHtml：纯函数可脱离文件系统调用', () => {

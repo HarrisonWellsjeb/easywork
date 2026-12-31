@@ -162,6 +162,44 @@ function VersionCell({
   )
 }
 
+/** TB 用例跳转：用例在计划页内展示（TB 无用例级深链），链到 testplanUrl；无链接退纯文本。 */
+function CaseLink({
+  id,
+  title,
+  url,
+  t,
+}: {
+  id: string
+  /** 有标题时双行（主用例表/flaky 表），否则单行 mono（run 明细） */
+  title?: string
+  url?: string
+  t: E2eDict
+}) {
+  const body = (
+    <>
+      <div
+        className={`font-mono ${title !== undefined ? 'text-[11px] text-subtle-foreground' : 'text-xs'}`}
+      >
+        {id}
+      </div>
+      {title !== undefined ? <div className="text-[13px]">{title || '—'}</div> : null}
+    </>
+  )
+  if (!url) return <div className="leading-snug">{body}</div>
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={t.viewPlan}
+      onClick={(e) => e.stopPropagation()}
+      className="block rounded-sm leading-snug text-foreground transition-colors hover:underline underline-offset-2"
+    >
+      {body}
+    </a>
+  )
+}
+
 /** 测试计划列：名称本身即链接（testplan.url），无链接退纯文本。 */
 function PlanCell({ name, id, url, t }: { name: string; id?: string; url?: string; t: E2eDict }) {
   if (!name && !id) return <Badge variant="secondary">{t.planAdhoc}</Badge>
@@ -290,8 +328,13 @@ interface RunCaseResult {
     classification?: { category?: string } | string
     defect?: { shortId?: string; url?: string } | string
   }
-  /** schema v1：用例级证据（name/path/type）；path 为 run 内相对路径（attachments/...） */
-  attachments?: Array<{ name?: string; path: string; type?: string }>
+  /** schema v1：用例级证据（name/path/type/annotations）；path 为 run 内相对路径（attachments/...） */
+  attachments?: Array<{
+    name?: string
+    path: string
+    type?: string
+    annotations?: EvidenceAnnotation[]
+  }>
   /** schema v1：步骤级证据相对路径 */
   steps?: Array<{ evidence?: string[] }>
 }
@@ -303,14 +346,68 @@ interface RunAttachment {
   size?: number
 }
 
-type EvidenceItem = { path: string; name?: string; type?: string }
+/** 截图圈选标注（REPORT_SCHEMA「截图标注」）：坐标相对图片宽高归一化 0~1 */
+interface EvidenceAnnotation {
+  x: number
+  y: number
+  w: number
+  h: number
+  label?: string
+  color?: string
+}
 
-/** 汇总一个用例结果的证据路径（用例级 attachments 去重 + 步骤级 evidence） */
+type EvidenceItem = {
+  path: string
+  name?: string
+  type?: string
+  annotations?: EvidenceAnnotation[]
+}
+
+/** 归一化 0~1 → 百分比（两位小数，避浮点尾数） */
+const annPct = (v: number): number => Math.round(v * 10000) / 100
+
+const ANN_COLOR = '#e5484d'
+
+/** 圈选标注覆盖层：父容器需 relative 且与图片同框，百分比定位随图缩放不失配 */
+function AnnotationOverlay({ annotations }: { annotations?: EvidenceAnnotation[] }) {
+  if (!annotations?.length) return null
+  return (
+    <>
+      {annotations.map((a, i) => (
+        <span
+          key={i}
+          className="pointer-events-none absolute rounded-[4px] border-2"
+          style={{
+            left: `${annPct(a.x)}%`,
+            top: `${annPct(a.y)}%`,
+            width: `${annPct(a.w)}%`,
+            height: `${annPct(a.h)}%`,
+            borderColor: a.color ?? ANN_COLOR,
+          }}
+        >
+          {a.label && (
+            <span
+              className="absolute left-0 top-0 max-w-full truncate rounded-br-[3px] rounded-tl-[2px] px-1 text-[10px] font-medium leading-[1.5] text-white"
+              style={{ backgroundColor: a.color ?? ANN_COLOR }}
+            >
+              {a.label}
+            </span>
+          )}
+        </span>
+      ))}
+    </>
+  )
+}
+
+/** 汇总一个用例结果的证据路径（用例级 attachments 去重 + 步骤级 evidence，按 path 挂圈选标注） */
 function evidenceOf(c: RunCaseResult): EvidenceItem[] {
-  const out: Array<{ path: string; name?: string; type?: string }> = []
+  const out: EvidenceItem[] = []
   const seen = new Set<string>()
+  const annByPath = new Map<string, EvidenceAnnotation[]>()
   for (const a of c.attachments ?? []) {
-    if (!a.path || seen.has(a.path)) continue
+    if (!a.path) continue
+    if (a.annotations?.length) annByPath.set(a.path, a.annotations)
+    if (seen.has(a.path)) continue
     seen.add(a.path)
     out.push(a)
   }
@@ -318,7 +415,7 @@ function evidenceOf(c: RunCaseResult): EvidenceItem[] {
     for (const p of s.evidence ?? []) {
       if (!p || seen.has(p)) continue
       seen.add(p)
-      out.push({ path: p })
+      out.push({ path: p, annotations: annByPath.get(p) })
     }
   }
   return out
@@ -386,12 +483,17 @@ function Lightbox({
       className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/85 p-6"
       onClick={onClose}
     >
-      <img
-        src={fileUrl(runId, it.path)}
-        alt={it.name ?? it.path}
-        className="max-h-[78vh] max-w-full rounded-lg object-contain select-none"
+      <div
+        className="relative inline-flex max-h-[78vh] max-w-full"
         onClick={(e) => e.stopPropagation()}
-      />
+      >
+        <img
+          src={fileUrl(runId, it.path)}
+          alt={it.name ?? it.path}
+          className="max-h-[78vh] max-w-full rounded-lg object-contain select-none"
+        />
+        <AnnotationOverlay annotations={it.annotations} />
+      </div>
       <div
         className="flex items-center gap-3 text-xs text-white/80"
         onClick={(e) => e.stopPropagation()}
@@ -475,12 +577,15 @@ function EvidenceDrawer({
                   onClick={() => setLb(i)}
                   title={label}
                 >
-                  <img
-                    src={fileUrl(runId, it.path)}
-                    alt={label}
-                    loading="lazy"
-                    className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]"
-                  />
+                  <span className="relative block">
+                    <img
+                      src={fileUrl(runId, it.path)}
+                      alt={label}
+                      loading="lazy"
+                      className="aspect-video w-full object-cover transition-transform group-hover:scale-[1.03]"
+                    />
+                    <AnnotationOverlay annotations={it.annotations} />
+                  </span>
                 </button>
               ) : (
                 <a
@@ -812,7 +917,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                 {(stats?.flakyCases ?? []).length ? (
                   stats!.flakyCases.map((f) => (
                     <TableRow key={f.caseId}>
-                      <TableCell className="px-3 font-mono text-xs">{f.caseId}</TableCell>
+                      <TableCell className="px-3">
+                        <CaseLink id={f.caseId} title={f.title} url={f.testplanUrl} t={t} />
+                      </TableCell>
                       <TableCell className="px-3 tabular-nums">{f.runs}</TableCell>
                       <TableCell className="px-3 tabular-nums">{f.failedRuns}</TableCell>
                       <TableCell className="px-3 tabular-nums">{f.statuses}</TableCell>
@@ -956,7 +1063,9 @@ function RunRowView({
                 <TableBody>
                   {results.map((c) => (
                     <TableRow key={c.caseId}>
-                      <TableCell className="px-2.5 py-1.5 font-mono text-xs">{c.caseId}</TableCell>
+                      <TableCell className="px-2.5 py-1.5">
+                        <CaseLink id={c.caseId} url={r.testplanUrl} t={t} />
+                      </TableCell>
                       <TableCell className="px-2.5 py-1.5 text-[12.5px]">
                         {c.title || '—'}
                       </TableCell>
@@ -1058,10 +1167,7 @@ function CaseRowView({
             <ChevronRight
               className={`size-4 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`}
             />
-            <div className="leading-snug">
-              <div className="font-mono text-[11px] text-subtle-foreground">{c.caseId}</div>
-              <div className="text-[13px]">{c.title}</div>
-            </div>
+          <CaseLink id={c.caseId} title={c.title} url={c.testplanUrl} t={t} />
           </div>
         </TableCell>
         <TableCell className="px-3">

@@ -42,6 +42,22 @@ const doc = (runId: string, overrides: Partial<E2eReportDoc> = {}): E2eReportDoc
   ...overrides,
 })
 
+test('testplanUrl：TB 跳转统一构造——url 缺省由 testplanId 推导（listRuns/flakyCases 同源）', () => {
+  const { store } = tmpDb()
+  store.upsertRun(
+    doc('20261228-143025-eeee', {
+      testplan: { projectId: 'OYUZ', testplanId: 'tp1', name: '12月回归' },
+      summary: { total: 1, passed: 1, failed: 0, broken: 0, skipped: 0 },
+      results: [{ caseId: 'case-a', title: '结账-优惠券', status: 'passed', attempts: 2 }],
+    }),
+  )
+  assert.equal(store.listRuns()[0]!.testplanUrl, 'https://tocs.teambition.net/testplan/tp1')
+  const flaky = store.flakyCases()[0]!
+  assert.equal(flaky.testplanUrl, 'https://tocs.teambition.net/testplan/tp1')
+  assert.equal(flaky.title, '结账-优惠券')
+  store.close()
+})
+
 test('首次入库 created，字段落库', () => {
   const { store } = tmpDb()
   const r = store.upsertRun(doc('20261228-143025-aaaa'))

@@ -13,6 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+
 import { registerDingTalkTools } from '../src/domains/dingtalk'
 import { registerE2eTools } from '../src/domains/e2e'
 import { registerFigmaTools } from '../src/domains/figma'
@@ -137,8 +139,11 @@ function describeParam(name: string, field: unknown): ParamDoc {
   }
 }
 
-/** 以 stub server 捕获一个域的全部 registerTool 元数据。 */
-function capture(register: (server: unknown) => void): ToolDoc[] {
+/**
+ * 以 stub server 捕获一个域的全部 registerTool 元数据。
+ * stub 只实现 registerTool/registerResource 的反射所需形状，运行时以类型断言过 McpServer 边界。
+ */
+function capture(register: (server: McpServer) => void): ToolDoc[] {
   const tools: ToolDoc[] = []
   const stub = {
     registerTool(
@@ -153,14 +158,14 @@ function capture(register: (server: unknown) => void): ToolDoc[] {
     },
     registerResource() {},
   }
-  register(stub)
+  register(stub as unknown as McpServer)
   return tools
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const outPath = join(__dirname, '..', '..', 'site', 'src', 'generated', 'tool-details.json')
 
-const DOMAINS: Array<{ key: string; register: (server: unknown) => void }> = [
+const DOMAINS: Array<{ key: string; register: (server: McpServer) => void }> = [
   { key: 'teambition', register: registerTeambitionTools },
   { key: 'gitlab', register: registerGitLabTools },
   { key: 'review', register: registerReviewTools },

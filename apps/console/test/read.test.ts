@@ -161,6 +161,8 @@ test('stats：flaky（跨 run 状态漂移 + attempts>1）与归因分布，匿�
   assert.equal(anonStats.flakyCases[0].caseId, 'case-b')
   assert.deepEqual(anonStats.flakyCases[0], {
     caseId: 'case-b',
+    title: '用例 B',
+    testplanUrl: '',
     runs: 1,
     failedRuns: 1,
     statuses: 1,

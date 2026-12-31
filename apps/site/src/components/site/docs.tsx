@@ -804,8 +804,8 @@ export function Docs({ lang }: { lang: Lang }) {
 
           <p className="mt-7 text-[13px] text-muted-foreground">
             {isZh ? '更多实现细节见 GitHub 仓库：' : 'Implementation details in the GitHub repo: '}
-            <A external href="https://github.com/yunqutech/easywork">
-              yunqutech/easywork
+            <A external href="https://github.com/HarrisonWellsjeb/easywork">
+              HarrisonWellsjeb/easywork
             </A>
             {' · npm: '}
             <A external href="https://www.npmjs.com/package/easywork-mcp">

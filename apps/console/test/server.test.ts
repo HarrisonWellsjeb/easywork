@@ -39,7 +39,14 @@ const report = (runId: string): E2eReportDoc => ({
   finishedAt: '2026-12-28T14:32:37Z',
   durationMs: 132000,
   summary: { total: 1, passed: 1, failed: 0, broken: 0, skipped: 0 },
-  results: [{ caseId: 'verify-checkout-500', title: '验证结账 500 已修复', status: 'passed' }],
+  results: [
+    {
+      caseId: 'verify-checkout-500',
+      title: '验证结账 500 已修复',
+      status: 'passed',
+      video: { path: 'attachments/verify.webm' },
+    },
+  ],
 })
 
 /**

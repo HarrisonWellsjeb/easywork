@@ -17,6 +17,8 @@ export interface RunSummary {
   runnerName: string
   engine: string
   testplanId: string
+  /** 测试计划 web 链接（testplan.url 或由 testplanId 构造），空 = 无计划上下文 */
+  testplanUrl: string
   testplanProjectId: string
   envBaseUrl: string
   startedAt: string
@@ -92,6 +94,10 @@ export interface CaseRunRow {
 
 export interface FlakyRow {
   caseId: string
+  /** 最近一次执行的用例标题 */
+  title: string
+  /** 最近一次执行的测试计划 web 链接（用例 TB 跳转落点），空 = 无计划上下文 */
+  testplanUrl: string
   runs: number
   failedRuns: number
   statuses: number

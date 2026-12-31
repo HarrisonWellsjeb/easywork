@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveConsoleUrl, uploadRun } from './e2eUpload'
-import { readUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
+import { buildTbPlanUrl, readUserTokenFile, resolveBrokerUrl } from '@easywork/shared'
 
 interface StepResult {
   index?: number
@@ -22,6 +22,16 @@ interface StepResult {
   status?: string
   evidence?: string[]
   videoOffsetMs?: number
+}
+
+/** 截图圈选标注（REPORT_SCHEMA「截图标注」）：坐标相对图片宽高归一化 0~1。 */
+interface EvidenceAnnotation {
+  x: number
+  y: number
+  w: number
+  h: number
+  label?: string
+  color?: string
 }
 
 interface CaseResult {
@@ -43,7 +53,12 @@ interface CaseResult {
   }
   video?: { path?: string; startMs?: number }
   flowStatus?: { from?: string; to?: string }
-  attachments?: Array<{ name?: string; path?: string; type?: string }>
+  attachments?: Array<{
+    name?: string
+    path?: string
+    type?: string
+    annotations?: EvidenceAnnotation[]
+  }>
   labels?: string[]
 }
 
@@ -58,7 +73,7 @@ interface ReportDoc {
   startedAt?: string
   finishedAt?: string
   durationMs?: number
-  testplan?: { projectId?: string; testplanId?: string; name?: string }
+  testplan?: { projectId?: string; testplanId?: string; name?: string; url?: string }
   summary?: Record<string, number>
   results?: CaseResult[]
   runErrors?: string[]
@@ -70,6 +85,10 @@ interface ReportDoc {
  */
 export function renderE2eReportHtml(doc: ReportDoc): string {
   const payload = JSON.stringify(doc).replace(/</g, '\\u003c')
+  // TB 跳转统一构造（packages/shared tbUrls）：agent 回填 url 优先，否则由 testplanId 推导
+  const planUrlJson = JSON.stringify(
+    doc.testplan?.url || buildTbPlanUrl(doc.testplan?.testplanId),
+  ).replace(/</g, '\\u003c')
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -161,6 +180,11 @@ table.steps tr:last-child td { border-bottom: 0; }
 .step-idx { color: var(--fg-faint); font-variant-numeric: tabular-nums; }
 .evi-thumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .evi-thumbs img { height: 54px; border-radius: 4px; border: 1px solid var(--border); cursor: zoom-in; object-fit: cover; }
+.shot { position: relative; display: inline-block; }
+.shot img { display: block; }
+.ann { position: absolute; border: 2px solid var(--failed); border-radius: 4px; pointer-events: none; }
+.ann b { position: absolute; top: 0; left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--failed); color: #fff; font-style: normal; font-size: 10px; font-weight: 550; line-height: 1.5; padding: 0 4px; border-radius: 3px 0 4px 0; }
+#lightbox .lb-shot { position: relative; display: inline-flex; max-width: 100%; max-height: 100%; }
 .jump-video { border: 0; background: var(--accent-weak); color: var(--accent); font: inherit; font-size: 11px; font-weight: 550; border-radius: 5px; padding: 1px 8px; cursor: pointer; margin-top: 4px; }
 .jump-video:hover { filter: brightness(.96); }
 video.e2e { width: 100%; max-height: 420px; border-radius: 6px; border: 1px solid var(--border); background: #000; margin-top: 6px; }
@@ -183,11 +207,13 @@ footer { margin-top: 40px; color: var(--fg-faint); font-size: 12px; }
   <div id="app"></div>
   <footer id="foot"></footer>
 </div>
-<div id="lightbox"><img alt=""></div>
+<div id="lightbox"><span class="lb-shot"></span></div>
 <script id="report-data" type="application/json">${payload}</script>
 <script>
 'use strict'
 const doc = JSON.parse(document.getElementById('report-data').textContent)
+// TB 测试计划链接（服务端由 buildTbPlanUrl 构造注入；空串 = 无计划上下文，跳转退纯文本）
+const PLAN_URL = ${planUrlJson}
 const STATUS_LABEL = { passed: '通过', failed: '失败', broken: '故障', skipped: '跳过', blocked: '受阻' }
 const CAT_LABEL = { bug: '产品缺陷', environment: '环境问题', flaky: '偶发不稳定', 'test-error': '用例/执行错误', 'product-change': '需求变更' }
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -210,11 +236,24 @@ function caseSummaryLine(c) {
 function renderSteps(c) {
   const steps = c.steps || []
   if (!steps.length) return ''
+  // 圈选标注：attachments 按 path 索引，步骤 evidence 引用同一张图时叠加渲染
+  const annByPath = {}
+  ;(c.attachments || []).forEach((a) => {
+    if (a && a.path && Array.isArray(a.annotations) && a.annotations.length) annByPath[a.path] = a.annotations.filter((b) =>
+      ['x', 'y', 'w', 'h'].every((k) => typeof b[k] === 'number' && isFinite(b[k])))
+  })
+  const shot = (src) => {
+    const pct = (v) => Math.round(v * 10000) / 100
+    const boxes = (annByPath[src] || []).map((a) => {
+      const style = 'left:' + pct(a.x) + '%;top:' + pct(a.y) + '%;width:' + pct(a.w) + '%;height:' + pct(a.h) + '%' + (a.color ? ';border-color:' + esc(a.color) : '')
+      const label = a.label ? '<b' + (a.color ? ' style="background:' + esc(a.color) + '"' : '') + '>' + esc(a.label) + '</b>' : ''
+      return '<i class="ann" style="' + style + '">' + label + '</i>'
+    })
+    return '<span class="shot"><img src="' + esc(src) + '" alt="' + esc(src) + '" loading="lazy">' + boxes.join('') + '</span>'
+  }
   const rows = steps.map((s) => {
     const evi = (s.evidence || []).map((e) =>
-      /\\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(e)
-        ? '<img src="' + esc(e) + '" alt="' + esc(e) + '" loading="lazy">'
-        : '').join('')
+      /\\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(e) ? shot(e) : '').join('')
     const jump = (s.videoOffsetMs != null && c.video && c.video.path)
       ? '<button class="jump-video" data-case="' + esc(c.caseId) + '" data-offset="' + s.videoOffsetMs + '">▶ ' + (s.videoOffsetMs / 1000).toFixed(1) + 's 定位</button>' : ''
     return '<tr><td class="step-idx">' + (s.index ?? '') + '</td>' +
@@ -242,7 +281,13 @@ function renderFailure(c) {
 }
 
 function renderCase(c) {
-  const metaBits = [caseSummaryLine(c), c.caseId].filter(Boolean).map(esc).join(' · ')
+  const bits = []
+  const summary = caseSummaryLine(c)
+  if (summary) bits.push(esc(summary))
+  bits.push(PLAN_URL
+    ? '<a class="defect-link" href="' + esc(PLAN_URL) + '" target="_blank" rel="noopener" title="在 Teambition 打开测试计划（用例所在计划页）">' + esc(c.caseId) + '</a>'
+    : esc(c.caseId))
+  const metaBits = bits.join(' · ')
   const verif = c.verification
     ? '<div class="kv"><span class="k">判定依据</span><span><span class="badge cat">' + esc(c.verification.method || '') + '</span> ' + esc(c.verification.notes || '') + '</span></div>' : ''
   const video = c.video && c.video.path
@@ -288,7 +333,12 @@ function render() {
     doc.origin === 'ad-hoc' ? '<div><div class="k">来源</div><div class="v">ad-hoc 验证</div></div>' : '',
     doc.engine && doc.engine.type ? '<div><div class="k">引擎</div><div class="v">' + esc(doc.engine.type) + '</div></div>' : '',
     doc.runner ? '<div><div class="k">执行者</div><div class="v">' + esc([doc.runner.kind, doc.runner.name].filter(Boolean).join(' / ')) + '</div></div>' : '',
-    doc.testplan ? '<div><div class="k">测试计划</div><div class="v">' + esc([doc.testplan.projectId, doc.testplan.name].filter(Boolean).join(' · ')) + '</div></div>' : '',
+    doc.testplan ? '<div><div class="k">测试计划</div><div class="v">' + (() => {
+      const label = [doc.testplan.projectId, doc.testplan.name].filter(Boolean).join(' · ')
+      return PLAN_URL
+        ? '<a class="defect-link" href="' + esc(PLAN_URL) + '" target="_blank" rel="noopener">' + esc(label) + '</a>'
+        : esc(label)
+    })() + '</div></div>' : '',
     doc.startedAt ? '<div><div class="k">开始</div><div class="v">' + esc(fmtDate(doc.startedAt)) + '</div></div>' : '',
     doc.durationMs != null ? '<div><div class="k">总耗时</div><div class="v">' + esc(fmtMs(doc.durationMs)) + '</div></div>' : '',
     envBits,
@@ -311,10 +361,15 @@ function render() {
   document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; render() })
   const qEl = document.getElementById('q')
   if (qEl) { qEl.oninput = () => { state.q = qEl.value; render(); const nq = document.getElementById('q'); if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length) } } }
-  document.querySelectorAll('.evi-thumbs img').forEach((img) => img.onclick = () => {
-    const lb = document.getElementById('lightbox')
-    lb.querySelector('img').src = img.src
-    lb.classList.add('on')
+  // lightbox 整体克隆 .shot（含标注叠框），百分比定位随大图缩放不失配
+  document.querySelectorAll('.evi-thumbs .shot').forEach((shotEl) => {
+    const img = shotEl.querySelector('img')
+    if (!img) return
+    img.onclick = () => {
+      const lb = document.getElementById('lightbox')
+      lb.querySelector('.lb-shot').innerHTML = shotEl.innerHTML
+      lb.classList.add('on')
+    }
   })
   document.getElementById('lightbox').onclick = () => document.getElementById('lightbox').classList.remove('on')
   document.querySelectorAll('.jump-video').forEach((btn) => btn.onclick = () => {

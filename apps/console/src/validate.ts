@@ -16,8 +16,26 @@ export interface E2eResultDoc {
     defect?: { tbTaskId?: string; shortId?: string; url?: string }
   }
   verification?: { method?: string; notes?: string }
+  /** 必要证据：agent/ci 执行且非 skipped 必填 path（人工执行免） */
   video?: { path?: string; startMs?: number }
   flowStatus?: { from?: string; to?: string }
+  attachments?: Array<{
+    name?: string
+    path?: string
+    type?: string
+    /** 圈选标注（0~1 归一化坐标，结构见 REPORT_SCHEMA「截图标注」） */
+    annotations?: E2eAnnotation[]
+  }>
+}
+
+/** 截图圈选标注：坐标相对图片宽高归一化 0~1，渲染器按百分比叠框。 */
+export interface E2eAnnotation {
+  x: number
+  y: number
+  w: number
+  h: number
+  label?: string
+  color?: string
 }
 
 export interface E2eReportDoc {
@@ -111,7 +129,8 @@ const isIso = (v: unknown): v is string =>
 
 /**
  * 校验 report.json 是否满足 schema v1 核心契约。
- * 只强制数据模型完整性（版本/主键/枚举/计数），不强制证据密度（steps/evidence 是 agent 的责任）。
+ * 强制数据模型完整性（版本/主键/枚举/计数）与视频必要（agent/ci 执行且非 skipped 必带 video.path，
+ * 人工执行免）；截图只留关键位置、失败截图圈选标注属约定密度，annotations 形状坏了才拒（坐标 0~1）。
  * 任何一条 result 坏则整份拒绝（不做部分接收，避免报告与账目不一致）。
  * @returns ok=false 时 errors 逐条说明原因
  */
@@ -180,6 +199,45 @@ export const validateE2eReport = (
       if (typeof rr['title'] !== 'string' || !rr['title']) errors.push(`${tag}.title 必填`)
       if (!RESULT_STATUS[String(rr['status'])]) {
         errors.push(`${tag}.status 必须是 passed | failed | broken | skipped`)
+      }
+      // 视频必要（REPORT_SCHEMA 设计原则）：agent/ci 执行的用例必须带视频；skipped 未执行免、人工执行免
+      if (runner?.['kind'] !== 'human' && rr['status'] !== 'skipped') {
+        const video = rr['video'] as Record<string, unknown> | undefined
+        if (
+          typeof video !== 'object' ||
+          video === null ||
+          typeof video['path'] !== 'string' ||
+          !video['path']
+        ) {
+          errors.push(
+            `${tag}.video.path 必填（视频为必要证据；整 run 共享一段录屏时各用例填同路径 + startMs；人工执行 runner.kind=human 免）`,
+          )
+        }
+      }
+      // 圈选标注形状（存在即校验：坐标坏了渲染必坏；密度仍由约定约束）
+      const atts = rr['attachments']
+      if (Array.isArray(atts)) {
+        atts.forEach((a: unknown, j: number) => {
+          const anns = (a as Record<string, unknown> | null)?.['annotations']
+          if (anns === undefined) return
+          if (!Array.isArray(anns)) {
+            errors.push(`${tag}.attachments[${j}].annotations 必须是数组`)
+            return
+          }
+          anns.forEach((b: unknown, k: number) => {
+            const box = b as Record<string, unknown> | null
+            const bad = ['x', 'y', 'w', 'h'].some(
+              (key) =>
+                typeof box?.[key] !== 'number' ||
+                !Number.isFinite(box?.[key] as number) ||
+                (box?.[key] as number) < 0 ||
+                (box?.[key] as number) > 1,
+            )
+            if (bad) {
+              errors.push(`${tag}.attachments[${j}].annotations[${k}] 的 x/y/w/h 必须是 0~1 数字`)
+            }
+          })
+        })
       }
     })
   }
