@@ -14,6 +14,11 @@ export interface HubConfig {
   corsOrigins: string[]
   /** 单附件大小上限（MB） */
   maxAttachmentMb: number
+  /**
+   * 缺陷链接兜底模板：上报 defect 缺 url 但有 tbTaskId 时按模板合成链接。
+   * 占位符 {tbTaskId} {shortId}；置空串禁用兜底。默认 TB 云标准任务 URL。
+   */
+  defectUrlTemplate: string
 }
 
 const DEFAULTS = {
@@ -22,6 +27,7 @@ const DEFAULTS = {
   publicRead: false,
   corsOrigins: [] as string[],
   maxAttachmentMb: 200,
+  defectUrlTemplate: 'https://tocs.teambition.net/task/{tbTaskId}',
 }
 
 const parseBool = (raw: string, name: string): boolean => {
@@ -59,6 +65,8 @@ export const loadHubConfig = (env: NodeJS.ProcessEnv = process.env): HubConfig =
   if (env.E2E_MAX_ATTACHMENT_MB) {
     cfg.maxAttachmentMb = parseInt_(env.E2E_MAX_ATTACHMENT_MB, 'E2E_MAX_ATTACHMENT_MB')
   }
+  if (env.E2E_DEFECT_URL_TEMPLATE !== undefined)
+    cfg.defectUrlTemplate = env.E2E_DEFECT_URL_TEMPLATE.trim()
 
   return cfg
 }

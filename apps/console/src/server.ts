@@ -7,7 +7,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import cors from '@fastify/cors'
 import multipart from '@fastify/multipart'
 import { loadHubConfig, type HubConfig } from './config'
-import { createHubStore, attachmentDir, type HubStore } from './store'
+import { composeDefectUrl, createHubStore, attachmentDir, type HubStore } from './store'
 import { parseVisibility, RUN_ID_RE, validateE2eReport } from './validate'
 import { createLog, type Logger } from './util/log'
 
@@ -55,7 +55,11 @@ const safeEqual = (a: string, b: string): boolean => {
  */
 export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyInstance => {
   const log = deps.log || createLog()
-  const store = deps.store || createHubStore(resolve(config.dataDir, 'console.db'))
+  const store =
+    deps.store ||
+    createHubStore(resolve(config.dataDir, 'console.db'), {
+      defectUrlTemplate: config.defectUrlTemplate,
+    })
   const dingtalkMe = deps.dingtalkMe || dingtalkMeDefault
 
   const app = Fastify({ logger: false, bodyLimit: 32 * 1024 * 1024 })
@@ -128,7 +132,16 @@ export const buildServer = (config: HubConfig, deps: ConsoleDeps = {}): FastifyI
       if (!run || (!authed && run.visibility !== 'public')) {
         return reply.code(404).send({ error: 'run 不存在或不可见' })
       }
-      const report = JSON.parse(run.report) as unknown
+      // defect 缺 url 但有 tbTaskId 时按模板兜底合成（与列表读取同规则）
+      const report = JSON.parse(run.report) as {
+        results?: Array<{
+          failure?: { defect?: { url?: string; tbTaskId?: string; shortId?: string } }
+        }>
+      }
+      for (const r of report.results ?? []) {
+        const d = r.failure?.defect
+        if (d && !d.url) d.url = composeDefectUrl(config.defectUrlTemplate, d) || undefined
+      }
       return { run: { ...run, report }, attachments: store.listAttachments(run.runId) }
     },
   )

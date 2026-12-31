@@ -46,7 +46,7 @@ const mk = (caseId, title, group, status, failure) => ({
 
 const cases4 = (over) => [
   mk('case-login', '登录流程：账号密码登录工作台', ['工作台'], 'passed'),
-  mk('case-pay', '下单支付：余额支付成功后订单关闭', ['交易'], 'passed'),
+  over.pay ?? mk('case-pay', '下单支付：余额支付成功后订单关闭', ['交易'], 'passed'),
   over.search,
   over.board,
 ]
@@ -61,6 +61,13 @@ const failBug = (retry) => ({
   category: 'bug',
   reason: '按迭代过滤后任务卡片未刷新，出现已删除任务',
   defect: { tbTaskId: '680f2155def01', shortId: 'OYUZ-2155', url: defectUrl },
+})
+// 只有 tbTaskId + shortId（无 url）：演示管理台按模板兜底合成链接
+const failBugNoUrl = () => ({
+  retry: false,
+  category: 'bug',
+  reason: '余额不足时支付按钮未禁用，下单后订单卡在待支付',
+  defect: { tbTaskId: '680f2160ab01', shortId: 'OYUZ-2160' },
 })
 
 const report = (runId, startedAt, summary, results) => ({
@@ -94,7 +101,7 @@ const runs = [
   report(
     '20261230-090000-syn3',
     '2026-12-29T09:00:00Z',
-    { total: 4, passed: 3, failed: 1, broken: 0, skipped: 0 },
+    { total: 4, passed: 2, failed: 2, broken: 0, skipped: 0 },
     cases4({
       search: mk(
         'case-search',
@@ -104,6 +111,7 @@ const runs = [
         failEnv(false),
       ),
       board: mk('case-board', '看板筛选：按迭代过滤任务卡片', ['协作'], 'passed'),
+      pay: mk('case-pay', '下单支付：余额支付成功后订单关闭', ['交易'], 'failed', failBugNoUrl()),
     }),
   ),
   report(

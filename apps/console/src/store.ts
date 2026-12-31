@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS results (
   failure_reason TEXT,
   defect_short_id TEXT,
   defect_url TEXT,
+  defect_tb_task_id TEXT,
   verification_method TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_results_case ON results(case_id, run_id);
@@ -275,20 +276,44 @@ export interface HubStore {
 }
 
 /**
+ * 缺陷链接兜底合成：上报 defect 缺 url 但有 tbTaskId 时按模板补链接。
+ * @param template 模板（{tbTaskId} {shortId} 占位符），空 = 禁用兜底
+ * @param defect schema 的 failure.defect 对象
+ */
+export const composeDefectUrl = (
+  template: string,
+  defect: { tbTaskId?: string; shortId?: string } | undefined,
+): string => {
+  if (!template || !defect?.tbTaskId) return ''
+  return template
+    .replaceAll('{tbTaskId}', defect.tbTaskId)
+    .replaceAll('{shortId}', defect.shortId ?? '')
+}
+
+/**
  * 创建 hub 存储层。SQLite（node:sqlite 内置模块），WAL 模式。
  * @param dbFile 库文件路径（目录不存在自动创建）
  */
-export const createHubStore = (dbFile: string): HubStore => {
+export const createHubStore = (
+  dbFile: string,
+  options?: { defectUrlTemplate?: string },
+): HubStore => {
   mkdirSync(dirname(dbFile), { recursive: true })
   const db = new DatabaseSync(dbFile)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;')
   db.exec(SCHEMA)
-  // 旧库迁移：commit_url 为 v1 schema 增量字段（env.commitUrl）
-  try {
-    db.exec('ALTER TABLE runs ADD COLUMN commit_url TEXT')
-  } catch {
-    /* 列已存在 */
+  // 旧库迁移：commit_url / defect_tb_task_id 为 v1 schema 增量字段（env.commitUrl / defect.tbTaskId）
+  for (const ddl of [
+    'ALTER TABLE runs ADD COLUMN commit_url TEXT',
+    'ALTER TABLE results ADD COLUMN defect_tb_task_id TEXT',
+  ]) {
+    try {
+      db.exec(ddl)
+    } catch {
+      /* 列已存在 */
+    }
   }
+  const defectUrlTemplate = options?.defectUrlTemplate ?? ''
 
   const upsertRunStmt = db.prepare(
     `INSERT INTO runs (${RUN_COLS}) VALUES
@@ -308,8 +333,8 @@ export const createHubStore = (dbFile: string): HubStore => {
   const insResultStmt = db.prepare(
     `INSERT INTO results (run_pk, run_id, case_id, title, group_path, priority, status,
        started_at, duration_ms, attempts, failure_category, failure_reason,
-       defect_short_id, defect_url, verification_method)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       defect_short_id, defect_url, defect_tb_task_id, verification_method)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   const pkStmt = db.prepare(`SELECT pk FROM runs WHERE run_id = ?`)
 
@@ -332,6 +357,7 @@ export const createHubStore = (dbFile: string): HubStore => {
         f?.reason ?? null,
         f?.defect?.shortId ?? null,
         f?.defect?.url ?? null,
+        f?.defect?.tbTaskId ?? null,
         r.verification?.method ?? null,
       )
     }
@@ -435,7 +461,7 @@ export const createHubStore = (dbFile: string): HubStore => {
       const rows = db
         .prepare(
           `SELECT r.case_id, r.status, r.duration_ms, r.attempts, r.failure_category, r.defect_short_id,
-                  r.defect_url,
+                  r.defect_url, r.defect_tb_task_id,
                   ru.run_id, ru.title AS run_title, ru.origin, ru.visibility, ru.started_at,
                   ru.env_base_url, ru.git_branch, ru.git_commit, ru.commit_url, ru.testplan_id, ru.uploader,
                   json_extract(ru.report, '$.testplan.name') AS testplan_name,
@@ -456,7 +482,12 @@ export const createHubStore = (dbFile: string): HubStore => {
         attempts: Number(row['attempts'] ?? 1),
         failureCategory: (row['failure_category'] as string) ?? '',
         defectShortId: (row['defect_short_id'] as string) ?? '',
-        defectUrl: (row['defect_url'] as string) ?? '',
+        defectUrl:
+          (row['defect_url'] as string) ||
+          composeDefectUrl(defectUrlTemplate, {
+            tbTaskId: (row['defect_tb_task_id'] as string) ?? undefined,
+            shortId: (row['defect_short_id'] as string) ?? undefined,
+          }),
         envBaseUrl: (row['env_base_url'] as string) ?? '',
         gitBranch: (row['git_branch'] as string) ?? '',
         gitCommit: (row['git_commit'] as string) ?? '',
