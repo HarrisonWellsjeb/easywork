@@ -143,7 +143,6 @@ export const e2eT = {
     quality: 'Flaky 与归因',
     qualitySub: '跨 run 状态漂移或重跑命中的用例；失败按 bug / 环境 / 用例债归因计数。',
     runs: 'Runs',
-    runsSub: '点击行展开该 run 的用例明细。',
     noRuns: '还没有入库的 run。',
     noFlaky: '无 flaky 信号',
     noReasons: '无失败归因记录',
@@ -201,7 +200,6 @@ export const e2eT = {
     qualitySub:
       'Cases whose status drifts across runs or that hit retries (flaky suspects); failures counted by bug / environment / test debt.',
     runs: 'Runs',
-    runsSub: 'Click a row to expand its cases and evidence.',
     noRuns: 'No runs stored yet.',
     noFlaky: 'No flaky signals',
     noReasons: 'No failure records',

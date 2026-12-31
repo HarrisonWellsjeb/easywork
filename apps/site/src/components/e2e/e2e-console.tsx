@@ -399,11 +399,11 @@ export function E2eConsole({ lang }: { lang: Lang }) {
           </div>
 
           {conn !== 'ok' ? (
-            <div className="px-5 py-6 text-sm text-muted-foreground">
+            <div className="px-5 py-6 text-center text-sm text-muted-foreground">
               {conn === 'init' ? t.loading : conn === 'down' ? `${t.unreachA}${t.unreachB}` : t.noCases}
             </div>
           ) : filtered.length === 0 ? (
-            <div className="px-5 py-6 text-sm text-muted-foreground">
+            <div className="px-5 py-6 text-center text-sm text-muted-foreground">
               {cases.length ? t.noMatch : t.noCases}
             </div>
           ) : (
@@ -415,7 +415,6 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                       {h}
                     </TableHead>
                   ))}
-                  <TableHead className="w-6" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -438,10 +437,9 @@ export function E2eConsole({ lang }: { lang: Lang }) {
         <Card className="gap-0 overflow-hidden">
           <div className="flex items-baseline gap-2.5 border-b px-5 py-3">
             <h2 className="text-[13px] font-semibold tracking-tight">{t.runs}</h2>
-            <p className="text-xs text-subtle-foreground">{t.runsSub}</p>
           </div>
           {runs.length === 0 ? (
-            <div className="px-5 py-5 text-sm text-muted-foreground">{t.noRuns}</div>
+            <div className="px-5 py-5 text-center text-sm text-muted-foreground">{t.noRuns}</div>
           ) : (
             <Table>
               <TableHeader>
@@ -500,7 +498,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="px-3 py-4 text-sm text-muted-foreground">{t.noFlaky}</TableCell>
+                    <TableCell colSpan={4} className="px-3 py-4 text-center text-sm text-muted-foreground">{t.noFlaky}</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -520,7 +518,7 @@ export function E2eConsole({ lang }: { lang: Lang }) {
                   </div>
                 ))
               ) : (
-                <div className="py-3 text-sm text-muted-foreground">{t.noReasons}</div>
+                <div className="py-3 text-center text-sm text-muted-foreground">{t.noReasons}</div>
               )}
             </div>
           </div>
@@ -551,7 +549,12 @@ function RunRowView({
   return (
     <>
       <TableRow className="cursor-pointer" onClick={onToggle}>
-        <TableCell className="px-3 font-mono text-xs">{r.runId}</TableCell>
+        <TableCell className="px-3">
+          <div className="flex items-center gap-1.5 font-mono text-xs">
+            <ChevronRight className={`size-3.5 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            {r.runId}
+          </div>
+        </TableCell>
         <TableCell className="px-3 tabular-nums">{fmtTime(r.startedAt)}</TableCell>
         <TableCell className="px-3">
           <Badge variant="secondary" className="font-normal">{r.origin}</Badge>
@@ -563,12 +566,9 @@ function RunRowView({
         <TableCell className="px-3 tabular-nums">{Math.round(r.durationMs / 1000)}s</TableCell>
         <TableCell className="px-3"><UploaderCell uploader={r.uploader} /></TableCell>
         <TableCell className="px-3">
-          <div className="flex items-center gap-1">
-            <Badge variant={r.visibility === 'public' ? 'success' : 'secondary'} className="font-normal">
-              {r.visibility}
-            </Badge>
-            <ChevronRight className={`size-3.5 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
-          </div>
+          <Badge variant={r.visibility === 'public' ? 'success' : 'secondary'} className="font-normal">
+            {r.visibility}
+          </Badge>
         </TableCell>
       </TableRow>
       {expanded && (
@@ -658,9 +658,12 @@ function CaseRowView({
     <>
       <TableRow className="cursor-pointer" onClick={onToggle}>
         <TableCell className="px-3">
-          <div className="leading-snug">
-            <div className="font-mono text-[11px] text-subtle-foreground">{c.caseId}</div>
-            <div className="text-[13px]">{c.title}</div>
+          <div className="flex items-center gap-1.5">
+            <ChevronRight className={`size-4 flex-none text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
+            <div className="leading-snug">
+              <div className="font-mono text-[11px] text-subtle-foreground">{c.caseId}</div>
+              <div className="text-[13px]">{c.title}</div>
+            </div>
           </div>
         </TableCell>
         <TableCell className="px-3"><PlanCell name={c.testplanName} id={c.testplanId} url={c.testplanUrl} t={t} /></TableCell>
@@ -675,13 +678,10 @@ function CaseRowView({
         <TableCell className="px-3 whitespace-nowrap text-[12.5px] text-muted-foreground">
           {fmtRel(c.lastStartedAt, t)}
         </TableCell>
-        <TableCell className="px-3">
-          <ChevronRight className={`size-4 text-muted-foreground transition-transform ${expanded ? 'rotate-90' : ''}`} />
-        </TableCell>
       </TableRow>
       {expanded && (
         <TableRow className="hover:bg-transparent">
-          <TableCell colSpan={t.thCases.length + 1} className="bg-card px-5 pb-4">
+          <TableCell colSpan={t.thCases.length} className="bg-card px-5 pb-4">
             {history === undefined ? (
               <div className="py-3 text-sm text-muted-foreground">{t.loading}</div>
             ) : history === 'error' ? (

@@ -223,8 +223,8 @@ export function Docs({ lang }: { lang: Lang }) {
               <H2 id="broker">配置 broker</H2>
               <P>
                 唯一必配项：<C>EASYWORK_BROKER_URL</C>——指向 oauth broker 服务（各平台 OAuth 应用
-                ID / GitLab apiBase 等全部由 broker 下发），<b>无需任何本地配置文件</b>。值由内部部署下发，
-                见公司内部文档《Teambition/GitLab/Figma/钉钉 oauth 鉴权文档》；
+                ID / GitLab apiBase 等全部由 broker 下发），<b>无需任何本地配置文件</b>。当前部署地址：
+                <C>http://10.0.0.119:3001</C>（内网可达）；
                 <b>外部试用暂未开放</b>（安装公开 npm 包本身不依赖 broker，仅登录鉴权需要）。
               </P>
               <P>
@@ -238,14 +238,14 @@ export function Docs({ lang }: { lang: Lang }) {
                 规避 nvm 等版本管理器的 bin 目录不在 GUI 宿主进程 PATH 里的问题）。
               </P>
               <HostH3 name="Claude Code" zh />
-              <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} />
+              <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://10.0.0.119:3001 \\\n    -- "$(which easywork-mcp)"'} />
               <HostH3 name="Codex" zh />
-              <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} />
+              <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://10.0.0.119:3001 \\\n    -- "$(which easywork-mcp)"'} />
               <HostH3 name="Cursor" zh />
-              <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} />
+              <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://10.0.0.119:3001" }\n    }\n  }\n}'} />
               <HostH3 name="opencode" zh />
               <P>注意 env 字段名是 <C>environment</C>，与其他宿主的 <C>env</C> 不同（官方 schema 实测 <C>env</C> 版 invalid）。</P>
-              <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} />
+              <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://10.0.0.119:3001" }\n    }\n  }\n}'} />
               <H3>通用</H3>
               <P>
                 任何支持 stdio MCP server 的客户端：command = 本机 <C>easywork-mcp</C> bin 绝对路径，
@@ -418,8 +418,8 @@ function EnDoc({
       <H2 id="broker">Configure broker</H2>
       <P>
         The only required setting: <C>EASYWORK_BROKER_URL</C> — points at the oauth broker (per-platform OAuth
-        app ids / GitLab apiBase are all served by the broker), <b>no local config files needed</b>. The value
-        is distributed by the internal deployment (see the internal auth doc); <b>external trial is not
+        app ids / GitLab apiBase are all served by the broker), <b>no local config files needed</b>. Current
+        deployment: <C>http://10.0.0.119:3001</C> (intranet); <b>external trial is not
         available yet</b> — installing the public npm package itself does not depend on the broker, only the
         login flow does.
       </P>
@@ -434,14 +434,14 @@ function EnDoc({
         into the host config, avoiding version-manager bin dirs missing from GUI host PATH).
       </P>
       <HostH3 name="Claude Code" zh={false} />
-      <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
+      <CodeLight code={'$ claude mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://10.0.0.119:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
       <HostH3 name="Codex" zh={false} />
-      <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://<broker-host>:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
+      <CodeLight code={'$ codex mcp add easywork-mcp \\\n    --env EASYWORK_BROKER_URL=http://10.0.0.119:3001 \\\n    -- "$(which easywork-mcp)"'} copyLabel="Copy" copiedText="Copied ✓" />
       <HostH3 name="Cursor" zh={false} />
-      <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
+      <CodeLight code={'{\n  "mcpServers": {\n    "easywork-mcp": {\n      "command": "/absolute/path/to/bin/easywork-mcp",\n      "env": { "EASYWORK_BROKER_URL": "http://10.0.0.119:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
       <HostH3 name="opencode" zh={false} />
       <P>The env field is named <C>environment</C>, unlike other hosts' <C>env</C> (verified against the official schema).</P>
-      <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://<broker-host>:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
+      <CodeLight code={'{\n  "mcp": {\n    "easywork-mcp": {\n      "type": "local",\n      "command": ["/absolute/path/to/bin/easywork-mcp"],\n      "environment": { "EASYWORK_BROKER_URL": "http://10.0.0.119:3001" }\n    }\n  }\n}'} copyLabel="Copy" copiedText="Copied ✓" />
 
       <H2 id="login">Platform login</H2>
       <P>
