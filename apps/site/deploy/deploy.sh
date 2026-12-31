@@ -47,8 +47,10 @@ scp "$TARFILE" "$SERVER:/tmp/easywork-site-deploy.tar.gz"
 rm -rf "$STAGE" "$TARFILE"
 
 echo ">> 远程部署..."
-ssh "$SERVER" 'bash -s' <<'REMOTE'
+# 版本经位置参数传入：远程同步 compose 镜像 tag（单一来源 = package.json，升版跑本脚本即可）
+ssh "$SERVER" "bash -s -- '$VERSION'" <<'REMOTE'
 set -euo pipefail
+VERSION="${1:?缺版本号参数}"
 
 DEPLOY_DIR="${EASYWORK_SITE_DIR:-$HOME/easywork-site}"
 TARFILE="/tmp/easywork-site-deploy.tar.gz"
@@ -62,6 +64,7 @@ mkdir -p "$DEPLOY_DIR"
 cd "$DEPLOY_DIR"
 tar -xzf "$TARFILE"
 rm -f "$TARFILE"
+sed -i "s|easywork-site:[0-9][0-9.]*|easywork-site:$VERSION|" docker-compose.yml
 
 IMAGE_FILE="$(ls -t easywork-site-image-*.tar.gz 2>/dev/null | head -1)"
 if [[ -z "$IMAGE_FILE" ]]; then

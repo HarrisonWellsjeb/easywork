@@ -1,6 +1,6 @@
 services:
   easywork-console:
-    image: easywork-console:0.1.1
+    image: easywork-console:0.2.0
     container_name: easywork-console
     restart: unless-stopped
     ports:
