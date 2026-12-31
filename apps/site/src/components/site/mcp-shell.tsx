@@ -77,11 +77,7 @@ export function McpChapterShell({ lang, slug }: { lang: Lang; slug?: string }) {
   return (
     <>
       <SiteNav lang={lang} current="mcp" />
-      <main className="relative pt-13">
-        {/* 章节列表：≥1360px 时挂在正文列左侧留白区（正文整列页面居中，避免左重右空） */}
-        <div className="absolute top-40 hidden w-[184px] left-[calc(50%-616px)] min-[1360px]:block">
-          <ChapterList current={ch.slug} lang={lang} />
-        </div>
+      <main className="pt-13">
         <header className="border-b">
           <div className="mx-auto w-full max-w-[768px] px-6 pb-5 pt-12">
             <p className="mb-1 font-mono text-[12px] text-muted-foreground">
@@ -90,7 +86,13 @@ export function McpChapterShell({ lang, slug }: { lang: Lang; slug?: string }) {
             <h1 className="text-[30px] font-bold tracking-tight">{zh ? ch.zh : ch.en}</h1>
           </div>
         </header>
-        <div className="mx-auto w-full max-w-[768px] px-6 pb-16 pt-8">
+        {/* 章节列表：≥1360px 挂正文列左侧留白区（-240px），sticky 钉住——滚动时列表不动、正文滚动，页尾自然释放 */}
+        <div className="relative mx-auto w-full max-w-[768px] px-6 pb-16 pt-8">
+          <div className="absolute top-8 -left-[240px] hidden h-full w-[184px] min-[1360px]:block">
+            <div className="sticky top-24">
+              <ChapterList current={ch.slug} lang={lang} />
+            </div>
+          </div>
           <article className="min-w-0 [&>h2:first-of-type]:sr-only">
             <McpChapterContent slug={ch.slug} lang={lang} />
             <p className="mt-10 text-[13px] text-muted-foreground">
