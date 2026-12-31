@@ -1,13 +1,13 @@
 ---
 version: 1
-slug: "src-pages-index-astro"
-primary_target: "src/pages/index.astro"
-related_targets: ["src/pages/en/index.astro"]
+slug: "src-app-page"
+primary_target: "src/app/page.tsx"
+related_targets: ["src/app/en/page.tsx", "src/components/site/home.tsx", "src/lib/home-dict.ts"]
 ---
 
 # Surface brief — landing（/ 与 /en/）
 
-- **scope**: easywork 落地页（介绍 + 怎么用），Astro 静态站 apps/site
+- **scope**: easywork 落地页（介绍 + 怎么用），Next.js 站点 apps/site
 - **mode**: Persuade
 - **audience**: 内部研发同事（主）；外部开发者（次，npx 试用）
 - **job**: 看完知道 easywork 是什么、值多少 → 照三步接入把 easywork-mcp 接进自己的 agent
