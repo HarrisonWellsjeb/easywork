@@ -234,7 +234,7 @@ export async function Skills({ lang, slug }: { lang: 'zh' | 'en'; slug: string[]
               }
               raw={
                 <div
-                  className="shiki-lines max-w-[760px] overflow-x-auto font-mono text-[12.5px]"
+                  className="shiki-lines overflow-x-auto font-mono text-[12.5px]"
                   dangerouslySetInnerHTML={{ __html: rawHtml }}
                 />
               }
