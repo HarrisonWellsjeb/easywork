@@ -55,12 +55,24 @@ export function registerFigmaTools(server: McpServer): void {
     'figma_analyze',
     {
       description:
-        '分析 Figma 链接（自动识别原型/设计稿，返回 type 字段区分）：原型（文件夹名含「原型」）返回 annotations 数组（Dev Mode 注释原文 + 关联节点 id/坐标/父链）及 summary 需求说明 markdown；设计稿返回 frames 画板结构摘要数组（类型统计与文本预览）。version 为本次数据的缓存快照版本（1 小时信任窗口内不重查，怀疑设计稿已更新可再次调用强制刷新）。原型仅用于需求澄清，不转代码——需要还原 UI 时向用户索要设计稿链接。',
+        '分析 Figma 链接（自动识别原型/设计稿，返回 type 字段区分）：原型（文件夹名含「原型」）同时提取 Dev Mode 注释（annotations）、顶层画板清单（prototypeFrames）与画板正文（textBlocks，完整无截断；默认自动提取单画板链接或需求说明类画板正文，传 includeText=true 提取全部可见画板），并输出 summary 需求说明 markdown；设计稿返回 frames 画板结构摘要数组（类型统计与文本预览）。version 为本次数据的缓存快照版本（1 小时信任窗口内不重查，怀疑设计稿已更新可再次调用强制刷新）。原型仅用于需求澄清，不转代码——需要还原 UI 时向用户索要设计稿链接。',
       inputSchema: {
         url: z.string().describe('Figma 链接（含 fileKey 和 node-id），原型或设计稿均可'),
+        includeText: z
+          .boolean()
+          .optional()
+          .describe(
+            '原型模式下强制提取当前节点下全部可见画板的完整无截断文案（默认仅对单画板链接或需求说明类画板自动提取）',
+          ),
       },
     },
-    async ({ url }) => call(() => figmaAnalyze({ url })),
+    async ({ url, includeText }) =>
+      call(() =>
+        figmaAnalyze({
+          url,
+          ...(includeText != null ? { includeText } : {}),
+        }),
+      ),
   )
 
   server.registerTool(
